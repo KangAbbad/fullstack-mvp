@@ -89,7 +89,12 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
 2. **If ready with GitHub (or `origin` already exists):**
    - Commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
    - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
-   - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`.
+   - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`, **populating all GitHub Issue filters cleanly**:
+     - **Labels (`--label`):** Create standard labels idempotently first (`gh label create ... --force`) covering **Wave** (`wave-1`, `wave-2`, ...), **Area** (`infra`, `database`, `api`, `web`, `shared`, `qa`), and **Kind** (`type:feature`, `type:task`, `type:bug`, `type:chore`).
+     - **Milestones (`--milestone`):** Create the target milestone first via `gh api repos/{owner}/{repo}/milestones` (e.g., `MVP v0.1.0` or per release/phase) and attach `--milestone "<title>"`.
+     - **Assignees (`--assignee`):** Assign `--assignee "@me"` by default (or the user-specified GitHub login).
+     - **Projects (`--project`):** Attach `--project "<title>"` when a GitHub Project exists and `gh` has the `project` scope (if missing scope, inform the user to run `gh auth refresh -s project`).
+     - **Types (`Feature`, `Task`, `Bug`):** When supported by the repository (GitHub Organization Issue Types), set `type` via `gh api -X PATCH repos/{owner}/{repo}/issues/{number} -f type="Task"` (or `"Feature"` / `"Bug"`); on personal repos where native Issue Types are unavailable, rely on the `type:*` labels above.
    - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
 3. **If the user confirms they are not ready to use a GitHub repo yet:**
    - Save and commit `docs/handoff/{YYYYMMDD}-{title}/` locally on the confirmed branch (`staging`).
