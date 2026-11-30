@@ -28,7 +28,7 @@ Use this skill when migrating an existing project repository to the `fullstack-m
 Before migrating features against live staging:
 
 1. Check whether project MCP servers (`cloudflare-<slug>`, `supabase-<slug>-stg`, `supabase-<slug>-prod`) are registered in `~/.gemini/config/mcp_config.json` (and documented in `.agents/mcp_config.example.json`). Add them if missing.
-2. Present a concise yet **explicit Human-Only Checklist** for steps the agent cannot perform — every item must include the target file/placeholder, exact official dashboard click path (or CLI command), common gotchas (such as full Session Pooler host region & URL-encoded DB password), and official documentation link:
+2. Present a concise yet **explicit Human-Only Checklist** for steps the agent cannot perform — every item must include the target file/placeholder, exact official dashboard click path (or CLI command), common gotchas (such as full Session Pooler host region & URL-encoded DB password), official documentation link, and **explicit next action / completion signal** (never leave a manual command hanging without telling the user what to verify or reply next):
    - Click **Authenticate** once in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE) for any newly added MCP servers.
    - Take a database backup/snapshot of staging and production before applying additive migrations.
    - Verify Auth settings (`enable_signup`, Site URL, Redirect URLs) and populate local secrets (`apps/web/.env.local` with Supabase Publishable Key `sb_publishable_...`, `apps/api/.dev.vars`, `apps/api/.env.local`) without pasting passwords in chat.
