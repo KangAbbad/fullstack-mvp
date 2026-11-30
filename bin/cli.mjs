@@ -20,6 +20,50 @@ const __dirname = dirname(__filename);
 const TEMPLATE_DIR = resolve(__dirname, '../template');
 const DEFAULT_SHADCN_PRESET = 'b3Z4MR346a';
 
+const USE_COLOR = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
+const ansi = (code, text) => (USE_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text);
+const c = {
+  bold: (t) => ansi('1', t),
+  dim: (t) => ansi('2', t),
+  red: (t) => ansi('31', t),
+  green: (t) => ansi('32', t),
+  yellow: (t) => ansi('33', t),
+  cyan: (t) => ansi('36', t),
+  boldYellow: (t) => ansi('1;33', t),
+  boldCyan: (t) => ansi('1;36', t),
+};
+
+function wrapPromptLine(prefix, text, maxWidth) {
+  const full = `${prefix}${text}`;
+  if (full.length <= maxWidth) return [full];
+  const lines = [];
+  const indent = ' '.repeat(prefix.length);
+  const parts = text.split(', ');
+  let current = prefix;
+  for (let i = 0; i < parts.length; i++) {
+    const token = i < parts.length - 1 ? `${parts[i]}, ` : parts[i];
+    if (current.length + token.length > maxWidth && current.trim().length > 0) {
+      lines.push(current.trimEnd());
+      current = `${indent}${token}`;
+    } else {
+      current += token;
+    }
+  }
+  if (current.trim().length > 0) lines.push(current.trimEnd());
+  return lines;
+}
+
+function printBox(lines) {
+  const innerWidth = Math.max(68, ...lines.map((l) => l.length));
+  const top = `  ${c.dim(`┌${'─'.repeat(innerWidth + 2)}┐`)}`;
+  const bottom = `  ${c.dim(`└${'─'.repeat(innerWidth + 2)}┘`)}`;
+  console.log(top);
+  for (const line of lines) {
+    console.log(`  ${c.dim('│')} ${line.padEnd(innerWidth)} ${c.dim('│')}`);
+  }
+  console.log(bottom);
+}
+
 const TEXT_EXTENSIONS = new Set([
   '.ts',
   '.tsx',
@@ -295,50 +339,59 @@ async function main() {
   }
 
   try {
-    const rawTarget = argDir || (await ask('  ? Project directory name: '));
+    const rawTarget = argDir || (await ask(`  ${c.cyan('?')} Project directory name: `));
     if (!rawTarget) {
-      console.error('Error: Please provide a target directory name.');
+      console.error(c.red('Error: Please provide a target directory name.'));
       process.exit(1);
     }
 
     const targetDir = resolve(process.cwd(), rawTarget);
     const slug = toSlug(basename(targetDir));
     if (!slug) {
-      console.error('Error: Invalid project name.');
+      console.error(c.red('Error: Invalid project name.'));
       process.exit(1);
     }
     const projectName = toTitleCase(slug);
 
     if (existsSync(targetDir) && readdirSync(targetDir).length > 0) {
-      console.error(`Error: Target directory "${rawTarget}" already exists and is not empty.`);
+      console.error(c.red(`Error: Target directory "${rawTarget}" already exists and is not empty.`));
       process.exit(1);
     }
 
     console.log('');
-    console.log('fullstack-mvp-starter');
-    console.log(`  → Initializing project "${slug}" (@${slug}/*)`);
+    console.log(c.boldCyan('fullstack-mvp-starter'));
+    console.log(`  ${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*)`)}`);
     console.log('');
 
     const detectedPm = detectPackageManager();
     const pmInput = (
       process.env.STARTER_PM ||
-      (await ask(`  ? Package manager (bun / pnpm / npm) [${detectedPm}]: `, detectedPm))
+      (await ask(
+        `  ${c.cyan('?')} Package manager (bun / pnpm / npm) ${c.dim(`[${detectedPm}]`)}: `,
+        detectedPm,
+      ))
     ).toLowerCase();
     const pm = pmInput === 'pnpm' || pmInput === 'npm' ? pmInput : 'bun';
 
     const preset =
       process.env.SHADCN_PRESET?.trim() ||
       (await ask(
-        `  ? Custom shadcn/ui preset code [${DEFAULT_SHADCN_PRESET}]: `,
+        `  ${c.cyan('?')} Custom shadcn/ui preset code ${c.dim(`[${DEFAULT_SHADCN_PRESET}]`)}: `,
         DEFAULT_SHADCN_PRESET,
       ));
 
     const stgRef =
       process.env.SUPABASE_STG_REF?.trim() ||
-      (await ask('  ? Supabase Staging project_ref (Enter to skip): ', ''));
+      (await ask(
+        `  ${c.cyan('?')} Supabase Staging project_ref ${c.dim('(Enter to skip)')}: `,
+        '',
+      ));
     const prodRef =
       process.env.SUPABASE_PROD_REF?.trim() ||
-      (await ask('  ? Supabase Production project_ref (Enter to skip): ', ''));
+      (await ask(
+        `  ${c.cyan('?')} Supabase Production project_ref ${c.dim('(Enter to skip)')}: `,
+        '',
+      ));
 
     rl?.close();
 
@@ -372,87 +425,95 @@ async function main() {
     configurePackageManager(targetDir, slug, pm);
     const mcpNames = generateMcpPlugin(targetDir, slug, stgRef, prodRef);
 
+    const ok = c.green('✓');
     console.log('');
-    console.log(`  ✓ Package manager configured (${pm})`);
-    console.log(`  ✓ Workspace scope renamed (@starter/* → @${slug}/*)`);
-    console.log(`  ✓ Cloudflare Workers & R2 placeholders configured (${slug}-web, ${slug}-api)`);
+    console.log(`  ${ok} Package manager configured ${c.dim(`(${pm})`)}`);
+    console.log(`  ${ok} Workspace scope renamed ${c.dim(`(@starter/* → @${slug}/*)`)}`);
     console.log(
-      '  ✓ Environment templates generated (.env.example, apps/web/.env.example, apps/api/.env.example)',
+      `  ${ok} Cloudflare Workers & R2 placeholders configured ${c.dim(`(${slug}-web, ${slug}-api)`)}`,
     );
-    console.log(`  ✓ Shadcn preset configured (${preset})`);
-    console.log('  ✓ Bundled .agents/rules/ & .agents/skills/ (including antislop & mvp-bootstrap)');
-    console.log(`  ✓ Generated repo-scoped MCP plugin (.agents/plugins/${slug}-infra/mcp_config.json)`);
+    console.log(
+      `  ${ok} Environment templates generated ${c.dim('(.env.example, apps/web/.env.example, apps/api/.env.example)')}`,
+    );
+    console.log(`  ${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
+    console.log(
+      `  ${ok} Bundled .agents/rules/ & .agents/skills/ ${c.dim('(including antislop & mvp-bootstrap)')}`,
+    );
+    console.log(
+      `  ${ok} Generated repo-scoped MCP plugin ${c.dim(`(.agents/plugins/${slug}-infra/mcp_config.json)`)}`,
+    );
     for (const name of mcpNames) {
-      console.log(`    - ${name}`);
+      console.log(`    ${c.dim('-')} ${name}`);
     }
     if (!stgRef) {
-      console.log(`    - supabase-${slug}-stg (skipped — add project_ref later)`);
+      console.log(`    ${c.dim(`- supabase-${slug}-stg (skipped — add project_ref later)`)}`);
     }
     if (!prodRef) {
-      console.log(`    - supabase-${slug}-prod (skipped — add project_ref later)`);
+      console.log(`    ${c.dim(`- supabase-${slug}-prod (skipped — add project_ref later)`)}`);
     }
 
     if (process.env.STARTER_SKIP_INSTALL !== '1') {
       console.log('');
-      console.log(`  → Installing dependencies with ${pm}...`);
+      console.log(`  ${c.cyan('→')} Installing dependencies with ${c.bold(pm)}...`);
       execSync(`${pm} install`, { cwd: targetDir, stdio: 'inherit' });
-      console.log(`  ✓ Dependencies installed with ${pm}`);
+      console.log(`  ${ok} Dependencies installed with ${pm}`);
 
       if (preset !== DEFAULT_SHADCN_PRESET) {
         try {
-          console.log(`  → Applying custom shadcn/ui preset (${preset})...`);
+          console.log(`  ${c.cyan('→')} Applying custom shadcn/ui preset ${c.dim(`(${preset})`)}...`);
           const dlx = pm === 'bun' ? 'bunx' : pm === 'pnpm' ? 'pnpm dlx' : 'npx';
           execSync(`${dlx} shadcn@latest apply ${preset} --only theme`, {
             cwd: join(targetDir, 'apps/web'),
             stdio: 'inherit',
           });
-          console.log(`  ✓ Applied custom shadcn/ui preset (${preset})`);
+          console.log(`  ${ok} Applied custom shadcn/ui preset ${c.dim(`(${preset})`)}`);
         } catch {
           console.log(
-            `  ! Could not auto-apply shadcn preset "${preset}" now. Run it manually in apps/web later.`,
+            `  ${c.yellow('!')} Could not auto-apply shadcn preset "${preset}" now. Run it manually in apps/web later.`,
           );
         }
       }
     } else {
-      console.log('  - Skipped dependency installation (STARTER_SKIP_INSTALL=1)');
+      console.log(`  ${c.dim('- Skipped dependency installation (STARTER_SKIP_INSTALL=1)')}`);
     }
 
     try {
       execSync('git init -b staging', { cwd: targetDir, stdio: 'ignore' });
-      console.log('  ✓ Initialized git repository (branch: staging)');
+      console.log(`  ${ok} Initialized git repository ${c.dim('(branch: staging)')}`);
     } catch {
-      console.log('  - Skipped git init (git not available)');
+      console.log(`  ${c.dim('- Skipped git init (git not available)')}`);
     }
 
-    // Remove unused template placeholder dir if present
     const legacySetup = join(targetDir, 'scripts/setup.mjs');
     if (existsSync(legacySetup)) {
       rmSync(legacySetup, { force: true });
     }
 
     console.log('');
-    console.log('! Action Required — MCP OAuth Login');
+    console.log(c.boldYellow('! Action Required — MCP OAuth Login'));
     console.log('  Before starting your first Antigravity session in this folder:');
     console.log('  1. Open Antigravity → Additional Options (...) → MCP Servers / Plugins');
     console.log('  2. Click "Connect / Sign in" once for:');
     for (const name of mcpNames) {
-      console.log(`     - ${name}`);
+      console.log(`     ${c.yellow('-')} ${c.bold(name)}`);
     }
 
     console.log('');
-    console.log('Next Steps');
-    console.log(`  1. cd ${rawTarget}`);
+    console.log(c.bold('Next Steps'));
+    console.log(`  1. ${c.cyan(`cd ${rawTarget}`)}`);
     console.log('  2. Open this folder in Antigravity and complete the MCP OAuth login above');
     console.log('  3. Paste the starter prompt below to begin:');
     console.log('');
-    console.log('  ┌──────────────────────────────────────────────────────────────────────┐');
-    console.log('  │ Ide aplikasi:                                                        │');
-    console.log('  │ <Tulis deskripsi singkat masalah, pengguna utama, dan fitur inti>    │');
-    console.log('  │                                                                      │');
-    console.log(`  │ Package manager: ${pm.padEnd(52)}│`);
-    console.log(`  │ MCP tersedia: ${mcpNames.join(', ').slice(0, 55).padEnd(55)}│`);
-    console.log(`  │ Shadcn preset: ${preset.padEnd(54)}│`);
-    console.log('  └──────────────────────────────────────────────────────────────────────┘');
+
+    const mcpLines = wrapPromptLine('MCP tersedia: ', mcpNames.join(', '), 72);
+    printBox([
+      'Ide aplikasi:',
+      '<Tulis deskripsi singkat masalah, pengguna utama, dan fitur inti>',
+      '',
+      `Package manager: ${pm}`,
+      ...mcpLines,
+      `Shadcn preset: ${preset}`,
+    ]);
     console.log('');
   } finally {
     rl?.close();
@@ -460,6 +521,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
+  console.error(c.red(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });
