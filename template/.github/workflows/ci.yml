@@ -61,6 +61,16 @@ jobs:
         run: |
           bun --cwd apps/api -e "
             import postgres from 'postgres';
+            const authStubSql = \`
+              CREATE SCHEMA IF NOT EXISTS auth;
+              CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS \\$\\$
+                SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+              \\$\\$;
+              CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS \\$\\$
+                SELECT coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), current_user);
+              \\$\\$;
+              GRANT USAGE ON SCHEMA auth TO authenticated, anon;
+            \`;
             const sql = postgres(process.env.DATABASE_URL, { max: 1 });
             await sql.unsafe(\`
               DO \\$\\$
@@ -73,8 +83,12 @@ jobs:
                 END IF;
               END \\$\\$;
             \`);
+            await sql.unsafe(authStubSql);
             await sql.unsafe('CREATE DATABASE app_rls_test');
             await sql.end();
+            const rlsSql = postgres(process.env.RLS_TEST_DATABASE_URL, { max: 1 });
+            await rlsSql.unsafe(authStubSql);
+            await rlsSql.end();
           "
 
       - name: Migrate baseline
