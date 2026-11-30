@@ -95,6 +95,17 @@ or high-blast-radius criteria**, rather than listing every topic explicitly:
 - **User override:** If the user explicitly asks for a specific model or effort tier (including **Gemini 4 Argon** or `gemini-4-neon-xhigh`), always follow the user's request.
 - **Quota fallback:** If a model family or tier runs out of quota, check `swarm{action:"models"}`, switch the affected worker to an available allowed alternative (for example `gemini-4-neon-high` -> `gemini-4-hydrogen-xhigh`, or `gemini-4-hydrogen-medium` -> `gemini-4-hydrogen-high`), and tell the user briefly.
 
+## Pre-Flight Quota & Wave Budget Gate (Before Spawning Workers)
+
+Swarms consume quota quickly across parallel workers, and agents cannot read the user's Usage panel automatically. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified which wave/tasks to run and their budget):
+
+1. **Inspect scope & estimate wave weight:** Read the handoff overview (`docs/handoff/.../00-overview.md`) or task list and summarize a compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Model Tiers** (e.g., `Hydrogen Medium/High` vs `Neon`).
+2. **Ask the user for their remaining `5h limit` and `Weekly limit`** (or accept a Usage screenshot) and immediately provide a concrete recommendation using three budget zones:
+   - **Safe Zone (`Weekly >= 50%` and `5h >= 60%`):** Safe to run multiple consecutive waves or the full plan in one session with full parallelism.
+   - **Caution Zone (`Weekly 20%–49%` or `5h 30%–59%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, and lean toward `Hydrogen Low/Medium/High` (reserve `Neon` strictly for critical judgment tasks) so work never stops half-finished.
+   - **Critical Zone (`Weekly < 20%` or `5h < 30%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on `Hydrogen Low/Medium`, or pausing until the nearest quota reset timer.
+3. **Wait for the user's scope selection** (e.g., _"Wave 1–2 dulu"_, _"Wave 1 saja"_, or _"Semua wave"_) before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch if running in checkpoint mode.
+
 ## Start it
 
 1. **Size the swarm, then split the task** into pieces that do not collide.
