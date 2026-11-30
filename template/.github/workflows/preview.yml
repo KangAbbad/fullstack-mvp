@@ -39,7 +39,7 @@ jobs:
         env:
           VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || 'http://127.0.0.1:3080' }}
           VITE_SUPABASE_URL: ${{ vars.PREVIEW_VITE_SUPABASE_URL || 'http://127.0.0.1:3081' }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.PREVIEW_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
         run: bun run build
 
       - name: Deploy or verify preview bundles
@@ -91,6 +91,6 @@ jobs:
               echo "Tambahkan Repository Secrets berikut di **Settings -> Secrets and variables -> Actions**:"
               echo "1. \`CLOUDFLARE_API_TOKEN\` — API token dengan izin **Workers Scripts: Edit**."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare Workers Anda."
-              echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_ANON_KEY\` (Secret) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
+              echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret, format \`sb_publishable_...\`) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
             } >> "$GITHUB_STEP_SUMMARY"
           fi

@@ -6,36 +6,36 @@ How things sit on top of each other, and how that reads in light and in dark. Sh
 
 A tactile thing has three parts: a fill, an edge and a drop. None of them is a fixed value. Each is taken from the surface the thing sits on, its parent, so the same control reads equally tactile on a panel, a card, a rail, a table row, a sheet or a tinted surface, in both themes.
 
-| Part | Light | Dark | Rule |
-|---|---|---|---|
-| Fill | `--surface-top` | parent + 2 steps (controls), parent + 1 step (cards) | The step-shift rule: the same contrast against every ground. |
+| Part | Light                                                                            | Dark                                                                                                                                                                                                                                                   | Rule                                                                                                                            |
+| ---- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Fill | `--surface-top`                                                                  | parent + 2 steps (controls), parent + 1 step (cards)                                                                                                                                                                                                   | The step-shift rule: the same contrast against every ground.                                                                    |
 | Edge | a 1px `rgb(ink / .08)` ring over whatever is beneath (`.07` on cards and modals) | one solid 0.5px outline, lighter than the fill, the same colour all round: three steps above the fill on controls and toggles (ink-6 over ink-3 on the panel, ink-7 over ink-4 on a card, table or overlay), ink-7 on menus and modals, ink-6 on cards | Light adapts through alpha. Dark adapts per surface: each surface class redeclares the outline step, so it moves with the fill. |
-| Drop | `rgb(ink / a)` | `rgb(0 0 0 / a)` | Always darker than the parent, never lighter. A lighter drop reads as a glow. |
+| Drop | `rgb(ink / a)`                                                                   | `rgb(0 0 0 / a)`                                                                                                                                                                                                                                       | Always darker than the parent, never lighter. A lighter drop reads as a glow.                                                   |
 
 - **The primary's ring is its parent's colour.** In light, `--shadow-primary` is a 1px ring in the local surface colour, so the fill reads a pixel smaller and never halos on an ink-2 rail. In dark, its 0.5px outline is its own fill colour, over the black drop.
 - **A badge borrows from itself.** Its edge is a darker shade of its own colour, so each hue tints its own edge. Light: the button's ring and drop drawn in `currentColor` (14% ring, 16% drop). Dark: a `color-mix(in srgb, currentColor 34%, #000)` outline and the black drop. A hue's light text colour is never a blurred shadow in dark.
 - **White on white takes its edge from the ring and drop, never from a fill change.** A secondary button or a neutral badge on a white card stays white.
 - **The tactile tokens are built from working steps.** A variable resolves where it is declared, so `--line`, `--shadow-primary`, `--shadow-button` and the other tactile shadows are redeclared on every surface class, or the edge stops following its parent. Implementation in [tokens.md](tokens.md) §3.
 
-| Example | Light | Dark |
-|---|---|---|
-| Secondary button on a card | white on the white card; the ring and drop draw the edge | ink-4 on the ink-2 card, 0.5px ink-7 outline, black drop |
-| Control on the rail | white on the ink-2 rail with the same 8% ring, which reads on ink-2 without retuning; the primary's ring turns ink-2 | two steps above the rail, an outline three steps above its fill, the black drop |
-| Button in a table row | white on the white row, ring and drop | ink-4 on the ink-2 row, 0.5px ink-7 outline, black drop; two steps more on hover |
-| Neutral badge on a white card | white, `--shadow-button` | one step above the card (ink-3 on ink-2), `--shadow-button` (solid outline, black drop) |
-| Tinted badge | hue-3 fill, hue-11 text, `--shadow-badge` (ring and drop tinted from its own text) | hue-3 fill, hue-11 text, `--shadow-badge` (a darker shade of its own colour, black drop) |
+| Example                       | Light                                                                                                                | Dark                                                                                     |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Secondary button on a card    | white on the white card; the ring and drop draw the edge                                                             | ink-4 on the ink-2 card, 0.5px ink-7 outline, black drop                                 |
+| Control on the rail           | white on the ink-2 rail with the same 8% ring, which reads on ink-2 without retuning; the primary's ring turns ink-2 | two steps above the rail, an outline three steps above its fill, the black drop          |
+| Button in a table row         | white on the white row, ring and drop                                                                                | ink-4 on the ink-2 row, 0.5px ink-7 outline, black drop; two steps more on hover         |
+| Neutral badge on a white card | white, `--shadow-button`                                                                                             | one step above the card (ink-3 on ink-2), `--shadow-button` (solid outline, black drop)  |
+| Tinted badge                  | hue-3 fill, hue-11 text, `--shadow-badge` (ring and drop tinted from its own text)                                   | hue-3 fill, hue-11 text, `--shadow-badge` (a darker shade of its own colour, black drop) |
 
 ## 1. The layer stack (bottom to top)
 
-| Layer | Light | Dark | Notes |
-|---|---|---|---|
-| **Ground** (window, rail) | ink-2 | a stop below ink-1 (#080807) | The rail sits straight on the ground. No border; the panel's edge divides them. |
-| **Panel** (page body) | `--surface-top`, `--shadow-panel` | ink-1, `--shadow-panel` (darker) | Floats 8px off the window's top, right and bottom; flush against the rail; radius 8. Pages scroll inside it. |
-| **Raised** (cards, buttons, chosen toggle option) | `--surface-top`; `--shadow-button` on controls, `--shadow-card` on cards | parent + 1 step (cards) or + 2 steps (controls); one solid 0.5px outline (ink-6 on cards; on controls three steps above the fill, ink-7 on a card) and a tight black drop | A card is the button's ring and 1px drop plus one short drop. |
-| **Well** (fields, toggle tracks) | one step darker than its surface | one step lighter | Sinks instead of rising. |
-| **Table** | white rows, 0.5px ink-6 frame and dividers, `--shadow-table` | ink-2 rows, 0.5px ink-5 frame and dividers, `--shadow-table` | No stripes on a short table. The frame stands in for the button's ring; the drop sits under it. |
-| **Overlay** (menu, popover, modal, side panel, search) | `--surface-top`, shadow by level; the shadow's ring is the edge, no border | ink-2, a solid 0.5px ink-7 outline and black drops by level | Each level is the button's ring and 1px drop plus one short drop, never a big soft blur. |
-| **Toast** | tinted pill | tinted pill | Above everything. |
+| Layer                                                  | Light                                                                      | Dark                                                                                                                                                                      | Notes                                                                                                        |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Ground** (window, rail)                              | ink-2                                                                      | a stop below ink-1 (#080807)                                                                                                                                              | The rail sits straight on the ground. No border; the panel's edge divides them.                              |
+| **Panel** (page body)                                  | `--surface-top`, `--shadow-panel`                                          | ink-1, `--shadow-panel` (darker)                                                                                                                                          | Floats 8px off the window's top, right and bottom; flush against the rail; radius 8. Pages scroll inside it. |
+| **Raised** (cards, buttons, chosen toggle option)      | `--surface-top`; `--shadow-button` on controls, `--shadow-card` on cards   | parent + 1 step (cards) or + 2 steps (controls); one solid 0.5px outline (ink-6 on cards; on controls three steps above the fill, ink-7 on a card) and a tight black drop | A card is the button's ring and 1px drop plus one short drop.                                                |
+| **Well** (fields, toggle tracks)                       | one step darker than its surface                                           | one step lighter                                                                                                                                                          | Sinks instead of rising.                                                                                     |
+| **Table**                                              | white rows, 0.5px ink-6 frame and dividers, `--shadow-table`               | ink-2 rows, 0.5px ink-5 frame and dividers, `--shadow-table`                                                                                                              | No stripes on a short table. The frame stands in for the button's ring; the drop sits under it.              |
+| **Overlay** (menu, popover, modal, side panel, search) | `--surface-top`, shadow by level; the shadow's ring is the edge, no border | ink-2, a solid 0.5px ink-7 outline and black drops by level                                                                                                               | Each level is the button's ring and 1px drop plus one short drop, never a big soft blur.                     |
+| **Toast**                                              | tinted pill                                                                | tinted pill                                                                                                                                                               | Above everything.                                                                                            |
 
 ## 2. Elevation is expressed differently per theme
 
@@ -43,24 +43,24 @@ A tactile thing has three parts: a fill, an edge and a drop. None of them is a f
 
 **The ladder** ([tokens.md](tokens.md) §6): every level is the button's ring and 1px drop, plus at most one short, tight drop. No big soft blurs anywhere.
 
-| Level | Light |
-|---|---|
-| Control (`--shadow-button`) | `0 1px 2px 0 rgb(ink / .12), 0 0 0 1px rgb(ink / .08)` |
-| Table (`--shadow-table`) | `0 1px 2px 0 rgb(ink / .12)`, under its 0.5px frame |
-| Card (`--shadow-card`) | `0 0 0 1px rgb(ink / .07), 0 1px 2px 0 rgb(ink / .12), 0 3px 4px -2px rgb(ink / .08)` |
+| Level                            | Light                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------- |
+| Control (`--shadow-button`)      | `0 1px 2px 0 rgb(ink / .12), 0 0 0 1px rgb(ink / .08)`                                |
+| Table (`--shadow-table`)         | `0 1px 2px 0 rgb(ink / .12)`, under its 0.5px frame                                   |
+| Card (`--shadow-card`)           | `0 0 0 1px rgb(ink / .07), 0 1px 2px 0 rgb(ink / .12), 0 3px 4px -2px rgb(ink / .08)` |
 | Menu, dropdown (`--shadow-menu`) | `0 0 0 1px rgb(ink / .08), 0 1px 2px 0 rgb(ink / .12), 0 4px 8px -4px rgb(ink / .16)` |
-| Modal (`--shadow-modal`) | `0 0 0 1px rgb(ink / .07), 0 1px 2px 0 rgb(ink / .14), 0 6px 8px -4px rgb(ink / .14)` |
+| Modal (`--shadow-modal`)         | `0 0 0 1px rgb(ink / .07), 0 1px 2px 0 rgb(ink / .14), 0 6px 8px -4px rgb(ink / .14)` |
 
 **Dark:** a shadow alone doesn't read on a dark ground. A raised thing is told by being **lighter** and by **one solid 0.5px outline**, the same colour all round, with a tight black drop under it.
 
-| Thing | Fill | Edge and drop |
-|---|---|---|
-| Card | parent + 1 (ink-2 on the panel) | `0 0 0 0.5px ink-6, 0 1px 2px 0 rgb(0 0 0 / .5), 0 3px 4px -2px rgb(0 0 0 / .4)` |
-| Control (button, pill), chosen toggle option | parent + 2, hover one more | `0 0 0 0.5px ink-7, 0 1px 2px 0 rgb(0 0 0 / .5)` on a card, table or overlay (ink-4 fill); ink-6 on the panel (ink-3 fill) |
-| Primary | ink-12 | `0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / .5)` |
-| Badge | hue-3 | `0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / .5)` |
-| Table | ink-2 rows | 0.5px ink-5 frame, `0 1px 2px 0 rgb(0 0 0 / .5)` |
-| Menu, dropdown | ink-2 | `0 0 0 0.5px ink-7, 0 1px 2px 0 rgb(0 0 0 / .5), 0 4px 8px -4px rgb(0 0 0 / .5)` |
+| Thing                                        | Fill                            | Edge and drop                                                                                                              |
+| -------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Card                                         | parent + 1 (ink-2 on the panel) | `0 0 0 0.5px ink-6, 0 1px 2px 0 rgb(0 0 0 / .5), 0 3px 4px -2px rgb(0 0 0 / .4)`                                           |
+| Control (button, pill), chosen toggle option | parent + 2, hover one more      | `0 0 0 0.5px ink-7, 0 1px 2px 0 rgb(0 0 0 / .5)` on a card, table or overlay (ink-4 fill); ink-6 on the panel (ink-3 fill) |
+| Primary                                      | ink-12                          | `0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / .5)`                                                               |
+| Badge                                        | hue-3                           | `0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / .5)`                                      |
+| Table                                        | ink-2 rows                      | 0.5px ink-5 frame, `0 1px 2px 0 rgb(0 0 0 / .5)`                                                                           |
+| Menu, dropdown                               | ink-2                           | `0 0 0 0.5px ink-7, 0 1px 2px 0 rgb(0 0 0 / .5), 0 4px 8px -4px rgb(0 0 0 / .5)`                                           |
 
 - In table rows, buttons are two steps above the row and two more on hover (ink-4 on the ink-2 rows), with the control's outline and drop.
 - **No lit top edge** (`inset 0 1px 0 rgb(255 255 255 / a)`) and no second line under the outline. On a dark ground the two read as a gradient.
@@ -89,6 +89,7 @@ A tactile thing has three parts: a fill, an edge and a drop. None of them is a f
 ## 4. Shell
 
 ### Desktop
+
 - **Rail:** 292px wide, on the ground. The width is the widest nav label at body size + 16px icon + 6px gap + row padding + rail padding, rounded up to 4px; 292 is that sum for the default labels in Inter. Pinned top (account or workspace switcher, search), scrolling middle with 36px fades, pinned foot (one notice, then the user row, 18px apart and 18px from the bottom). No rules between parts; space separates them.
 - **Rail rows:** 36px, control radius, 16px icon, 6px gap, 13/20 ink-10 text (ink-11 if your ink-10 misses 4.5:1 on the rail; see [tokens.md](tokens.md) §1). Hover: ground + 1 with ink-12 text, fading in and out on that row (150ms); no shared highlight slides between rows. Current page: ink-3 fill (ink-2 in dark) with no edge and no shadow. Hover stays a step below the current fill so they never match. Rows 1px apart.
 - **Group titles:** 13/20 ink-9, set off by 16px of space above, not a rule. Groups are always open, with no chevrons.
@@ -96,19 +97,20 @@ A tactile thing has three parts: a fill, an edge and a drop. None of them is a f
 - **Collapse in three beats:** contents fade out together (80ms), the width changes (220ms), contents fade back in. Contents are pinned at full width inside the frame, so nothing reflows or slides while it moves.
 
 ### Phone
+
 See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top bar with a menu.
 
 ## 5. Cards
 
 **When to use a card**
 
-| Content | Container |
-|---|---|
-| Navigation, link lists, choice lists | plain rows: no box, fill on hover only |
-| One unit of related data (a figure with its chart, a balance, a plan) | a card |
-| A step that is itself an action | a clickable card |
-| Many records with the same fields | a table |
-| Grouped settings or choices on a phone | one raised card of rows |
+| Content                                                               | Container                              |
+| --------------------------------------------------------------------- | -------------------------------------- |
+| Navigation, link lists, choice lists                                  | plain rows: no box, fill on hover only |
+| One unit of related data (a figure with its chart, a balance, a plan) | a card                                 |
+| A step that is itself an action                                       | a clickable card                       |
+| Many records with the same fields                                     | a table                                |
+| Grouped settings or choices on a phone                                | one raised card of rows                |
 
 **Data card:** white + `--shadow-card` (in dark: ink-2, its 0.5px ink-6 outline and black drop), radius 8, 24px padding, 16–24px gaps. Charts and settings sit on it. Optional header strip: 46px (20px line + 2 × 13px), 10px left / 8px right padding, a 13/20 title, a 0.5px rule under it and its action at the right.
 
@@ -124,23 +126,23 @@ See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top 
 
 ## 6. Tables
 
-| Part | Default |
-|---|---|
-| Frame | 0.5px `--line` border (ink-6; ink-5 in dark), radius 8, `--shadow-table` under it in both themes: `0 1px 2px 0 rgb(ink / .12)` in light, `0 1px 2px 0 rgb(0 0 0 / .5)` in dark |
-| Fill | one fill for the header and every row: white (`--surface-top`) in light, ink-2 in dark. No zebra stripes; only a long table may stripe (white / ink-2 in light, ink-2 / ink-3 in dark). |
-| Lines | 0.5px `--line` rules between rows; columns split by 0.5px left dividers. The last row draws no rule, so the frame is the only bottom line. |
-| Header | 13/20 ink-12, a 0.5px ink-6 rule under it |
-| Rows | 38px desktop (20px line + 2 × 9px), 44pt phone; 13/20 text; 12–16px cell padding (16px on the main record tables, 12px on denser ones), matched within a table. The frame hugs the last row, with no empty space under it. |
-| Ink | the header and the first, identifying column in ink-12; every other body cell ink-10 (ink-11 if your ink-10 misses 4.5:1 on the row; see [tokens.md](tokens.md) §1), so the header and each row's name lead |
-| Type | one typeface in every cell, with figures in `tabular-nums`; no mono column |
-| Status | a dot in its hue with its label, not a badge. See "Status dot" in [buttons-and-controls.md](buttons-and-controls.md). |
-| Hover, selected | local ground + 1 and + 2, declared after the row fill so they always win |
-| Alignment | every cell left-aligned, numbers included; first and last cells line up with the card's padding |
-| Columns | hug their content so nothing wraps. Free text (names, emails, URLs) caps at 32ch (about 240px at 13px), then truncates on one line with "…" and a tooltip. See "Worst-case data" in [layout-and-hierarchy.md](layout-and-hierarchy.md). |
-| Actions column | last; hugs its contents with 12–16px either side, matching the table's cell padding; a 1:1 ⋯ menu or a 22px icon / "View" pill; only valid actions (a deleted item can't be viewed) |
-| Header for actions | appears only once a row exists |
-| Expired or inactive row | the whole row at 50% opacity, never one cell |
-| Row highlight | a new or merged row fades ink-a4 to transparent over 700ms |
+| Part                    | Default                                                                                                                                                                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frame                   | 0.5px `--line` border (ink-6; ink-5 in dark), radius 8, `--shadow-table` under it in both themes: `0 1px 2px 0 rgb(ink / .12)` in light, `0 1px 2px 0 rgb(0 0 0 / .5)` in dark                                                          |
+| Fill                    | one fill for the header and every row: white (`--surface-top`) in light, ink-2 in dark. No zebra stripes; only a long table may stripe (white / ink-2 in light, ink-2 / ink-3 in dark).                                                 |
+| Lines                   | 0.5px `--line` rules between rows; columns split by 0.5px left dividers. The last row draws no rule, so the frame is the only bottom line.                                                                                              |
+| Header                  | 13/20 ink-12, a 0.5px ink-6 rule under it                                                                                                                                                                                               |
+| Rows                    | 38px desktop (20px line + 2 × 9px), 44pt phone; 13/20 text; 12–16px cell padding (16px on the main record tables, 12px on denser ones), matched within a table. The frame hugs the last row, with no empty space under it.              |
+| Ink                     | the header and the first, identifying column in ink-12; every other body cell ink-10 (ink-11 if your ink-10 misses 4.5:1 on the row; see [tokens.md](tokens.md) §1), so the header and each row's name lead                             |
+| Type                    | one typeface in every cell, with figures in `tabular-nums`; no mono column                                                                                                                                                              |
+| Status                  | a dot in its hue with its label, not a badge. See "Status dot" in [buttons-and-controls.md](buttons-and-controls.md).                                                                                                                   |
+| Hover, selected         | local ground + 1 and + 2, declared after the row fill so they always win                                                                                                                                                                |
+| Alignment               | every cell left-aligned, numbers included; first and last cells line up with the card's padding                                                                                                                                         |
+| Columns                 | hug their content so nothing wraps. Free text (names, emails, URLs) caps at 32ch (about 240px at 13px), then truncates on one line with "…" and a tooltip. See "Worst-case data" in [layout-and-hierarchy.md](layout-and-hierarchy.md). |
+| Actions column          | last; hugs its contents with 12–16px either side, matching the table's cell padding; a 1:1 ⋯ menu or a 22px icon / "View" pill; only valid actions (a deleted item can't be viewed)                                                     |
+| Header for actions      | appears only once a row exists                                                                                                                                                                                                          |
+| Expired or inactive row | the whole row at 50% opacity, never one cell                                                                                                                                                                                            |
+| Row highlight           | a new or merged row fades ink-a4 to transparent over 700ms                                                                                                                                                                              |
 
 **Pager outside, below.** 12px under the card: the count on the left ("Showing 1–10 of 48", ink-10), white Previous / Next on the right. Only when there's a page to move to. Lists on summary pages stop at 5–6 rows.
 
@@ -158,11 +160,11 @@ See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top 
 
 **A small confirm shown in place** on the page, with no backdrop, is a card with `--shadow-button` (ring and 1px drop), not `--shadow-modal`.
 
-| Width | Use |
-|---|---|
+| Width | Use                                   |
+| ----- | ------------------------------------- |
 | 620px | default: forms, purchases, key reveal |
-| 460px | confirm, downgrade |
-| 440px | compact info or steps popup |
+| 460px | confirm, downgrade                    |
+| 440px | compact info or steps popup           |
 
 Always `max-width: 100%` with a 16px backdrop gutter; `max-height: calc(100dvh - 32px)`.
 
@@ -175,6 +177,7 @@ Always `max-width: 100%` with a 16px backdrop gutter; `max-height: calc(100dvh -
 3. **Footer:** 12px padding, Cancel left, confirm right, 12px gap, buttons hug their labels.
 
 **Confirm variant (two parts):** the band holds the message; then the actions row. No body.
+
 - State the consequence plainly: "This will delete the key from 3 projects." The title asks the question.
 - Destructive: title in red-11, confirm solid red-9.
 
@@ -183,6 +186,7 @@ Always `max-width: 100%` with a 16px backdrop gutter; `max-height: calc(100dvh -
 **Backdrop:** black 30% in light, 90% in dark, 2px blur. Modals always dim. A side panel dims only when it's fullscreen. These are the house Modal's values; a library Dialog that drifts (80% dark, no blur, a 300ms sheet) should be brought in line.
 
 **Behaviour**
+
 - `role="dialog"` with `aria-labelledby` on the title.
 - On open, focus the first field (not Cancel), or the confirm button in a two-part confirm.
 - Trap Tab inside the modal; return focus to the trigger on close.
@@ -220,6 +224,7 @@ Every dialog becomes a bottom sheet under 768px. Full anatomy and drag physics i
 ## 10. Menus, popovers, tooltips
 
 **Menu**
+
 - Trigger: a secondary button with a chevron that turns over while the menu is open.
 - Portalled to the body; positioned from the trigger, 6px below it (or centred on it). Min width 160px (320px for a workspace switcher).
 - White in light, ink-2 in dark; radius 8; `--shadow-menu`, whose ring is the edge, so no border; 4–6px padding.

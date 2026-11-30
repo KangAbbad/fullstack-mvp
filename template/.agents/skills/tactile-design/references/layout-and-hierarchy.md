@@ -15,27 +15,28 @@ The ladder of emphasis, strongest first:
 
 For type, one weight everywhere. Rank text with **a size step plus an ink step**:
 
-| Ink | Role |
-|---|---|
-| ink-12 | titles, values, labels, the variable part of a line |
-| ink-11 | descriptions, body, row icons, a fixed prefix, meter labels |
+| Ink    | Role                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------- |
+| ink-12 | titles, values, labels, the variable part of a line                                                     |
+| ink-11 | descriptions, body, row icons, a fixed prefix, meter labels                                             |
 | ink-10 | labels under figures, "/ total" suffixes, placeholders, chevrons, "(optional)", footnotes, pager counts |
-| ink-9 | group titles, empty-state text, taglines, leading icons |
-| ink-6 | 0.5px hairlines |
+| ink-9  | group titles, empty-state text, taglines, leading icons                                                 |
+| ink-6  | 0.5px hairlines                                                                                         |
 
 Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (default sand doesn't), tune it or use ink-11 for that text. See [tokens.md](tokens.md) §1.
 
-| Size | Use |
-|---|---|
-| 32/40, −0.02em | display title, one hero stat |
-| 24/32 | display figures |
-| 20/28 | section titles and in-column page titles |
-| 16/24 | card, step, dialog and alert titles ("a step up" from body) |
-| 13/20 | body, descriptions, controls, the top-strip page title |
-| 12/16–20 | badges, footnotes, meta |
-| 11 | counts, the button key chip; rare |
+| Size           | Use                                                         |
+| -------------- | ----------------------------------------------------------- |
+| 32/40, −0.02em | display title, one hero stat                                |
+| 24/32          | display figures                                             |
+| 20/28          | section titles and in-column page titles                    |
+| 16/24          | card, step, dialog and alert titles ("a step up" from body) |
+| 13/20          | body, descriptions, controls, the top-strip page title      |
+| 12/16–20       | badges, footnotes, meta                                     |
+| 11             | counts, the button key chip; rare                           |
 
 **Mixed-ink lines** lead the eye to what changes:
+
 - A set filter: label ink-10, value ink-12 ("Status **Failed**").
 - A hint: "Filter by" ink-11, the key and value ink-12.
 - A two-tone display title: lead words ink-11, the key noun ink-12 ("Create your first **project**"). Taglines: body ink-9, one key word ink-12.
@@ -43,6 +44,7 @@ Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (d
 **Colour carries meaning, never rank.** Success green only when something is live and the count is above 0. Danger red for errors. Info blue, warning yellow. Identity hues for a category or tier only. Keep highlights inside text monochrome (ink-12), not hued. Roles and the collision rule are in [tokens.md](tokens.md) §4.
 
 **Don't repeat what's already said.**
+
 - A card under a heading doesn't repeat the heading's name.
 - View switches say "Live" and "All", not "Live projects" and "All projects", when the page title already says it. They use the segmented toggle; there are no underline tabs.
 - A table's Actions header appears only once a row exists.
@@ -51,12 +53,12 @@ Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (d
 
 ## 2. Columns
 
-| Page type | Column | Why |
-|---|---|---|
-| Read top to bottom (home, overview, guides) | 800px, centred | a comfortable line for 13px text and a single scan path |
-| Data (tables, charts, usage, plans) | 1200px | tables and charts need width |
-| Form, flow, sign-in | 440px (a sign-in card: 464px with 32px padding) | one field per line, eyes don't travel |
-| Rail | 292px | widest nav label + 16px icon + 6px gap + row and rail padding, rounded up to 4px |
+| Page type                                   | Column                                          | Why                                                                              |
+| ------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| Read top to bottom (home, overview, guides) | 800px, centred                                  | a comfortable line for 13px text and a single scan path                          |
+| Data (tables, charts, usage, plans)         | 1200px                                          | tables and charts need width                                                     |
+| Form, flow, sign-in                         | 440px (a sign-in card: 464px with 32px padding) | one field per line, eyes don't travel                                            |
+| Rail                                        | 292px                                           | widest nav label + 16px icon + 6px gap + row and rail padding, rounded up to 4px |
 
 - **The widths follow the type.** If "Typeface fit" in [tokens.md](tokens.md) scales the type sizes by a factor f, scale these column widths by f too. Cap prose at 70ch whatever the column.
 - A wrapped card column adds its own inner padding to the width (800 + 2 × 12 = 824) so its content lines up with an 800px column elsewhere.
@@ -67,18 +69,18 @@ Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (d
 
 The default section, summarised: **20px titles over 13px lines, 24px apart, in 32px of room.**
 
-| Gap | Value |
-|---|---|
-| Section title to its description | 6px |
-| Heading block to content | 24px |
-| Section padding | 32px above and below (64px from one section's content to the next title) |
-| Display title extra room below | +32px compared with a section title |
-| Inside a step: title block to content | 16px |
-| Step to step | 32px |
-| Between fields or form blocks | 20px |
-| Card padding | 24px (20px on a phone) |
-| Figure to its chart | 16px |
-| Divider between groups | full-width 0.5px hairline, 32px clear on each side |
+| Gap                                   | Value                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| Section title to its description      | 6px                                                                      |
+| Heading block to content              | 24px                                                                     |
+| Section padding                       | 32px above and below (64px from one section's content to the next title) |
+| Display title extra room below        | +32px compared with a section title                                      |
+| Inside a step: title block to content | 16px                                                                     |
+| Step to step                          | 32px                                                                     |
+| Between fields or form blocks         | 20px                                                                     |
+| Card padding                          | 24px (20px on a phone)                                                   |
+| Figure to its chart                   | 16px                                                                     |
+| Divider between groups                | full-width 0.5px hairline, 32px clear on each side                       |
 
 **Title-to-description gap ladder:** 2px under a 16px card title, 4px under a 20px page title in app chrome, 6px under a section title, 8px under a display title. The gap between a title and a following notice equals its title-to-description gap. Tune these in 2px steps.
 
@@ -100,34 +102,34 @@ The default section, summarised: **20px titles over 13px lines, 24px apart, in 3
 
 ## 5. Placement
 
-| Element | Goes |
-|---|---|
-| Page title | 13/20 ink-12, centred in the top strip, absolutely positioned so it doesn't move with the switcher. A 20/28 title is only for an in-column page or section heading. |
-| Breadcrumbs | top strip, left. They replace back buttons. Parent crumbs ink-10, small ink-8 chevrons. |
-| Page-level actions | top strip, right |
-| Section actions | right of the section title, vertically centred on title + description together (`flex items-center justify-between gap-4`) |
-| On a phone | under the title, full width, 16px under the description, 24px before the content |
-| **Actions vs data** | **always above the data they act on, never under it** |
-| Paging | below the data, outside its card: count left, Previous / Next right |
-| "View all" | after the section's content |
-| Filters | one row beside the toggles, search at the right; scrolls sideways on a phone, never wraps |
-| A control that sets something | right next to (or right above) the thing it sets |
-| Rail | switcher and search pinned top; notices and account pinned at the foot |
-| Order of a pair, desktop | secondary first, primary at the far right |
-| Order of a pair, phone | primary on top for pages; confirm on top for dialogs and flows |
+| Element                       | Goes                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page title                    | 13/20 ink-12, centred in the top strip, absolutely positioned so it doesn't move with the switcher. A 20/28 title is only for an in-column page or section heading. |
+| Breadcrumbs                   | top strip, left. They replace back buttons. Parent crumbs ink-10, small ink-8 chevrons.                                                                             |
+| Page-level actions            | top strip, right                                                                                                                                                    |
+| Section actions               | right of the section title, vertically centred on title + description together (`flex items-center justify-between gap-4`)                                          |
+| On a phone                    | under the title, full width, 16px under the description, 24px before the content                                                                                    |
+| **Actions vs data**           | **always above the data they act on, never under it**                                                                                                               |
+| Paging                        | below the data, outside its card: count left, Previous / Next right                                                                                                 |
+| "View all"                    | after the section's content                                                                                                                                         |
+| Filters                       | one row beside the toggles, search at the right; scrolls sideways on a phone, never wraps                                                                           |
+| A control that sets something | right next to (or right above) the thing it sets                                                                                                                    |
+| Rail                          | switcher and search pinned top; notices and account pinned at the foot                                                                                              |
+| Order of a pair, desktop      | secondary first, primary at the far right                                                                                                                           |
+| Order of a pair, phone        | primary on top for pages; confirm on top for dialogs and flows                                                                                                      |
 
 ## 6. How much data to show
 
 **The least that answers the question the page exists for.**
 
-| Where | Rule | Default (source example) |
-|---|---|---|
-| A summary list | 5–6 rows, then a pager under the card or "View all" | |
-| A full list page | about the rows that fit one viewport at the row height, rounded to 10, 20, 25 or 50 | 20 at 38px rows |
-| A period breakdown | one natural period of the data's unit: 24 hours, 7 days, 30 days, 12 months | 30 days |
-| A card grid | a whole multiple of the column count, 2–3 rows | 6 updates (2 × 3) |
-| Skeleton rows | the page size, at most 10 | |
-| Stats on a phone | rows (label left, value right, hairlines between), so six stay a glance | |
+| Where              | Rule                                                                                | Default (source example) |
+| ------------------ | ----------------------------------------------------------------------------------- | ------------------------ |
+| A summary list     | 5–6 rows, then a pager under the card or "View all"                                 |                          |
+| A full list page   | about the rows that fit one viewport at the row height, rounded to 10, 20, 25 or 50 | 20 at 38px rows          |
+| A period breakdown | one natural period of the data's unit: 24 hours, 7 days, 30 days, 12 months         | 30 days                  |
+| A card grid        | a whole multiple of the column count, 2–3 rows                                      | 6 updates (2 × 3)        |
+| Skeleton rows      | the page size, at most 10                                                           |                          |
+| Stats on a phone   | rows (label left, value right, hairlines between), so six stay a glance             |                          |
 
 - **Prefer one strong metric.** A big number with a small label under it beats a grid of small numbers.
 - **Remove duplicate widgets.** Fold secondary numbers into the card they belong to.
@@ -137,6 +139,7 @@ The default section, summarised: **20px titles over 13px lines, 24px apart, in 3
 - **Never show fake data to users.** Mock data belongs in previews only.
 
 **Number and date formatting**
+
 - Format with the user's locale through the Intl APIs. The examples show the pattern, not a fixed format.
 - Money: `Intl.NumberFormat(locale, { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2 })`, so whole amounts drop ".00". At most 3 decimals elsewhere.
 - Dates: `Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" })` ("Fri, 24 Oct" in en-GB). Drop the time zone on a phone.
@@ -147,16 +150,16 @@ The default section, summarised: **20px titles over 13px lines, 24px apart, in 3
 
 Design for the shortest and longest real values, not the sample.
 
-| Case | Rule |
-|---|---|
-| Free text in cells (names, emails, URLs) | one line; hug up to 32ch (about 240px at 13px), then end-truncate with "…"; full value in a tooltip and still selectable |
-| Names in the rail, breadcrumbs, modal titles | the same rule at the container's width |
-| Descriptions in cards | clamp to 2 lines |
-| Badges | at most 24ch |
-| Figures over 6 digits | `Intl.NumberFormat(locale, { notation: "compact" })` (1.2M), full value in a tooltip |
-| Missing or null value | an ink-9 en dash |
-| Counts | plural forms via `Intl.PluralRules` |
-| Flex children that hold text | `min-width: 0`, so truncation can happen |
+| Case                                         | Rule                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Free text in cells (names, emails, URLs)     | one line; hug up to 32ch (about 240px at 13px), then end-truncate with "…"; full value in a tooltip and still selectable |
+| Names in the rail, breadcrumbs, modal titles | the same rule at the container's width                                                                                   |
+| Descriptions in cards                        | clamp to 2 lines                                                                                                         |
+| Badges                                       | at most 24ch                                                                                                             |
+| Figures over 6 digits                        | `Intl.NumberFormat(locale, { notation: "compact" })` (1.2M), full value in a tooltip                                     |
+| Missing or null value                        | an ink-9 en dash                                                                                                         |
+| Counts                                       | plural forms via `Intl.PluralRules`                                                                                      |
+| Flex children that hold text                 | `min-width: 0`, so truncation can happen                                                                                 |
 
 Preview each component with the shortest and longest real values before shipping.
 
@@ -190,6 +193,7 @@ Preview each component with the shortest and longest real values before shipping
 **Failed load:** the empty-state layout with two lines ("Couldn't load runs." / what to try) and one secondary "Try again" button. Field errors are in [buttons-and-controls.md](buttons-and-controls.md).
 
 **Loading:**
+
 - Use the empty-state layout with a spinner in place of the icon and no description, or skeletons that keep labels and column widths in place and replace only the values.
 - Hold steps and panels at a minimum height so buttons stay put.
 - Cycling text shares one grid cell sized to its longest option.
