@@ -87,7 +87,7 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
    - Target branch for committing the handoff docs (default: `staging`).
    - Whether they are ready to connect/create a GitHub repo now and track tasks via **GitHub Issues** (recommended).
 2. **If ready with GitHub (or `origin` already exists):**
-   - Commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
+   - Format the generated handoff files first (e.g., `npx prettier --write docs/handoff/{YYYYMMDD}-{title}/` or `<pm> run format` if Prettier is configured) so CI `format:check` never fails, then commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
    - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
    - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`, **populating all GitHub Issue filters cleanly**:
      - **Labels (`--label`):** Create standard labels idempotently first (`gh label create ... --force`) covering **Wave** (`wave-1`, `wave-2`, ...), **Area** (`infra`, `database`, `api`, `web`, `shared`, `qa`), and **Kind** (`type:feature`, `type:task`, `type:bug`, `type:chore`).
