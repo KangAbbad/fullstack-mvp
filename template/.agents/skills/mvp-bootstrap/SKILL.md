@@ -38,11 +38,11 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 ## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)
 
 1. Break the approved MVP spec into atomic, wave-ordered task files with disjoint file ownership under `docs/handoff/{YYYYMMDD}-{title}/`.
-2. **Mandatory Closing Recommendation:** Once all handoff files are verified conflict-free, conclude your response by explicitly recommending `/swarm` to execute the waves in parallel on a feature branch.
+2. **Commit & Push Handoff Gate:** Once all handoff files are verified conflict-free, ask the user to confirm the target branch for committing and pushing the handoff docs (default: `staging`), commit & push them after confirmation, and conclude by explicitly recommending `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
 
 ## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
 
-1. Execute waves in parallel on a feature branch branched from `staging`.
+1. Execute waves in parallel inside an **isolated git worktree + feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
 2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
 3. Run the full quality gate: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
 4. Verify in a live browser across Desktop, Tablet, and Mobile viewports (0 console/HTTP errors, Core Web Vitals `TTFB, FCP, LCP, CLS, INP`, and WCAG accessibility), then clean up any manual staging test records.
