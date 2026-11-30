@@ -26,7 +26,7 @@ Before building CRUD features against live staging:
 
 1. Verify MCP connectivity (`cloudflare-starter-app`, `supabase-starter-app-stg`).
 2. If any step cannot be performed by the agent, stop and present a clear **Human-Only Checklist**:
-   - Create Supabase Staging (and Production) projects if not yet created; add their `project_ref` to `.agents/plugins/starter-app-infra/mcp_config.json` and click **Connect / Sign in** in Antigravity's MCP/Plugins panel.
+   - Create Supabase Staging (and Production) projects if not yet created; add their `project_ref` entries from `.agents/mcp_config.example.json` into `~/.gemini/config/mcp_config.json`, then click **Authenticate** in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE).
    - Configure Auth policies (such as `enable_signup`) and Site URL / Redirect URLs in Supabase Dashboard according to the app's auth model.
    - Fill local secrets (`apps/web/.env.local`, `apps/api/.dev.vars`, `apps/api/.env.local`) with Session Pooler DB passwords (URL-encoded) — never paste passwords in chat.
    - Authenticate `wrangler` with a named profile if CLI fallback is needed, and create Cloudflare Hyperdrive configs (`REPLACE_WITH_HYPERDRIVE_ID` in `apps/api/wrangler.jsonc`).

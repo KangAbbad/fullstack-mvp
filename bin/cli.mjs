@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -285,39 +286,73 @@ function configurePackageManager(targetDir, slug, pm) {
   }
 }
 
-function generateMcpPlugin(targetDir, slug, stgRef, prodRef) {
-  const pluginDir = join(targetDir, '.agents', 'plugins', `${slug}-infra`);
-  mkdirSync(pluginDir, { recursive: true });
-
+function buildMcpServers(slug, stgRef, prodRef) {
   const mcpServers = {
     [`cloudflare-${slug}`]: {
-      url: 'https://mcp.cloudflare.com/mcp',
+      serverUrl: 'https://mcp.cloudflare.com/mcp',
     },
   };
 
   if (stgRef) {
     mcpServers[`supabase-${slug}-stg`] = {
-      url: `https://mcp.supabase.com/mcp?project_ref=${stgRef}`,
+      serverUrl: `https://mcp.supabase.com/mcp?project_ref=${stgRef}`,
     };
   }
   if (prodRef) {
     mcpServers[`supabase-${slug}-prod`] = {
-      url: `https://mcp.supabase.com/mcp?project_ref=${prodRef}`,
+      serverUrl: `https://mcp.supabase.com/mcp?project_ref=${prodRef}`,
     };
   }
 
+  return mcpServers;
+}
+
+function writeRepoMcpTemplate(targetDir, mcpServers) {
+  const agentsDir = join(targetDir, '.agents');
+  mkdirSync(agentsDir, { recursive: true });
   writeFileSync(
-    join(pluginDir, 'plugin.json'),
-    `${JSON.stringify({ name: `${slug}-infra` }, null, 2)}\n`,
-    'utf8',
-  );
-  writeFileSync(
-    join(pluginDir, 'mcp_config.json'),
+    join(agentsDir, 'mcp_config.example.json'),
     `${JSON.stringify({ mcpServers }, null, 2)}\n`,
     'utf8',
   );
+}
 
-  return Object.keys(mcpServers);
+function registerGlobalAntigravityMcp(mcpServers) {
+  const configDir = join(homedir(), '.gemini', 'config');
+  const configPath = join(configDir, 'mcp_config.json');
+  mkdirSync(configDir, { recursive: true });
+
+  let existing = { mcpServers: {} };
+  if (existsSync(configPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        existing = parsed;
+      }
+    } catch {
+      return {
+        ok: false,
+        configPath,
+        reason: 'existing ~/.gemini/config/mcp_config.json is not valid JSON',
+      };
+    }
+  }
+
+  if (
+    !existing.mcpServers ||
+    typeof existing.mcpServers !== 'object' ||
+    Array.isArray(existing.mcpServers)
+  ) {
+    existing.mcpServers = {};
+  }
+
+  existing.mcpServers = {
+    ...existing.mcpServers,
+    ...mcpServers,
+  };
+
+  writeFileSync(configPath, `${JSON.stringify(existing, null, 2)}\n`, 'utf8');
+  return { ok: true, configPath };
 }
 
 async function main() {
@@ -393,6 +428,34 @@ async function main() {
         '',
       ));
 
+    const registerGlobalEnv = process.env.STARTER_REGISTER_GLOBAL_MCP?.trim().toLowerCase();
+    const noGlobalFlag = args.includes('--no-global-mcp');
+    let shouldRegisterGlobalMcp;
+    if (
+      noGlobalFlag ||
+      registerGlobalEnv === '0' ||
+      registerGlobalEnv === 'false' ||
+      registerGlobalEnv === 'no'
+    ) {
+      shouldRegisterGlobalMcp = false;
+    } else if (
+      registerGlobalEnv === '1' ||
+      registerGlobalEnv === 'true' ||
+      registerGlobalEnv === 'yes'
+    ) {
+      shouldRegisterGlobalMcp = true;
+    } else if (nonInteractive) {
+      shouldRegisterGlobalMcp = false;
+    } else {
+      const ans = (
+        await ask(
+          `  ${c.cyan('?')} Register MCP servers to ~/.gemini/config/mcp_config.json (for Antigravity App OAuth UI) ${c.dim('[Y/n]')}: `,
+          'y',
+        )
+      ).toLowerCase();
+      shouldRegisterGlobalMcp = ans !== 'n' && ans !== 'no';
+    }
+
     rl?.close();
 
     mkdirSync(targetDir, { recursive: true });
@@ -423,7 +486,12 @@ async function main() {
     ]);
 
     configurePackageManager(targetDir, slug, pm);
-    const mcpNames = generateMcpPlugin(targetDir, slug, stgRef, prodRef);
+    const mcpServers = buildMcpServers(slug, stgRef, prodRef);
+    const mcpNames = Object.keys(mcpServers);
+    writeRepoMcpTemplate(targetDir, mcpServers);
+    const globalMcpResult = shouldRegisterGlobalMcp
+      ? registerGlobalAntigravityMcp(mcpServers)
+      : null;
 
     const ok = c.green('✓');
     console.log('');
@@ -440,8 +508,21 @@ async function main() {
       `  ${ok} Bundled .agents/rules/ & .agents/skills/ ${c.dim('(including antislop & mvp-bootstrap)')}`,
     );
     console.log(
-      `  ${ok} Generated repo-scoped MCP plugin ${c.dim(`(.agents/plugins/${slug}-infra/mcp_config.json)`)}`,
+      `  ${ok} Generated MCP template ${c.dim('(.agents/mcp_config.example.json)')}`,
     );
+    if (globalMcpResult?.ok) {
+      console.log(
+        `  ${ok} Registered MCP servers in ${c.dim('~/.gemini/config/mcp_config.json')}`,
+      );
+    } else if (globalMcpResult && !globalMcpResult.ok) {
+      console.log(
+        `  ${c.yellow('!')} Could not update ~/.gemini/config/mcp_config.json ${c.dim(`(${globalMcpResult.reason})`)}`,
+      );
+    } else {
+      console.log(
+        `  ${c.dim('- Skipped global MCP registration (copy from .agents/mcp_config.example.json into ~/.gemini/config/mcp_config.json)')}`,
+      );
+    }
     for (const name of mcpNames) {
       console.log(`    ${c.dim('-')} ${name}`);
     }
@@ -492,8 +573,13 @@ async function main() {
     console.log('');
     console.log(c.boldYellow('! Action Required — MCP OAuth Login'));
     console.log('  Before starting your first Antigravity session in this folder:');
-    console.log('  1. Open Antigravity → Additional Options (...) → MCP Servers / Plugins');
-    console.log('  2. Click "Connect / Sign in" once for:');
+    console.log(
+      `  1. ${c.bold('Antigravity App:')} Sidebar → Customizations → Installed → MCP Servers`,
+    );
+    console.log(
+      `     ${c.dim('Antigravity IDE: Additional Options (...) → MCP Servers → Manage MCP Servers')}`,
+    );
+    console.log('  2. Click "Authenticate" once for:');
     for (const name of mcpNames) {
       console.log(`     ${c.yellow('-')} ${c.bold(name)}`);
     }
