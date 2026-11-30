@@ -30,12 +30,14 @@ npx github:KangAbbad/fullstack-mvp-starter my-app
 The interactive CLI will guide you through:
 - Package manager selection (`bun`, `pnpm`, or `npm`)
 - Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)
-- Optional Supabase Staging & Production `project_ref` to generate the repo-scoped MCP plugin (`.agents/plugins/<app>-infra/mcp_config.json`)
+- Optional Supabase Staging & Production `project_ref` to generate `.agents/mcp_config.example.json` and optionally register the project's MCP servers into `~/.gemini/config/mcp_config.json` (for Antigravity App OAuth UI)
 
 ### Step 3: Connect MCP & Start Building in Antigravity
 
 1. Open the generated folder in **Antigravity**.
-2. Go to **Additional Options (`...`) → MCP Servers / Plugins** and click **Connect / Sign in** once for `cloudflare-<app>` and `supabase-<app>-*`.
+2. Authenticate the project's MCP servers once (`cloudflare-<app>` and `supabase-<app>-*`):
+   - **Antigravity App:** Open **Customizations → Installed → MCP Servers** and click **Authenticate**.
+   - **Antigravity IDE:** Open **Additional Options (`...`) → MCP Servers → Manage MCP Servers**.
 3. Paste the starter prompt printed at the end of the CLI and describe your app idea. The bundled `mvp-bootstrap` skill will adapt the routing/layout to your app type, then guide brainstorming, `/strategy-handoff-breakdown`, `/swarm` execution, live staging verification, and production release.
 
 ## Included Modules (Batteries-Included)

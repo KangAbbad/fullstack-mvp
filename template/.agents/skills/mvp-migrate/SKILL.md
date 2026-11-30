@@ -27,9 +27,9 @@ Use this skill when migrating an existing project repository to the `fullstack-m
 
 Before migrating features against live staging:
 
-1. Check whether repo-scoped MCP servers exist (`.agents/plugins/<slug>-infra/mcp_config.json`) or global project MCPs are connected (`cloudflare-*`, `supabase-*-stg`, `supabase-*-prod`). Create the repo-scoped MCP plugin if missing.
+1. Check whether project MCP servers (`cloudflare-<slug>`, `supabase-<slug>-stg`, `supabase-<slug>-prod`) are registered in `~/.gemini/config/mcp_config.json` (and documented in `.agents/mcp_config.example.json`). Add them if missing.
 2. Present a clear **Human-Only Checklist** for steps the agent cannot perform:
-   - Click **Connect / Sign in** once in Antigravity's MCP/Plugins panel for any newly added MCP servers.
+   - Click **Authenticate** once in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE) for any newly added MCP servers.
    - Take a database backup/snapshot of staging and production before applying additive migrations.
    - Verify Auth settings (`enable_signup`, Site URL, Redirect URLs) and populate local secrets (`.env.local`, `.dev.vars`) without pasting passwords in chat.
    - Configure Cloudflare Hyperdrive / R2 bindings or authenticate `wrangler --profile <profile>` if CLI fallback is needed.

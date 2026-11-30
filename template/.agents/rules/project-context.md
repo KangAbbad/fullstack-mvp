@@ -6,7 +6,7 @@ trigger: always_on
 
 - **Runtime and tooling:** Use `__PACKAGE_MANAGER__` for package management, scripts, and tests, and bind local development servers to `localhost`. Use the repository's existing quality stack (`prettier`, `oxlint`, `lint:tw`, `typecheck`, `test`, `build`).
 - **Shadcn preset:** Active baseline preset is `__SHADCN_PRESET__` (apply custom presets with `shadcn@latest apply <CODE> --only theme`).
-- **Infrastructure bindings (repo-scoped MCP plugin `.agents/plugins/starter-app-infra/`):**
+- **Infrastructure bindings (template in `.agents/mcp_config.example.json`, registered in `~/.gemini/config/mcp_config.json`):**
   - **Cloudflare:** Use `cloudflare-starter-app` MCP server first; CLI fallback requires an explicit `--profile` (never run unprofiled mutating `wrangler` commands).
   - **Supabase:** Use `supabase-starter-app-stg` by default for development and staging; use `supabase-starter-app-prod` strictly for production operations.
 - **Database migrations:** Register every new migration in the Drizzle journal (`apps/api/drizzle/meta/_journal.json`) and keep schema/migration tests in sync.
