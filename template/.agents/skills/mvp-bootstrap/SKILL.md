@@ -28,11 +28,17 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 
 1. Verify MCP connectivity (`cloudflare-starter-app`, `supabase-starter-app-stg`).
 2. **Pre-fill non-secret local env files via MCP:** Use `supabase-starter-app-stg` (`get_project_url` + `get_publishable_keys`) to create or update `apps/web/.env.local` with `VITE_SUPABASE_URL` and the new **Publishable Key** (`VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`, never legacy `anon` JWT keys), and scaffold `apps/api/.dev.vars` + `apps/api/.env.local` from `apps/api/.env.example` with `SUPABASE_URL` already filled.
-3. If any step cannot be performed by the agent, stop and present a clear **Human-Only Checklist** referencing `docs/ENVIRONMENT_SETUP.md`:
-   - Create Supabase Staging (and Production) projects if not yet created; add their `project_ref` entries from `.agents/mcp_config.example.json` into `~/.gemini/config/mcp_config.json`, then click **Authenticate** in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE).
-   - Configure Auth policies (such as `enable_signup`) and Site URL / Redirect URLs in Supabase Dashboard according to the app's auth model.
-   - Replace `REPLACE_WITH_URL_ENCODED_PASSWORD` in `apps/api/.dev.vars` and `apps/api/.env.local` with the Staging **Session Pooler (`:5432`)** DB password (URL-encoded) — never paste passwords in chat.
-   - Authenticate `wrangler` with a named profile if CLI fallback is needed, and create Cloudflare Hyperdrive configs (`REPLACE_WITH_HYPERDRIVE_ID` in `apps/api/wrangler.jsonc`).
+3. If any step cannot be performed by the agent, stop and present a concise yet **explicit Human-Only Checklist** referencing `docs/ENVIRONMENT_SETUP.md`. **Mandatory format for every checklist item** (including third-party integrations like Fonnte, Stripe, etc.):
+   - State the exact **target file & placeholder/variable** to update.
+   - State the exact **official dashboard click path** (and official CLI command if available) to create or copy the value.
+   - Call out **common gotchas** (e.g., copying the full Session Pooler host region from Supabase **Connect**, URL-encoding special characters in DB passwords via `node -e 'console.log(encodeURIComponent("..."))'`, never pasting secrets in chat).
+   - Include the **official documentation link** for each provider/stack item.
+   - Core items to cover:
+     - Supabase Staging/Production projects + MCP OAuth (`Customizations → Installed → MCP Servers → Authenticate`).
+     - Supabase Auth settings (`Authentication → Sign In / Providers` & `URL Configuration` for Site URL / Redirect URLs).
+     - Staging **Session Pooler (`:5432`)** URI + URL-encoded password in `apps/api/.dev.vars` and `apps/api/.env.local`.
+     - Cloudflare **Hyperdrive Configuration ID** (`Storage & Databases → Hyperdrive → Create configuration` or `wrangler --profile <profile> hyperdrive create`) in `apps/api/wrangler.jsonc`.
+     - Any project-specific third-party API tokens (with exact dashboard menu path + official docs URL).
 4. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-starter-app-stg` MCP and create Cloudflare R2 private upload buckets via `cloudflare-starter-app` MCP.
 
 ## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)

@@ -3,7 +3,7 @@
 Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **Local + Docker**, **Local + Remote Staging**, **Cloudflare Preview/Staging**, dan **Production** tanpa pernah memasukkan kredensial ke Git.
 
 > **Penting — Supabase API Keys (2027 Ready):**
-> Gunakan **Publishable Key (`sb_publishable_...`)** dari **Supabase Dashboard → Project Settings → API Keys** untuk variabel `VITE_SUPABASE_PUBLISHABLE_KEY` / `PROD_SUPABASE_PUBLISHABLE_KEY`. Legacy JWT keys (`anon` dan `service_role`) mulai dihentikan pada awal 2027.
+> Gunakan **Publishable Key (`sb_publishable_...`)** dari **Supabase Dashboard → Project Settings → API Keys → tab Publishable and secret API keys**. Legacy JWT keys (`anon` dan `service_role`) mulai dihentikan pada awal 2027 ([Migrating to new API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
 > Backend `apps/api` sudah bebas `service_role` key karena memakai **ES256 JWKS** (`SUPABASE_URL`) + PostgreSQL RLS.
 
 ---
@@ -34,7 +34,9 @@ cp apps/api/.env.example apps/api/.env.local
 
 ### Langkah 2: Isi `apps/web/.env.local`
 
-Ambil dari **Supabase Staging Dashboard → Project Settings → API Keys** (atau minta agent mengisi otomatis via MCP `supabase-starter-app-stg` → `get_project_url` & `get_publishable_keys`):
+- **Jalur Dashboard:** Buka proyek Staging di Supabase → **Project Settings → API Keys** → salin **Project URL** dan **Publishable key (`sb_publishable_...`)**.
+  _(Agent juga dapat mengisi otomatis via MCP `supabase-starter-app-stg` → `get_project_url` & `get_publishable_keys`.)_
+- **Docs resmi:** [Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 
 ```env
 VITE_API_URL=http://localhost:3080
@@ -44,16 +46,22 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 ### Langkah 3: Isi `apps/api/.dev.vars` dan `apps/api/.env.local`
 
-1. Buka **Supabase Staging Dashboard → Connect → Session Pooler (port `5432`)**.
-2. Salin connection string, lalu ganti `[YOUR-PASSWORD]` dengan password database Anda.
-3. **Jika password mengandung karakter khusus** (`@`, `#`, `%`, `?`, `/`, `:`, `&`), wajib di-URL-encode (misalnya `@` → `%40`, `#` → `%23`, `%` → `%25`).
-4. Pastikan isi `apps/api/.dev.vars` dan `apps/api/.env.local` sama:
+- **Jalur Dashboard:** Buka proyek Staging di Supabase → klik tombol **Connect** (bar atas) → tab **Connection String** → pilih **Method: Session pooler** (port `5432`, kompatibel IPv4 untuk lokal & Hyperdrive).
+- **Penting (Region Host):** Salin **seluruh URI** dari tombol **Connect** karena host region (misalnya `aws-0-ap-southeast-1.pooler.supabase.com` vs `aws-1-ap-southeast-1.pooler.supabase.com`) dapat berbeda per proyek.
+- **Penting (URL-Encode Password):** Jika password database mengandung karakter khusus (`@`, `#`, `%`, `?`, `/`, `:`, `&`), encode dulu lewat terminal agar URI valid (jangan kirim password ke chat):
+  ```bash
+  node -e 'console.log(encodeURIComponent("PASTE_PASSWORD_DISINI"))'
+  ```
+  Jika lupa password database, reset lewat **Project Settings → Database → Reset database password**.
+- **Docs resmi:** [Connecting to your Supabase Postgres database](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+Pastikan isi `apps/api/.dev.vars` dan `apps/api/.env.local` sama:
 
 ```env
 ENVIRONMENT=staging
 SUPABASE_URL=https://__SUPABASE_STG_REF__.supabase.co
-DATABASE_URL=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
-CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+DATABASE_URL=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
 WEB_ORIGIN=http://localhost:3008,http://127.0.0.1:3008
 ```
 
@@ -75,33 +83,47 @@ Cocok untuk eksperimen offline atau testing terisolasi:
 
 ---
 
-## 4. Cloudflare Workers (Staging & Production Runtime Secrets)
+## 4. Cloudflare Workers (Hyperdrive & Runtime Secrets)
 
 Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainnya di `wrangler.jsonc`.
 
-1. **Hyperdrive:** Buat Hyperdrive config di Cloudflare Dashboard (atau CLI `wrangler --profile <profile> hyperdrive create ...`) mengarah ke **Session Pooler (`:5432`)** Supabase, lalu tempel ID-nya ke `apps/api/wrangler.jsonc` (`REPLACE_WITH_HYPERDRIVE_ID`).
-2. **Runtime Secrets di Worker API:**
-   ```bash
-   wrangler --profile <profile> secret put SUPABASE_URL --cwd apps/api
-   wrangler --profile <profile> secret put DATABASE_URL --cwd apps/api
-   ```
-   _(Tambahkan secret integrasi lain seperti API token WhatsApp/email dengan pola yang sama.)_
+### A. Membuat Cloudflare Hyperdrive Configuration ID
+
+- **Via Dashboard:** Buka **Cloudflare Dashboard → Storage & Databases → Hyperdrive → Create configuration** → tempel connection string **Session Pooler (`:5432`)** Supabase → simpan → salin **Configuration ID** ke `apps/api/wrangler.jsonc` (`REPLACE_WITH_HYPERDRIVE_ID`).
+- **Via CLI (alternatif):**
+  ```bash
+  wrangler --profile <profile> hyperdrive create starter-app-db \
+    --connection-string="postgresql://postgres.<PROJECT_REF>:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres"
+  ```
+- **Docs resmi:** [Cloudflare Hyperdrive — Get Started](https://developers.cloudflare.com/hyperdrive/get-started/)
+
+### B. Menambahkan Runtime Secrets pada Worker API
+
+- **Via Dashboard:** **Cloudflare Dashboard → Workers & Pages → `starter-app-api` → Settings → Variables and Secrets → Add (Type: Secret)**.
+- **Via CLI:**
+  ```bash
+  wrangler --profile <profile> secret put SUPABASE_URL --cwd apps/api
+  wrangler --profile <profile> secret put DATABASE_URL --cwd apps/api
+  ```
+  _(Tambahkan secret integrasi lain seperti API token WhatsApp/email dengan pola yang sama.)_
+- **Docs resmi:** [Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
 ---
 
 ## 5. GitHub Actions CI/CD Secrets & Variables
 
-Buka **GitHub Repository → Settings → Secrets and variables → Actions**:
+- **Jalur Dashboard:** Buka **GitHub Repository → Settings → Secrets and variables → Actions** (tab **Secrets** dan tab **Variables**).
+- **Docs resmi:** [Using secrets in GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
 
 ### Repository Secrets (Wajib untuk Production Deploy `main`)
 
-| Secret                          | Keterangan                                                                   |
-| :------------------------------ | :--------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`          | API Token Cloudflare dengan izin `Workers Scripts: Edit`                     |
-| `CLOUDFLARE_ACCOUNT_ID`         | Account ID Cloudflare Workers                                                |
-| `PROD_SUPABASE_URL`             | URL proyek Supabase Production (`https://__SUPABASE_PROD_REF__.supabase.co`) |
-| `PROD_SUPABASE_PUBLISHABLE_KEY` | Publishable key (`sb_publishable_...`) dari Supabase Production              |
-| `PROD_DATABASE_URL`             | Connection string Session Pooler (`:5432`) Supabase Production               |
+| Secret                          | Cara Mendapatkan                                                                                       |
+| :------------------------------ | :----------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard → My Profile → API Tokens → Create Token** (template _Edit Cloudflare Workers_) |
+| `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard → Workers & Pages → Overview** (panel kanan **Account ID**)                     |
+| `PROD_SUPABASE_URL`             | **Supabase Production → Project Settings → API Keys → Project URL**                                    |
+| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production → Project Settings → API Keys → Publishable key (`sb_publishable_...`)**         |
+| `PROD_DATABASE_URL`             | **Supabase Production → Connect → Session pooler (`:5432`)** (password sudah di-URL-encode)            |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 
