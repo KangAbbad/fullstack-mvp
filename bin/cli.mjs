@@ -532,10 +532,14 @@ async function main() {
       console.log(`  ${c.dim('-')} ${name}`);
     }
     if (!stgRef) {
-      console.log(`  ${c.dim(`- supabase-${slug}-stg (skipped — add project_ref later)`)}`);
+      console.log(
+        `  ${c.dim(`- supabase-${slug}-stg (skipped — add project_ref to ~/.gemini/config/mcp_config.json using .agents/mcp_config.example.json, then click Authenticate in Antigravity)`)}`,
+      );
     }
     if (!prodRef) {
-      console.log(`  ${c.dim(`- supabase-${slug}-prod (skipped — add project_ref later)`)}`);
+      console.log(
+        `  ${c.dim(`- supabase-${slug}-prod (skipped — add project_ref to ~/.gemini/config/mcp_config.json using .agents/mcp_config.example.json, then click Authenticate in Antigravity)`)}`,
+      );
     }
 
     if (process.env.STARTER_SKIP_INSTALL !== '1') {
@@ -545,9 +549,9 @@ async function main() {
       console.log(`${ok} Dependencies installed with ${pm}`);
 
       if (preset !== DEFAULT_SHADCN_PRESET) {
+        const dlx = pm === 'bun' ? 'bunx' : pm === 'pnpm' ? 'pnpm dlx' : 'npx';
         try {
           console.log(`${c.cyan('→')} Applying custom shadcn/ui preset ${c.dim(`(${preset})`)}...`);
-          const dlx = pm === 'bun' ? 'bunx' : pm === 'pnpm' ? 'pnpm dlx' : 'npx';
           execSync(`${dlx} shadcn@latest apply ${preset} --only theme`, {
             cwd: join(targetDir, 'apps/web'),
             stdio: 'inherit',
@@ -555,7 +559,10 @@ async function main() {
           console.log(`${ok} Applied custom shadcn/ui preset ${c.dim(`(${preset})`)}`);
         } catch {
           console.log(
-            `${c.yellow('!')} Could not auto-apply shadcn preset "${preset}" now. Run it manually in apps/web later.`,
+            `${c.yellow('!')} Could not auto-apply shadcn preset "${preset}" now. Run manually:`,
+          );
+          console.log(
+            `  ${c.cyan(`cd ${rawTarget}/apps/web && ${dlx} shadcn@latest apply ${preset} --only theme`)}`,
           );
         }
       }
