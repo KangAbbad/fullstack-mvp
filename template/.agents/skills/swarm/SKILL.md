@@ -3,10 +3,10 @@ name: swarm
 description: >-
   (Preview & Quota Heavy) Run a swarm: several agents working in parallel on
   one task, each in its own conversation, collaborating through a shared
-  message board. Workers are routed dynamically across Gemini 4 Hydrogen and
-  Gemini 4 Neon with effort tiers (Low / Medium / High / XHigh) based on task
-  weight, and the coordinator operates reactively without blocking on
-  swarm_wait.
+  message board. Workers are routed dynamically across live available models
+  using capability tiers (Tier 1 Fast, Tier 2 Standard, Tier 3 Frontier with
+  explicit user approval) and dual-pool quota balancing, while the coordinator
+  operates reactively without blocking on swarm_wait.
 metadata:
   icon: hub
   logo: logo.svg
@@ -56,56 +56,40 @@ rather than doing it inline.
   - **Peer handoffs without CC:** hand off directly to peer workers (`@verifier`, etc.) without CC-ing `@coordinator` on interim chatter.
   - **Automatic callback to coordinator:** post `@coordinator [done] <concise summary & verification output>` when its final deliverable is ready, or `@coordinator [blocked] <what is needed>` immediately when it needs a decision or is stuck.
 
-## Dynamic Model & Effort Selection (Gemini 4 Hydrogen & Neon)
+## Dynamic Model Discovery & Capability-Tier Routing
 
-Follow Google Gemini right-sizing best practices: match both **model family**
-and **thinking effort** to task weight by passing `model` explicitly in
-`swarm{action:"add", ...}`.
+Never hardcode versioned model IDs as permanent assumptions—available models evolve over time. Always call `swarm{action:"models", all:true}` at the start of a swarm to inspect the **live, currently available models** and automatically skip deprecated / `Leaving Soon` models.
 
-**Default allowed models:**
+Route workers by **Capability Tier** and map each tier to an exact live model ID returned by `swarm{action:"models", all:true}`:
 
-- **Gemini 4 Hydrogen:** `gemini-4-hydrogen-low`, `gemini-4-hydrogen-medium`, `gemini-4-hydrogen-high`, `gemini-4-hydrogen-xhigh`
-- **Gemini 4 Neon:** `gemini-4-neon-low`, `gemini-4-neon-medium`, `gemini-4-neon-high`
+| Capability Tier                       | Default Effort                                                            | When to Use                                                                                                                                               | Default Permission                  |
+| :------------------------------------ | :------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
+| **Tier 1 — Fast / Economy**           | `Low` / `Medium` on fast/lightweight family                               | Lookups, codebase search, docs, formatting, `narrator`, `monitor`, scoped routine edits, boilerplate, straightforward unit tests.                         | Allowed by default                  |
+| **Tier 2 — Standard Engineering**     | `High` / `XHigh` on workhorse family, or mid-tier partner model           | Bounded multi-file implementation, API/UI CRUD, refactoring, standard verification (`verifier`), directed debugging where the path is clear.              | Allowed by default                  |
+| **Tier 3 — Frontier / High-Judgment** | `Low` / `Medium` on flagship reasoning family (`High` only on escalation) | Irreversible architecture/DB+RLS/security/atomic transactions, complex multi-state UX judgment, or escalating after Tier 2 hits a genuine reasoning wall. | **Requires explicit user approval** |
 
-**Gemini 4 Argon** and `gemini-4-neon-xhigh` are **forbidden by default** and may
-only be used if the user explicitly requests them. Default to **Gemini 4 Hydrogen**
-(up to `xhigh`) whenever the goal and path are clear: implementation,
-debugging, refactoring, testing, and standard verification.
+### Strict Tier 3 Policy (Explicit Approval Required)
 
-Reserve **Gemini 4 Neon** (`low`–`high`) for tasks that meet **high-judgment
-or high-blast-radius criteria**, rather than listing every topic explicitly:
-
-- **Irreversible or cross-cutting design:** architecture, data modeling, API contracts, large-scale UI/UX systems, or untangling undocumented legacy modules.
-- **High-stakes risk or strict correctness:** security, concurrency/race conditions, multi-layer incident RCA, or extreme performance/query tuning.
-- **Ambiguity and multi-factor trade-offs:** business escalations, complex domain rules, non-trivial algorithms, or multi-state UX flows where judgment matters more than code volume.
-- **Escalation from Hydrogen:** when `gemini-4-hydrogen-xhigh` gets blocked by reasoning depth rather than missing context.
-
-| Model ID                   | Tier              | When to Use                                                                                                                         |
-| :------------------------- | :---------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
-| `gemini-4-hydrogen-low`    | Hydrogen (Low)    | Lightweight tasks: quick lookups, codebase search, formatting, simple lint/build checks, `narrator`, `monitor`.                     |
-| `gemini-4-hydrogen-medium` | Hydrogen (Medium) | Routine scoped tasks: targeted edits, docs, boilerplate/scaffolding, straightforward unit tests, simple bug fixes.                  |
-| `gemini-4-hydrogen-high`   | Hydrogen (High)   | Moderate tasks: bounded multi-file implementation, standard code review & verification (`verifier`), moderate debugging.            |
-| `gemini-4-hydrogen-xhigh`  | Hydrogen (XHigh)  | Hard well-scoped engineering: deep debugging, large refactors, or complex implementation where the path is clear.                   |
-| `gemini-4-neon-low`        | Neon (Low)        | Narrow-scope tasks meeting Neon criteria (e.g. focused UI/UX, security, or design judgment).                                        |
-| `gemini-4-neon-medium`     | Neon (Medium)     | Multi-module tasks meeting Neon criteria (e.g. architectural/security review, complex UX flows, business rule design).              |
-| `gemini-4-neon-high`       | Neon (High)       | Critical, high-blast-radius tasks meeting Neon criteria, or escalating a task where `gemini-4-hydrogen-xhigh` hit a reasoning wall. |
-
-- **Start lean, escalate on difficulty:** Prefer Hydrogen first (up to `gemini-4-hydrogen-xhigh`); only route to Neon when the task fits the high-judgment/high-blast-radius criteria above or Hydrogen gets stuck on reasoning depth. Never select Argon or `gemini-4-neon-xhigh` on your own.
-- **Re-routing on reuse:** Before assigning a new task to a `waiting` worker whose complexity differs from its previous task, switch its model/effort with `swarm{action:"model", name:"<worker>", model:"<model-id>"}`.
-- **User override:** If the user explicitly asks for a specific model or effort tier (including **Gemini 4 Argon** or `gemini-4-neon-xhigh`), always follow the user's request.
-- **Quota fallback:** If a model family or tier runs out of quota, check `swarm{action:"models"}`, switch the affected worker to an available allowed alternative (for example `gemini-4-neon-high` -> `gemini-4-hydrogen-xhigh`, or `gemini-4-hydrogen-medium` -> `gemini-4-hydrogen-high`), and tell the user briefly.
+- **Locked by default (`0` Tier 3 workers without user permission):** Never spawn or upgrade a worker to Tier 3 silently.
+- **No max-cost defaults:** Avoid `XHigh` on flagship/ultra models and any `Leaving Soon` models unless explicitly requested by the user.
+- **Pre-flight Tier 3 proposal:** If specific tasks meet the Tier 3 criteria, list those exact tasks, proposed live model IDs, and reasons in the Pre-Flight Gate and ask the user to choose:
+  1. **Strict Approval (Recommended):** Allow Tier 3 **only** for the listed critical task(s) (max **1 Tier 3 worker per wave** / ≤ 20% of workers, capped at `Low`/`Medium` effort; ≥ 80% of tasks stay on Tier 1 & Tier 2).
+  2. **Tier 1 & Tier 2 Only:** Reject Tier 3 completely and run 100% on Tier 1 & Tier 2.
+  3. **Quality-First (Unrestricted Tier 3):** Allow Tier 3 freely on core tasks (only recommended in the Safe Zone).
+- **Mid-swarm escalation:** If a Tier 2 worker hits a reasoning wall mid-swarm, pause that task and ask the user for quick explicit approval before switching/spawning a Tier 3 model.
+- **Re-routing on reuse & quota fallback:** Before assigning a new task to a `waiting` worker whose complexity differs, switch its model with `swarm{action:"model", ...}`. If a model runs out of quota, re-check `swarm{action:"models", all:true}`, switch to an allowed Tier 1/2 equivalent (or ask approval if upgrading to Tier 3), and notify the user briefly.
 
 ## Pre-Flight Quota & Wave Budget Gate (Before Spawning Workers)
 
-Swarms consume quota quickly across parallel workers, and agents cannot read the user's Usage panel automatically. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified which wave/tasks to run and their budget):
+Swarms consume quota quickly across parallel workers, and agents cannot read the user's Usage panel automatically. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
 
-1. **Inspect scope & estimate wave weight:** Read the handoff overview (`docs/handoff/.../00-overview.md`) or task list and summarize a compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Model Tiers** (e.g., `Hydrogen Medium/High` vs `Neon`).
-2. **Ask the user for their remaining `5h limit` and `Weekly limit` across BOTH quota pools** (**Gemini Models** and **Claude and GPT models**, or accept a full Usage screenshot) and immediately provide a concrete recommendation using three budget zones + **Dual-Pool Balancing**:
+1. **Discover live models & estimate wave weight:** Call `swarm{action:"models", all:true}`, read the handoff overview (`docs/handoff/.../00-overview.md`), and present a compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Capability Tiers (Tier 1 / Tier 2, plus any proposed Tier 3 tasks for approval)**.
+2. **Ask the user for remaining `5h limit` & `Weekly limit` across BOTH quota pools** (**Gemini Models** and **Claude and GPT models**, or accept a full Usage screenshot) plus their **Tier 3 policy choice**, and recommend wave batching using three budget zones + **Dual-Pool Balancing**:
    - **Safe Zone (`Weekly >= 50%` and `5h >= 60%`):** Safe to run multiple consecutive waves or the full plan in one session with full parallelism.
-   - **Caution Zone (`Weekly 20%–49%` or `5h 30%–59%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, and lean toward `Hydrogen Low/Medium/High` (reserve `Neon` strictly for critical judgment tasks) so work never stops half-finished.
-   - **Critical Zone (`Weekly < 20%` or `5h < 30%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on `Hydrogen Low/Medium`, or pausing until the nearest quota reset timer.
-   - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If **Gemini Models** is in the Caution or Critical zone (`< 50%` Weekly or `< 60%` 5h) while **Claude and GPT models** still has ample headroom (`>= 50%`), inspect available models via `swarm{action:"models", all:true}` and proactively propose **split-pool routing** for user approval: keep lightweight tasks (`shared`, docs, `verifier`, `monitor`) on `Gemini 4 Hydrogen Low/Medium` while offloading heavier multi-file implementation workers (backend APIs, complex UI/mobile-first pages) to available **Claude / GPT** models so both pools are balanced. Conversely, if the Claude/GPT pool is low, keep all workers on Gemini.
-3. **Wait for the user's scope selection** (e.g., _"Wave 1–2 dulu"_, _"Wave 1 saja"_, or _"Semua wave"_) before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch if running in checkpoint mode.
+   - **Caution Zone (`Weekly 20%–49%` or `5h 30%–59%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, staying predominantly on Tier 1 & Tier 2 so work never stops half-finished.
+   - **Critical Zone (`Weekly < 20%` or `5h < 30%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
+   - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is in Caution or Critical zone (`< 50%` Weekly or `< 60%` 5h) while **Claude and GPT models** still has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while offloading heavier Tier 2 implementation workers (and any user-approved Tier 3 tasks) to available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep all workers on Gemini.
+3. **Wait for the user's confirmation** (wave scope + Tier 3 policy + split-pool routing if applicable) before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch in checkpoint mode.
 
 ## Start it
 
@@ -116,8 +100,8 @@ Swarms consume quota quickly across parallel workers, and agents cannot read the
    verifier for every two to four authors when appropriate.
 2. **Name the swarm** as soon as you know what the work is:
    `swarm{action:"title", title:"the parser rewrite"}`.
-3. **Add a worker per piece**, named for its job, with the appropriate Hydrogen
-   or Neon model and effort tier:
+3. **Add a worker per piece**, named for its job, using an exact live model ID
+   from `swarm{action:"models", all:true}` matching its Capability Tier:
 
 ```
 swarm{action:"add", name:"parser", model:"gemini-4-hydrogen-high",
