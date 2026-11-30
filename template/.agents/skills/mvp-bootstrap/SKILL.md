@@ -44,7 +44,9 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 ## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)
 
 1. Break the approved MVP spec into atomic, wave-ordered task files with disjoint file ownership under `docs/handoff/{YYYYMMDD}-{title}/`.
-2. **Commit & Push Handoff Gate:** Once all handoff files are verified conflict-free, ask the user to confirm the target branch for committing and pushing the handoff docs (default: `staging`), commit & push them after confirmation, and conclude by explicitly recommending `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+2. **GitHub Repo, Issues, & Commit Gate:** Once all handoff files are verified conflict-free, guide the user to work with **GitHub + GitHub Issues** and ask them to confirm the target branch (default: `staging`) and whether they are ready to connect a GitHub repo now:
+   - **If ready with GitHub:** commit `docs/handoff/...` on `staging`, connect SSH `origin` & push `staging`, create GitHub Issues from the handoff tasks (`gh issue create`), and recommend `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+   - **If not ready for GitHub yet:** commit `docs/handoff/...` locally on `staging` and provide the concise setup guide (`github.com/new` → `gh auth login` with SSH → `git remote add origin git@github.com:<owner>/<repo>.git && git push -u origin staging`).
 
 ## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
 
