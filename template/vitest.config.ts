@@ -9,7 +9,7 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./apps/web/src', import.meta.url)),
       },
       {
-        find: /^@manatek\/shared\/(.+)$/,
+        find: /^@starter\/shared\/(.+)$/,
         replacement: `${fileURLToPath(new URL('./packages/shared/src', import.meta.url))}/$1.ts`,
       },
     ],

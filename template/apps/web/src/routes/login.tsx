@@ -117,7 +117,7 @@ function LoginPage() {
         <div className="flex items-center gap-3">
           <AppLogoMark size="lg" />
           <p className="font-display text-base font-bold tracking-tight text-foreground">
-            Manatek <span className="font-semibold text-muted-foreground">Finance</span>
+            __PROJECT_NAME__
           </p>
         </div>
 
