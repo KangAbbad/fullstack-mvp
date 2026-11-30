@@ -40,7 +40,7 @@ Before building CRUD features against live staging:
 ## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
 
 1. Execute waves in parallel on a feature branch branched from `staging`.
-2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
+2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
 3. Run the full quality gate: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
 4. Verify in a live browser across Desktop, Tablet, and Mobile viewports (0 console/HTTP errors, Core Web Vitals `TTFB, FCP, LCP, CLS, INP`, and WCAG accessibility), then clean up any manual staging test records.
 
