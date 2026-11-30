@@ -484,6 +484,7 @@ async function main() {
       ['starter-app', slug],
       ['__PROJECT_NAME__', projectName],
       ['@starter/', `@${slug}/`],
+      ['@starter\\/', `@${slug}\\/`],
       ['__SHADCN_PRESET__', preset],
       ['__PACKAGE_MANAGER__', pm],
       ['__SUPABASE_STG_REF__', stgRef || 'REPLACE_WITH_STG_PROJECT_REF'],
@@ -565,6 +566,15 @@ async function main() {
             `  ${c.cyan(`cd ${rawTarget}/apps/web && ${dlx} shadcn@latest apply ${preset} --only theme`)}`,
           );
         }
+      }
+
+      try {
+        execSync(`${pm} run format`, { cwd: targetDir, stdio: 'ignore' });
+        console.log(`${ok} Formatted generated workspace with Prettier`);
+      } catch {
+        console.log(
+          `${c.yellow('!')} Could not auto-format workspace. Run manually: ${c.cyan(`cd ${rawTarget} && ${pm} run format`)}`,
+        );
       }
     } else {
       console.log(`${c.dim('- Skipped dependency installation (STARTER_SKIP_INSTALL=1)')}`);
