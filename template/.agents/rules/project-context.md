@@ -5,7 +5,7 @@ trigger: always_on
 # **PROJECT_NAME** Project Context
 
 - **Runtime and tooling:** Use `__PACKAGE_MANAGER__` for package management, scripts, and tests, and bind local development servers to `localhost`. Use the repository's existing quality stack (`prettier`, `oxlint`, `lint:tw`, `typecheck`, `test`, `build`).
-- **Shadcn preset:** Active baseline preset is `__SHADCN_PRESET__` (apply custom presets with `shadcn@latest apply <CODE> --only theme`).
+- **Shadcn preset & UI craft:** Active baseline preset is `__SHADCN_PRESET__` (apply custom presets with `shadcn@latest apply <CODE> --only theme`). Whenever building, styling, or reviewing UI (components, layouts, forms, tables, modals/sheets, buttons, or motion), silently follow `.agents/skills/tactile-design/SKILL.md` alongside `antislop` in `during` mode: remap color and font roles to the active `shadcn/ui` CSS variables/preset (keeping body text >= `14px`) while applying tactile layering, hierarchy, press feedback, calm spacing, and mobile touch targets.
 - **Infrastructure bindings (template in `.agents/mcp_config.example.json`, registered in `~/.gemini/config/mcp_config.json`):**
   - **Cloudflare:** Use `cloudflare-starter-app` MCP server first; CLI fallback requires an explicit `--profile` (never run unprofiled mutating `wrangler` commands).
   - **Supabase:** Use `supabase-starter-app-stg` by default for development and staging; use `supabase-starter-app-prod` strictly for production operations.
