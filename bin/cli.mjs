@@ -34,26 +34,6 @@ const c = {
   boldCyan: (t) => ansi('1;36', t),
 };
 
-function wrapPromptLine(prefix, text, maxWidth) {
-  const full = `${prefix}${text}`;
-  if (full.length <= maxWidth) return [full];
-  const lines = [];
-  const indent = ' '.repeat(prefix.length);
-  const parts = text.split(', ');
-  let current = prefix;
-  for (let i = 0; i < parts.length; i++) {
-    const token = i < parts.length - 1 ? `${parts[i]}, ` : parts[i];
-    if (current.length + token.length > maxWidth && current.trim().length > 0) {
-      lines.push(current.trimEnd());
-      current = `${indent}${token}`;
-    } else {
-      current += token;
-    }
-  }
-  if (current.trim().length > 0) lines.push(current.trimEnd());
-  return lines;
-}
-
 function printBox(lines) {
   const innerWidth = Math.max(68, ...lines.map((l) => l.length));
   const top = `  ${c.dim(`┌${'─'.repeat(innerWidth + 2)}┐`)}`;
@@ -616,14 +596,9 @@ async function main() {
     console.log('  3. Paste the starter prompt below to begin:');
     console.log('');
 
-    const mcpLines = wrapPromptLine('MCP tersedia: ', mcpNames.join(', '), 72);
     printBox([
       'Ide aplikasi:',
       '<Tulis deskripsi singkat masalah, pengguna utama, dan fitur inti>',
-      '',
-      `Package manager: ${pm}`,
-      ...mcpLines,
-      `Shadcn preset: ${preset}`,
     ]);
     console.log('');
   } finally {
