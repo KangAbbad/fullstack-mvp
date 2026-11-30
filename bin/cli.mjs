@@ -87,15 +87,49 @@ const TEXT_EXTENSIONS = new Set([
   '.prettierignore',
 ]);
 
-function detectPackageManager() {
+const VALID_PMS = new Set(['bun', 'pnpm', 'npm']);
+
+function parseCliArgs(argv) {
+  let argDir = '';
+  let pmFlag = '';
+  let nonInteractiveFlag = false;
+  let noGlobalMcp = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--yes' || arg === '-y') {
+      nonInteractiveFlag = true;
+    } else if (arg === '--no-global-mcp') {
+      noGlobalMcp = true;
+    } else if (arg === '--pm') {
+      pmFlag = (argv[++i] ?? '').trim().toLowerCase();
+    } else if (arg.startsWith('--pm=')) {
+      pmFlag = arg.slice('--pm='.length).trim().toLowerCase();
+    } else if (!arg.startsWith('-') && !argDir) {
+      argDir = arg.trim();
+    }
+  }
+
+  return { argDir, pmFlag, nonInteractiveFlag, noGlobalMcp };
+}
+
+function detectPackageManager(pmFlag) {
+  if (pmFlag) {
+    if (!VALID_PMS.has(pmFlag)) {
+      console.error(c.red(`Error: Unsupported package manager "${pmFlag}". Use bun, pnpm, or npm.`));
+      process.exit(1);
+    }
+    return pmFlag;
+  }
   const envPm = process.env.STARTER_PM?.trim().toLowerCase();
-  if (envPm === 'bun' || envPm === 'pnpm' || envPm === 'npm') {
+  if (envPm && VALID_PMS.has(envPm)) {
     return envPm;
   }
   const ua = process.env.npm_config_user_agent ?? '';
   if (ua.startsWith('pnpm/')) return 'pnpm';
-  if (ua.startsWith('npm/')) return 'npm';
   if (ua.startsWith('bun/')) return 'bun';
+  if (ua.startsWith('npm/')) return 'npm';
+  if (process.versions?.bun) return 'bun';
   return 'bun';
 }
 
@@ -356,16 +390,14 @@ function registerGlobalAntigravityMcp(mcpServers) {
 }
 
 async function main() {
-  const args = process.argv.slice(2)
+  const { argDir, pmFlag, nonInteractiveFlag, noGlobalMcp } = parseCliArgs(process.argv.slice(2));
   const nonInteractive =
-    args.includes('--yes') ||
-    args.includes('-y') ||
+    nonInteractiveFlag ||
     process.env.CI === 'true' ||
     process.env.CI === '1' ||
-    process.env.STARTER_NON_INTERACTIVE === '1'
-  const argDir = args.find((arg) => !arg.startsWith('-'))?.trim()
-  const isTTY = !nonInteractive && Boolean(process.stdin.isTTY && process.stdout.isTTY)
-  const rl = isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null
+    process.env.STARTER_NON_INTERACTIVE === '1';
+  const isTTY = !nonInteractive && Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  const rl = isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null;
 
   async function ask(question, fallback = '') {
     if (!rl) return fallback;
@@ -374,6 +406,8 @@ async function main() {
   }
 
   try {
+    const pm = detectPackageManager(pmFlag);
+
     const rawTarget = argDir || (await ask(`  ${c.cyan('?')} Project directory name: `));
     if (!rawTarget) {
       console.error(c.red('Error: Please provide a target directory name.'));
@@ -395,18 +429,10 @@ async function main() {
 
     console.log('');
     console.log(c.boldCyan('fullstack-mvp-starter'));
-    console.log(`  ${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*)`)}`);
+    console.log(
+      `  ${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*, ${pm})`)}`,
+    );
     console.log('');
-
-    const detectedPm = detectPackageManager();
-    const pmInput = (
-      process.env.STARTER_PM ||
-      (await ask(
-        `  ${c.cyan('?')} Package manager (bun / pnpm / npm) ${c.dim(`[${detectedPm}]`)}: `,
-        detectedPm,
-      ))
-    ).toLowerCase();
-    const pm = pmInput === 'pnpm' || pmInput === 'npm' ? pmInput : 'bun';
 
     const preset =
       process.env.SHADCN_PRESET?.trim() ||
@@ -429,10 +455,9 @@ async function main() {
       ));
 
     const registerGlobalEnv = process.env.STARTER_REGISTER_GLOBAL_MCP?.trim().toLowerCase();
-    const noGlobalFlag = args.includes('--no-global-mcp');
     let shouldRegisterGlobalMcp;
     if (
-      noGlobalFlag ||
+      noGlobalMcp ||
       registerGlobalEnv === '0' ||
       registerGlobalEnv === 'false' ||
       registerGlobalEnv === 'no'
