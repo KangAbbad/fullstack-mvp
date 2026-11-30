@@ -1,0 +1,49 @@
+# fullstack-mvp-starter
+
+App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, with bundled Antigravity rules, skills (`antislop`, `mvp-bootstrap`, `strategy-handoff-breakdown`, `swarm`), and repo-scoped MCP configuration.
+
+Suitable for any fullstack web application: SaaS products, marketplaces, public portals, internal tools, or admin dashboards.
+
+## Quick Start
+
+### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
+
+If you want a custom color palette, font, or radius, visit [ui.shadcn.com/create](https://ui.shadcn.com/create), customize your theme, and copy the preset code (`--preset <CODE>`). If you skip this step, the starter uses the built-in default preset **`b3Z4MR346a`**.
+
+### Step 2: Scaffold a New Project
+
+Pick your preferred package manager:
+
+```bash
+# Bun (recommended)
+bunx github:KangAbbad/fullstack-mvp-starter my-app
+
+# pnpm
+pnpm dlx github:KangAbbad/fullstack-mvp-starter my-app
+
+# npm
+npx github:KangAbbad/fullstack-mvp-starter my-app
+```
+
+*(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp-starter.git` instead of `github:...`.)*
+
+The interactive CLI will guide you through:
+- Package manager selection (`bun`, `pnpm`, or `npm`)
+- Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)
+- Optional Supabase Staging & Production `project_ref` to generate the repo-scoped MCP plugin (`.agents/plugins/<app>-infra/mcp_config.json`)
+
+### Step 3: Connect MCP & Start Building in Antigravity
+
+1. Open the generated folder in **Antigravity**.
+2. Go to **Additional Options (`...`) → MCP Servers / Plugins** and click **Connect / Sign in** once for `cloudflare-<app>` and `supabase-<app>-*`.
+3. Paste the starter prompt printed at the end of the CLI and describe your app idea. The bundled `mvp-bootstrap` skill will adapt the routing/layout to your app type, then guide brainstorming, `/strategy-handoff-breakdown`, `/swarm` execution, live staging verification, and production release.
+
+## Included Modules (Batteries-Included)
+
+- **Multi-Tenant Organizations & RBAC (`owner`, `admin`, `viewer`)** with PostgreSQL Row-Level Security
+- **Authentication & SSR Bridge:** Supabase Auth (`ES256` JWKS) + `HttpOnly` cookie session bridge + non-blocking SSR prefetch
+- **User Management (`/settings/users`):** Owner-only full CRUD via atomic PostgreSQL transactions (no `service_role` key)
+- **User Profile & Avatars (`/profile`):** 15 WebP preset avatars (random default on signup) + custom R2 avatar upload + password change
+- **Activity / Audit Log (`/settings/audit-logs`):** Owner-only paginated actor tracking for create/update/delete mutations
+- **Cloudflare R2 Storage + Lossy WebP Compression:** Client-side and server-side WebP compression (2 MB limit, 3 files per record)
+- **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, optional `sidebar-07` authenticated shell, and layout-matched skeletons.

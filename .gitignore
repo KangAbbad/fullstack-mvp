@@ -1,0 +1,13 @@
+node_modules
+.DS_Store
+template/node_modules
+template/bun.lock
+template/pnpm-lock.yaml
+template/package-lock.json
+template/apps/*/dist
+template/apps/*/.wrangler
+template/apps/*/.env
+template/apps/*/.env.local
+template/apps/*/.dev.vars
+template/.env
+template/.env.local

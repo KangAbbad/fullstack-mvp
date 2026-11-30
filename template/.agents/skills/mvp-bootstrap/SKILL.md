@@ -1,0 +1,53 @@
+---
+name: mvp-bootstrap
+description: End-to-end orchestrator for bootstrapping any fullstack web MVP (SaaS, marketplace, portal, internal tool, or dashboard) from fullstack-mvp-starter. Guides discovery, app shell & layout adaptation, ERD/API/RBAC spec, shadcn preset & DESIGN.md, Cloudflare & Supabase infra setup, human-only manual checklists, /strategy-handoff-breakdown, /swarm parallel execution, and production release.
+---
+
+# MVP Bootstrap Workflow
+
+Use this skill whenever the user starts a new application from `fullstack-mvp-starter` (for example with `"Ide aplikasi: ..."`). Follow the phases strictly in order and respect the `discuss-before-edit` rule at every gate.
+
+## Phase 1: Discovery & Specification (Discuss Only — No Code Edits)
+
+1. Clarify the user's app idea and application archetype:
+   - Core problem, target users, and primary workflows (MVP scope only).
+   - **Application type & layout architecture:** determine whether this app is a public-facing SaaS (public landing at `/` + authenticated workspace at `/app`), marketplace/storefront, public portal + `/admin`, or an internal app/dashboard. Note that the included `sidebar-07` layout in `_app` is an optional authenticated shell that can be moved to `/app` or `/admin`, or replaced with a top-nav/public layout as needed.
+   - Multi-tenant role permissions (`owner`, `admin`, `viewer` — or custom roles if needed).
+   - Visual direction: confirm whether to keep the current `shadcn/ui` preset (`__SHADCN_PRESET__`) or apply a new preset from `https://ui.shadcn.com/create`, and draft `DESIGN.md`.
+2. Produce a concise specification for approval:
+   - Domain tables & ERD (extending the baseline `organizations`, `users`, `memberships`, `audit_logs`).
+   - REST API endpoints & shared Zod (`zod/v4-mini`) contracts.
+   - Public and/or authenticated routes, navigation shell, and key pages/tables (server-side paginated).
+3. **Mandatory Closing Recommendation:** Once the user approves the specification, conclude your response by explicitly recommending `/strategy-handoff-breakdown` to split the implementation into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-{title}/`.
+
+## Phase 2: Infrastructure & Human-Only Gate #1
+
+Before building CRUD features against live staging:
+
+1. Verify MCP connectivity (`cloudflare-starter-app`, `supabase-starter-app-stg`).
+2. If any step cannot be performed by the agent, stop and present a clear **Human-Only Checklist**:
+   - Create Supabase Staging (and Production) projects if not yet created; add their `project_ref` to `.agents/plugins/starter-app-infra/mcp_config.json` and click **Connect / Sign in** in Antigravity's MCP/Plugins panel.
+   - Configure Auth policies (such as `enable_signup`) and Site URL / Redirect URLs in Supabase Dashboard according to the app's auth model.
+   - Fill local secrets (`apps/web/.env.local`, `apps/api/.dev.vars`, `apps/api/.env.local`) with Session Pooler DB passwords (URL-encoded) — never paste passwords in chat.
+   - Authenticate `wrangler` with a named profile if CLI fallback is needed, and create Cloudflare Hyperdrive configs (`REPLACE_WITH_HYPERDRIVE_ID` in `apps/api/wrangler.jsonc`).
+3. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-starter-app-stg` MCP and create Cloudflare R2 private upload buckets via `cloudflare-starter-app` MCP.
+
+## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)
+
+1. Break the approved MVP spec into atomic, wave-ordered task files with disjoint file ownership under `docs/handoff/{YYYYMMDD}-{title}/`.
+2. **Mandatory Closing Recommendation:** Once all handoff files are verified conflict-free, conclude your response by explicitly recommending `/swarm` to execute the waves in parallel on a feature branch.
+
+## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
+
+1. Execute waves in parallel on a feature branch branched from `staging`.
+2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
+3. Run the full quality gate: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
+4. Verify in a live browser across Desktop, Tablet, and Mobile viewports (0 console/HTTP errors, Core Web Vitals `TTFB, FCP, LCP, CLS, INP`, and WCAG accessibility), then clean up any manual staging test records.
+
+## Phase 5: Production Release & Human-Only Gate #2
+
+1. Merge feature branch → `staging`, open Pull Request `staging` → `main`, wait for all CI checks to pass, and merge to `main`.
+2. Present the final **Human-Only Production Checklist**:
+   - Configure GitHub Repository Secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_ANON_KEY`, `PROD_DATABASE_URL`).
+   - Set runtime secrets (`DATABASE_URL`, `SUPABASE_URL`) on the production API Worker and attach custom domains/DNS if not managed via MCP.
+   - Create the initial production `owner` account in Supabase Auth Dashboard and verify production login.
