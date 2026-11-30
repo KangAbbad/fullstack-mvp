@@ -36,11 +36,11 @@ const c = {
 
 function printBox(lines) {
   const innerWidth = Math.max(68, ...lines.map((l) => l.length));
-  const top = `  ${c.dim(`┌${'─'.repeat(innerWidth + 2)}┐`)}`;
-  const bottom = `  ${c.dim(`└${'─'.repeat(innerWidth + 2)}┘`)}`;
+  const top = c.dim(`┌${'─'.repeat(innerWidth + 2)}┐`);
+  const bottom = c.dim(`└${'─'.repeat(innerWidth + 2)}┘`);
   console.log(top);
   for (const line of lines) {
-    console.log(`  ${c.dim('│')} ${line.padEnd(innerWidth)} ${c.dim('│')}`);
+    console.log(`${c.dim('│')} ${line.padEnd(innerWidth)} ${c.dim('│')}`);
   }
   console.log(bottom);
 }
@@ -388,7 +388,7 @@ async function main() {
   try {
     const pm = detectPackageManager(pmFlag);
 
-    const rawTarget = argDir || (await ask(`  ${c.cyan('?')} Project directory name: `));
+    const rawTarget = argDir || (await ask(`${c.cyan('?')} Project directory name: `));
     if (!rawTarget) {
       console.error(c.red('Error: Please provide a target directory name.'));
       process.exit(1);
@@ -410,27 +410,27 @@ async function main() {
     console.log('');
     console.log(c.boldCyan('fullstack-mvp-starter'));
     console.log(
-      `  ${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*, ${pm})`)}`,
+      `${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*, ${pm})`)}`,
     );
     console.log('');
 
     const preset =
       process.env.SHADCN_PRESET?.trim() ||
       (await ask(
-        `  ${c.cyan('?')} Custom shadcn/ui preset code ${c.dim(`[${DEFAULT_SHADCN_PRESET}]`)}: `,
+        `${c.cyan('?')} Custom shadcn/ui preset code ${c.dim(`[${DEFAULT_SHADCN_PRESET}]`)}: `,
         DEFAULT_SHADCN_PRESET,
       ));
 
     const stgRef =
       process.env.SUPABASE_STG_REF?.trim() ||
       (await ask(
-        `  ${c.cyan('?')} Supabase Staging project_ref ${c.dim('(Enter to skip)')}: `,
+        `${c.cyan('?')} Supabase Staging project_ref ${c.dim('(Enter to skip)')}: `,
         '',
       ));
     const prodRef =
       process.env.SUPABASE_PROD_REF?.trim() ||
       (await ask(
-        `  ${c.cyan('?')} Supabase Production project_ref ${c.dim('(Enter to skip)')}: `,
+        `${c.cyan('?')} Supabase Production project_ref ${c.dim('(Enter to skip)')}: `,
         '',
       ));
 
@@ -454,7 +454,7 @@ async function main() {
     } else {
       const ans = (
         await ask(
-          `  ${c.cyan('?')} Register MCP servers to ~/.gemini/config/mcp_config.json (for Antigravity App OAuth UI) ${c.dim('[Y/n]')}: `,
+          `${c.cyan('?')} Register MCP servers to ~/.gemini/config/mcp_config.json (for Antigravity App OAuth UI) ${c.dim('[Y/n]')}: `,
           'y',
         )
       ).toLowerCase();
@@ -500,74 +500,74 @@ async function main() {
 
     const ok = c.green('✓');
     console.log('');
-    console.log(`  ${ok} Package manager configured ${c.dim(`(${pm})`)}`);
-    console.log(`  ${ok} Workspace scope renamed ${c.dim(`(@starter/* → @${slug}/*)`)}`);
+    console.log(`${ok} Package manager configured ${c.dim(`(${pm})`)}`);
+    console.log(`${ok} Workspace scope renamed ${c.dim(`(@starter/* → @${slug}/*)`)}`);
     console.log(
-      `  ${ok} Cloudflare Workers & R2 placeholders configured ${c.dim(`(${slug}-web, ${slug}-api)`)}`,
+      `${ok} Cloudflare Workers & R2 placeholders configured ${c.dim(`(${slug}-web, ${slug}-api)`)}`,
     );
     console.log(
-      `  ${ok} Environment templates generated ${c.dim('(.env.example, apps/web/.env.example, apps/api/.env.example)')}`,
+      `${ok} Environment templates generated ${c.dim('(.env.example, apps/web/.env.example, apps/api/.env.example)')}`,
     );
-    console.log(`  ${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
+    console.log(`${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
     console.log(
-      `  ${ok} Bundled .agents/rules/ & .agents/skills/ ${c.dim('(including antislop & mvp-bootstrap)')}`,
+      `${ok} Bundled .agents/rules/ & .agents/skills/ ${c.dim('(including antislop & mvp-bootstrap)')}`,
     );
     console.log(
-      `  ${ok} Generated MCP template ${c.dim('(.agents/mcp_config.example.json)')}`,
+      `${ok} Generated MCP template ${c.dim('(.agents/mcp_config.example.json)')}`,
     );
     if (globalMcpResult?.ok) {
       console.log(
-        `  ${ok} Registered MCP servers in ${c.dim('~/.gemini/config/mcp_config.json')}`,
+        `${ok} Registered MCP servers in ${c.dim('~/.gemini/config/mcp_config.json')}`,
       );
     } else if (globalMcpResult && !globalMcpResult.ok) {
       console.log(
-        `  ${c.yellow('!')} Could not update ~/.gemini/config/mcp_config.json ${c.dim(`(${globalMcpResult.reason})`)}`,
+        `${c.yellow('!')} Could not update ~/.gemini/config/mcp_config.json ${c.dim(`(${globalMcpResult.reason})`)}`,
       );
     } else {
       console.log(
-        `  ${c.dim('- Skipped global MCP registration (copy from .agents/mcp_config.example.json into ~/.gemini/config/mcp_config.json)')}`,
+        `${c.dim('- Skipped global MCP registration (copy from .agents/mcp_config.example.json into ~/.gemini/config/mcp_config.json)')}`,
       );
     }
     for (const name of mcpNames) {
-      console.log(`    ${c.dim('-')} ${name}`);
+      console.log(`  ${c.dim('-')} ${name}`);
     }
     if (!stgRef) {
-      console.log(`    ${c.dim(`- supabase-${slug}-stg (skipped — add project_ref later)`)}`);
+      console.log(`  ${c.dim(`- supabase-${slug}-stg (skipped — add project_ref later)`)}`);
     }
     if (!prodRef) {
-      console.log(`    ${c.dim(`- supabase-${slug}-prod (skipped — add project_ref later)`)}`);
+      console.log(`  ${c.dim(`- supabase-${slug}-prod (skipped — add project_ref later)`)}`);
     }
 
     if (process.env.STARTER_SKIP_INSTALL !== '1') {
       console.log('');
-      console.log(`  ${c.cyan('→')} Installing dependencies with ${c.bold(pm)}...`);
+      console.log(`${c.cyan('→')} Installing dependencies with ${c.bold(pm)}...`);
       execSync(`${pm} install`, { cwd: targetDir, stdio: 'inherit' });
-      console.log(`  ${ok} Dependencies installed with ${pm}`);
+      console.log(`${ok} Dependencies installed with ${pm}`);
 
       if (preset !== DEFAULT_SHADCN_PRESET) {
         try {
-          console.log(`  ${c.cyan('→')} Applying custom shadcn/ui preset ${c.dim(`(${preset})`)}...`);
+          console.log(`${c.cyan('→')} Applying custom shadcn/ui preset ${c.dim(`(${preset})`)}...`);
           const dlx = pm === 'bun' ? 'bunx' : pm === 'pnpm' ? 'pnpm dlx' : 'npx';
           execSync(`${dlx} shadcn@latest apply ${preset} --only theme`, {
             cwd: join(targetDir, 'apps/web'),
             stdio: 'inherit',
           });
-          console.log(`  ${ok} Applied custom shadcn/ui preset ${c.dim(`(${preset})`)}`);
+          console.log(`${ok} Applied custom shadcn/ui preset ${c.dim(`(${preset})`)}`);
         } catch {
           console.log(
-            `  ${c.yellow('!')} Could not auto-apply shadcn preset "${preset}" now. Run it manually in apps/web later.`,
+            `${c.yellow('!')} Could not auto-apply shadcn preset "${preset}" now. Run it manually in apps/web later.`,
           );
         }
       }
     } else {
-      console.log(`  ${c.dim('- Skipped dependency installation (STARTER_SKIP_INSTALL=1)')}`);
+      console.log(`${c.dim('- Skipped dependency installation (STARTER_SKIP_INSTALL=1)')}`);
     }
 
     try {
       execSync('git init -b staging', { cwd: targetDir, stdio: 'ignore' });
-      console.log(`  ${ok} Initialized git repository ${c.dim('(branch: staging)')}`);
+      console.log(`${ok} Initialized git repository ${c.dim('(branch: staging)')}`);
     } catch {
-      console.log(`  ${c.dim('- Skipped git init (git not available)')}`);
+      console.log(`${c.dim('- Skipped git init (git not available)')}`);
     }
 
     const legacySetup = join(targetDir, 'scripts/setup.mjs');
@@ -577,23 +577,23 @@ async function main() {
 
     console.log('');
     console.log(c.boldYellow('! Action Required — MCP OAuth Login'));
-    console.log('  Before starting your first Antigravity session in this folder:');
+    console.log('Before starting your first Antigravity session in this folder:');
     console.log(
-      `  1. ${c.bold('Antigravity App:')} Sidebar → Customizations → Installed → MCP Servers`,
+      `1. ${c.bold('Antigravity App:')} Sidebar → Customizations → Installed → MCP Servers`,
     );
     console.log(
-      `     ${c.dim('Antigravity IDE: Additional Options (...) → MCP Servers → Manage MCP Servers')}`,
+      `   ${c.dim('Antigravity IDE: Additional Options (...) → MCP Servers → Manage MCP Servers')}`,
     );
-    console.log('  2. Click "Authenticate" once for:');
+    console.log('2. Click "Authenticate" once for:');
     for (const name of mcpNames) {
-      console.log(`     ${c.yellow('-')} ${c.bold(name)}`);
+      console.log(`   ${c.yellow('-')} ${c.bold(name)}`);
     }
 
     console.log('');
     console.log(c.bold('Next Steps'));
-    console.log(`  1. ${c.cyan(`cd ${rawTarget}`)}`);
-    console.log('  2. Open this folder in Antigravity and complete the MCP OAuth login above');
-    console.log('  3. Paste the starter prompt below to begin:');
+    console.log(`1. ${c.cyan(`cd ${rawTarget}`)}`);
+    console.log('2. Open this folder in Antigravity and complete the MCP OAuth login above');
+    console.log('3. Paste the starter prompt below to begin:');
     console.log('');
 
     printBox([
