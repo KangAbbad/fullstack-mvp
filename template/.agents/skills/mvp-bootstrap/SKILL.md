@@ -33,6 +33,7 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
    - State the exact **official dashboard click path** (and official CLI command if available) to create or copy the value.
    - Call out **common gotchas** (e.g., copying the full Session Pooler host region from Supabase **Connect**, URL-encoding special characters in DB passwords via `node -e 'console.log(encodeURIComponent("..."))'`, never pasting secrets in chat).
    - Include the **official documentation link** for each provider/stack item.
+   - **Never leave a manual step hanging (Next Action & Verification):** Always state how the user verifies the manual step succeeded and exactly what to do or reply next (e.g., _"After completing this, reply 'done' so I can run the follow-up setup/verification step: ..."_).
    - Core items to cover:
      - Supabase Staging/Production projects + MCP OAuth (`Customizations → Installed → MCP Servers → Authenticate`).
      - Supabase Auth settings (`Authentication → Sign In / Providers` & `URL Configuration` for Site URL / Redirect URLs).

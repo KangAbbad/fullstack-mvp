@@ -80,6 +80,11 @@ Cocok untuk eksperimen offline atau testing terisolasi:
 1. Jalankan Supabase lokal (`supabase start`, port default di template `:3081` API / `:3082` DB).
 2. Jalankan `supabase status` untuk melihat **Publishable key** lokal.
 3. Aktifkan blok `MODE 1: Local + Docker` di `apps/web/.env.local`, `apps/api/.dev.vars`, dan `apps/api/.env.local`.
+4. Terapkan migrasi database lokal lalu jalankan server dan verifikasi di `http://localhost:3008`:
+   ```bash
+   __PACKAGE_MANAGER__ run db:migrate
+   __PACKAGE_MANAGER__ run dev
+   ```
 
 ---
 
@@ -95,6 +100,7 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
   wrangler --profile <profile> hyperdrive create starter-app-db \
     --connection-string="postgresql://postgres.<PROJECT_REF>:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres"
   ```
+- **Langkah lanjutan & verifikasi:** Setelah ID ditempel di `apps/api/wrangler.jsonc`, commit perubahan `wrangler.jsonc` dan jalankan `__PACKAGE_MANAGER__ run build` untuk memastikan konfigurasi valid sebelum deploy.
 - **Docs resmi:** [Cloudflare Hyperdrive — Get Started](https://developers.cloudflare.com/hyperdrive/get-started/)
 
 ### B. Menambahkan Runtime Secrets pada Worker API
@@ -106,6 +112,11 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
   wrangler --profile <profile> secret put DATABASE_URL --cwd apps/api
   ```
   _(Tambahkan secret integrasi lain seperti API token WhatsApp/email dengan pola yang sama.)_
+- **Langkah lanjutan & verifikasi:** Pastikan semua secret tercatat dengan:
+  ```bash
+  wrangler --profile <profile> secret list --cwd apps/api
+  ```
+  Setelah seluruh secret terpasang dan CI hijau, buka/merge PR `staging` → `main` untuk memicu production deploy otomatis (atau jalankan deploy sesuai workflow repo).
 - **Docs resmi:** [Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
 
 ---
