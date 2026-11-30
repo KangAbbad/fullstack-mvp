@@ -43,11 +43,11 @@ Break the approved migration plan into atomic, wave-ordered task files with disj
 - **Wave 3 — API, Auth & Query Efficiency:** refactor to modular Drizzle repositories (`db.query.*`), ES256 JWKS + `HttpOnly` cookie session bridge (no `service_role` key), server-side pagination, `/summary` endpoints, and tab-scoped fetching.
 - **Wave 4 — Frontend UI, Zero CLS & Responsiveness:** adopt reusable UI primitives, layout-matched skeletons, `Dynamic Island` page loader, sticky portal dialogs, bottom-center toasts, and responsive Desktop/Tablet/Mobile layouts.
 - **Wave 5 — CI/CD & Feature Parity:** wire `ci.yml`, `preview.yml`, `deploy.yml`, and full regression tests.
-- **Mandatory Closing Recommendation:** Once all handoff files are verified conflict-free, conclude by explicitly recommending `/swarm` to execute the migration waves in parallel.
+- **Commit & Push Handoff Gate:** Once all handoff files are verified conflict-free, ask the user to confirm the target branch for committing and pushing the handoff docs (default: `staging`), commit & push them after confirmation, and conclude by explicitly recommending `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
 
 ## Phase 4: Parallel Execution & Parity Verification (`/swarm`)
 
-1. Execute waves in parallel on the migration feature branch.
+1. Execute waves in parallel inside an **isolated git worktree + migration feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
 2. Run the full quality gate after each major wave and at completion: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
 3. Verify in a live browser against staging across Desktop, Tablet, and Mobile viewports:
    - **Feature Parity Checklist:** confirm every existing route, RBAC rule, and CRUD flow works with zero regressions, then clean up test records.

@@ -78,3 +78,11 @@ Check the generated handoff folder before finishing:
 - No circular dependencies exist between tasks.
 - Parallel tasks in the same wave have non-overlapping target files.
 - Every task includes concrete verification or acceptance criteria.
+
+### 6. Commit & Push Handoff, Then Hand Off to Isolated Worktree
+
+Before starting implementation (`/swarm` or manual execution):
+
+1. **Confirm target branch with the user** (default: `staging`, unless the user specifies another branch).
+2. After confirmation, commit only the generated `docs/handoff/{YYYYMMDD}-{title}/` files using a Conventional Commit (for example `docs(handoff): add {title} task breakdown`) and push to the confirmed branch (if a remote `origin` is configured; otherwise commit locally and inform the user).
+3. Recommend starting `/swarm` (or implementation) in an **isolated git worktree on a new feature branch** branched from that base branch (`staging`), so parallel workers can read the committed handoff files while keeping the primary `staging` working tree clean.
