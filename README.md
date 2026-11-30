@@ -27,8 +27,7 @@ npx github:KangAbbad/fullstack-mvp-starter my-app
 
 *(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp-starter.git` instead of `github:...`.)*
 
-The interactive CLI will guide you through:
-- Package manager selection (`bun`, `pnpm`, or `npm`)
+The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`; override with `--pm bun|pnpm|npm`) and guides you through:
 - Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)
 - Optional Supabase Staging & Production `project_ref` to generate `.agents/mcp_config.example.json` and optionally register the project's MCP servers into `~/.gemini/config/mcp_config.json` (for Antigravity App OAuth UI)
 
