@@ -1,6 +1,6 @@
 {
   "name": "fullstack-mvp-starter",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Fullstack web application MVP starter (React 19, TanStack Start, Hono, Drizzle, Cloudflare Workers + Hyperdrive + R2, Supabase Auth/Postgres, shadcn/ui, and bundled Antigravity rules/skills).",
   "type": "module",
   "bin": {
