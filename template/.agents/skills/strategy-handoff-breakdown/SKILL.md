@@ -79,10 +79,26 @@ Check the generated handoff folder before finishing:
 - Parallel tasks in the same wave have non-overlapping target files.
 - Every task includes concrete verification or acceptance criteria.
 
-### 6. Commit & Push Handoff, Then Hand Off to Isolated Worktree
+### 6. Commit & Push Handoff, GitHub Issues Gate, & Isolated Worktree
 
-Before starting implementation (`/swarm` or manual execution):
+Before starting implementation (`/swarm` or manual execution), guide the user to work with a **GitHub repository + GitHub Issues**:
 
-1. **Confirm target branch with the user** (default: `staging`, unless the user specifies another branch).
-2. After confirmation, commit only the generated `docs/handoff/{YYYYMMDD}-{title}/` files using a Conventional Commit (for example `docs(handoff): add {title} task breakdown`) and push to the confirmed branch (if a remote `origin` is configured; otherwise commit locally and inform the user).
-3. Recommend starting `/swarm` (or implementation) in an **isolated git worktree on a new feature branch** branched from that base branch (`staging`), so parallel workers can read the committed handoff files while keeping the primary `staging` working tree clean.
+1. **Confirm with the user:**
+   - Target branch for committing the handoff docs (default: `staging`).
+   - Whether they are ready to connect/create a GitHub repo now and track tasks via **GitHub Issues** (recommended).
+2. **If ready with GitHub (or `origin` already exists):**
+   - Commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
+   - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
+   - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`.
+   - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+3. **If the user confirms they are not ready to use a GitHub repo yet:**
+   - Save and commit `docs/handoff/{YYYYMMDD}-{title}/` locally on the confirmed branch (`staging`).
+   - Provide a concise, copy-pasteable setup guide so they can connect later:
+     1. Create a GitHub repository (`https://github.com/new` or `gh repo create`).
+     2. Authenticate GitHub CLI with SSH: `gh auth login` (choose **GitHub.com → SSH**).
+     3. Add the SSH remote and push `staging`:
+        ```bash
+        git remote add origin git@github.com:<owner>/<repo>.git
+        git push -u origin staging
+        ```
+   - Let them know they can either connect GitHub + create Issues first, or continue locally in an isolated git worktree branched from `staging`.

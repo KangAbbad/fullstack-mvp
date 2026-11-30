@@ -43,7 +43,7 @@ Break the approved migration plan into atomic, wave-ordered task files with disj
 - **Wave 3 — API, Auth & Query Efficiency:** refactor to modular Drizzle repositories (`db.query.*`), ES256 JWKS + `HttpOnly` cookie session bridge (no `service_role` key), server-side pagination, `/summary` endpoints, and tab-scoped fetching.
 - **Wave 4 — Frontend UI, Zero CLS & Responsiveness:** adopt reusable UI primitives, layout-matched skeletons, `Dynamic Island` page loader, sticky portal dialogs, bottom-center toasts, and responsive Desktop/Tablet/Mobile layouts.
 - **Wave 5 — CI/CD & Feature Parity:** wire `ci.yml`, `preview.yml`, `deploy.yml`, and full regression tests.
-- **Commit & Push Handoff Gate:** Once all handoff files are verified conflict-free, ask the user to confirm the target branch for committing and pushing the handoff docs (default: `staging`), commit & push them after confirmation, and conclude by explicitly recommending `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+- **GitHub Repo, Issues, & Commit Gate:** Once all handoff files are verified conflict-free, guide the user to work with **GitHub + GitHub Issues** and confirm the target branch (default: `staging`) and GitHub readiness: if ready, commit & push `docs/handoff/...`, create GitHub Issues (`gh issue create`), and recommend `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`; if not ready yet, commit locally and provide the concise GitHub repo + `gh auth login` (SSH) + `git remote add origin` (SSH) guide.
 
 ## Phase 4: Parallel Execution & Parity Verification (`/swarm`)
 
