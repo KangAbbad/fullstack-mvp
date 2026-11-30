@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { hasSupabaseConfig } from './public-env'
+import { getSupabasePublishableKey, hasSupabaseConfig } from './public-env'
 
 let clientPromise: Promise<SupabaseClient | null> | null = null
 
@@ -7,7 +7,7 @@ export function getSupabase(): Promise<SupabaseClient | null> {
   if (clientPromise) return clientPromise
 
   const url = import.meta.env.VITE_SUPABASE_URL
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+  const key = getSupabasePublishableKey()
   if (!hasSupabaseConfig() || !url || !key) {
     clientPromise = Promise.resolve(null)
     return clientPromise

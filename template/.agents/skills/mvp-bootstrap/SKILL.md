@@ -24,15 +24,16 @@ Use this skill whenever the user starts a new application from `fullstack-mvp-st
 
 ## Phase 2: Infrastructure & Human-Only Gate #1
 
-Before building CRUD features against live staging:
+Before building or running CRUD features against live staging (see `docs/ENVIRONMENT_SETUP.md` for the full SOP):
 
 1. Verify MCP connectivity (`cloudflare-starter-app`, `supabase-starter-app-stg`).
-2. If any step cannot be performed by the agent, stop and present a clear **Human-Only Checklist**:
+2. **Pre-fill non-secret local env files via MCP:** Use `supabase-starter-app-stg` (`get_project_url` + `get_publishable_keys`) to create or update `apps/web/.env.local` with `VITE_SUPABASE_URL` and the new **Publishable Key** (`VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`, never legacy `anon` JWT keys), and scaffold `apps/api/.dev.vars` + `apps/api/.env.local` from `apps/api/.env.example` with `SUPABASE_URL` already filled.
+3. If any step cannot be performed by the agent, stop and present a clear **Human-Only Checklist** referencing `docs/ENVIRONMENT_SETUP.md`:
    - Create Supabase Staging (and Production) projects if not yet created; add their `project_ref` entries from `.agents/mcp_config.example.json` into `~/.gemini/config/mcp_config.json`, then click **Authenticate** in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE).
    - Configure Auth policies (such as `enable_signup`) and Site URL / Redirect URLs in Supabase Dashboard according to the app's auth model.
-   - Fill local secrets (`apps/web/.env.local`, `apps/api/.dev.vars`, `apps/api/.env.local`) with Session Pooler DB passwords (URL-encoded) — never paste passwords in chat.
+   - Replace `REPLACE_WITH_URL_ENCODED_PASSWORD` in `apps/api/.dev.vars` and `apps/api/.env.local` with the Staging **Session Pooler (`:5432`)** DB password (URL-encoded) — never paste passwords in chat.
    - Authenticate `wrangler` with a named profile if CLI fallback is needed, and create Cloudflare Hyperdrive configs (`REPLACE_WITH_HYPERDRIVE_ID` in `apps/api/wrangler.jsonc`).
-3. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-starter-app-stg` MCP and create Cloudflare R2 private upload buckets via `cloudflare-starter-app` MCP.
+4. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-starter-app-stg` MCP and create Cloudflare R2 private upload buckets via `cloudflare-starter-app` MCP.
 
 ## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)
 
@@ -49,7 +50,7 @@ Before building CRUD features against live staging:
 ## Phase 5: Production Release & Human-Only Gate #2
 
 1. Merge feature branch → `staging`, open Pull Request `staging` → `main`, wait for all CI checks to pass, and merge to `main`.
-2. Present the final **Human-Only Production Checklist**:
-   - Configure GitHub Repository Secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_ANON_KEY`, `PROD_DATABASE_URL`).
-   - Set runtime secrets (`DATABASE_URL`, `SUPABASE_URL`) on the production API Worker and attach custom domains/DNS if not managed via MCP.
+2. Present the final **Human-Only Production Checklist** (full guide in `docs/ENVIRONMENT_SETUP.md`):
+   - Configure GitHub Repository Secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_PUBLISHABLE_KEY`, `PROD_DATABASE_URL`).
+   - Set runtime secrets (`DATABASE_URL`, `SUPABASE_URL`) on the production API Worker via `wrangler secret put` (with `--profile`) and attach custom domains/DNS if not managed via MCP.
    - Create the initial production `owner` account in Supabase Auth Dashboard and verify production login.

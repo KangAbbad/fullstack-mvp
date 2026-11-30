@@ -4,17 +4,17 @@ Values are defaults; the role or reason next to each one is what transfers. `ink
 
 ## 1. Pick the role before the look
 
-| Role | Use it for | Light | Dark |
-|---|---|---|---|
-| **Primary** | The one action that commits or completes this surface: Create, Save, Continue, Finish, Apply, Copy once a secret is revealed | `--primary-bg` fill (ink-12), `--primary-fg` text (ink-1), `--shadow-primary` (1px ring in the surface colour) | ink-12 (near white) fill, ink-1 text, `--shadow-primary`: a 0.5px outline in its own fill plus the tight black drop |
-| **Accent primary** (opt-in) | Only when the brand requires a coloured primary. Same job as the primary. | accent-9 fill, accent-contrast text (at least 4.5:1), accent-10 hover, `--shadow-primary` | same steps, `--shadow-primary` (0.5px outline in its fill + tight black drop) |
-| **Secondary** | Every other action of the surface: Cancel, Close, Skip, Docs, View plans, section and header actions | `--raised` (white), `--shadow-button`, no border | ground + 2 steps (ink-3 on the panel, ink-4 on a card or in a modal), `--shadow-button`: a solid 0.5px outline three steps above the fill (ink-6 on the panel, ink-7 on a card or in a modal) + tight black drop |
-| **Utility pill** | Light tools attached to content: Copy on a code block, filters, presets, Back in a flow, Show key inside a field, the ⋯ menu | fully round, 28px (36px on a coarse pointer), white, `--shadow-toggle`; 14px icon, body-size label | ground + 2 steps, hover + 3, `--shadow-toggle` (the button's outline and drop) |
-| **Icon** | Per-row or in-field tools with a universal glyph: copy, edit, delete | no fill, ink-10 glyph, ink-12 on hover | same |
-| **Ghost** | Tertiary actions inside a form: Remove, Clear | no fill, ink-10 text, ink-12 over an ink-2 wash on hover | same |
-| **Text link** | Tertiary navigation in a sentence: "No account? Sign up", only the link word underlined | same size as button text | same |
-| **Destructive trigger** | Opens a destructive confirm: Delete, Revoke, Remove member | secondary with red-11 text and icon, hover red-3. Or soft: red-3 fill, 0.5px red-6 edge, red-11 text, hover red-4 | same steps |
-| **Destructive confirm** | The final yes inside a destructive dialog | solid red-9, red-contrast text (white), no shadow, hover `brightness(.95)` | same fill, a 0.5px red-9 outline + tight black drop, as the dark primary |
+| Role                        | Use it for                                                                                                                   | Light                                                                                                             | Dark                                                                                                                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Primary**                 | The one action that commits or completes this surface: Create, Save, Continue, Finish, Apply, Copy once a secret is revealed | `--primary-bg` fill (ink-12), `--primary-fg` text (ink-1), `--shadow-primary` (1px ring in the surface colour)    | ink-12 (near white) fill, ink-1 text, `--shadow-primary`: a 0.5px outline in its own fill plus the tight black drop                                                                                              |
+| **Accent primary** (opt-in) | Only when the brand requires a coloured primary. Same job as the primary.                                                    | accent-9 fill, accent-contrast text (at least 4.5:1), accent-10 hover, `--shadow-primary`                         | same steps, `--shadow-primary` (0.5px outline in its fill + tight black drop)                                                                                                                                    |
+| **Secondary**               | Every other action of the surface: Cancel, Close, Skip, Docs, View plans, section and header actions                         | `--raised` (white), `--shadow-button`, no border                                                                  | ground + 2 steps (ink-3 on the panel, ink-4 on a card or in a modal), `--shadow-button`: a solid 0.5px outline three steps above the fill (ink-6 on the panel, ink-7 on a card or in a modal) + tight black drop |
+| **Utility pill**            | Light tools attached to content: Copy on a code block, filters, presets, Back in a flow, Show key inside a field, the ⋯ menu | fully round, 28px (36px on a coarse pointer), white, `--shadow-toggle`; 14px icon, body-size label                | ground + 2 steps, hover + 3, `--shadow-toggle` (the button's outline and drop)                                                                                                                                   |
+| **Icon**                    | Per-row or in-field tools with a universal glyph: copy, edit, delete                                                         | no fill, ink-10 glyph, ink-12 on hover                                                                            | same                                                                                                                                                                                                             |
+| **Ghost**                   | Tertiary actions inside a form: Remove, Clear                                                                                | no fill, ink-10 text, ink-12 over an ink-2 wash on hover                                                          | same                                                                                                                                                                                                             |
+| **Text link**               | Tertiary navigation in a sentence: "No account? Sign up", only the link word underlined                                      | same size as button text                                                                                          | same                                                                                                                                                                                                             |
+| **Destructive trigger**     | Opens a destructive confirm: Delete, Revoke, Remove member                                                                   | secondary with red-11 text and icon, hover red-3. Or soft: red-3 fill, 0.5px red-6 edge, red-11 text, hover red-4 | same steps                                                                                                                                                                                                       |
+| **Destructive confirm**     | The final yes inside a destructive dialog                                                                                    | solid red-9, red-contrast text (white), no shadow, hover `brightness(.95)`                                        | same fill, a 0.5px red-9 outline + tight black drop, as the dark primary                                                                                                                                         |
 
 **Rules behind the table**
 
@@ -29,12 +29,12 @@ Values are defaults; the role or reason next to each one is what transfers. `ink
 
 A control's fill, edge and drop are never absolute values. Each is taken from the surface it sits on, so the same button, pill, toggle or badge reads equally raised on a panel, a card, a rail, a table row, a sheet or a tinted surface, in light and in dark.
 
-| Part | Light | Dark |
-|---|---|---|
-| Fill | `--surface-top` (white) | parent + 2 steps for a control (parent + 1 for a card) |
-| Edge | a 1px ring, `0 0 0 1px rgb(ink / .08)`: alpha, so it darkens whatever is beneath | one solid 0.5px outline three steps above the fill, the same colour all round: `0 0 0 0.5px var(--ink-7)` over an ink-4 control on a card or overlay, ink-6 over an ink-3 control on the panel |
-| Drop | `0 1px 2px 0 rgb(ink / .12)` | `0 1px 2px 0 rgb(0 0 0 / .5)` |
-| Badge | its own hue: a 14% ring and a 16% drop | a dark shade of its own colour, `color-mix(in srgb, currentColor 34%, #000)`, plus the black drop |
+| Part  | Light                                                                            | Dark                                                                                                                                                                                           |
+| ----- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fill  | `--surface-top` (white)                                                          | parent + 2 steps for a control (parent + 1 for a card)                                                                                                                                         |
+| Edge  | a 1px ring, `0 0 0 1px rgb(ink / .08)`: alpha, so it darkens whatever is beneath | one solid 0.5px outline three steps above the fill, the same colour all round: `0 0 0 0.5px var(--ink-7)` over an ink-4 control on a card or overlay, ink-6 over an ink-3 control on the panel |
+| Drop  | `0 1px 2px 0 rgb(ink / .12)`                                                     | `0 1px 2px 0 rgb(0 0 0 / .5)`                                                                                                                                                                  |
+| Badge | its own hue: a 14% ring and a 16% drop                                           | a dark shade of its own colour, `color-mix(in srgb, currentColor 34%, #000)`, plus the black drop                                                                                              |
 
 - **A drop is always darker than its parent, never lighter.** Light drops are drawn in `--shadow-ink`, dark drops in black. A light colour used as a shadow in dark reads as a glow.
 - **Dark edges are 0.5px and solid.** No lit top edge (`inset 0 1px 0 rgb(255 255 255 / x)`) and no second line under the edge: on a dark ground the two read as a gradient outline.
@@ -53,14 +53,14 @@ A control's fill, edge and drop are never absolute values. Each is taken from th
 
 ## 3. Order and placement
 
-| Context | Order | Notes |
-|---|---|---|
-| Dialog footer | Cancel left, confirm right | `flex justify-between gap-3 p-3` under a 0.5px hairline; buttons hug their labels. After the task is done, Cancel becomes Close. |
-| Page or section group | secondary first, primary last at the far right | e.g. View plans, then Upgrade plan |
-| Flow footer | Skip, then Continue filling the rest | Continue is `flex-1`; when Skip leaves (scale .95 + fade, 200ms) Continue grows into the space. |
-| Phone, page | stacked full width, primary on top | page stacks keep their 12px gap |
-| Phone, dialog or flow | stacked, confirm on top, 8px apart | iOS alert order |
-| Previous / Next | side by side on a phone too, half and half | |
+| Context               | Order                                          | Notes                                                                                                                            |
+| --------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Dialog footer         | Cancel left, confirm right                     | `flex justify-between gap-3 p-3` under a 0.5px hairline; buttons hug their labels. After the task is done, Cancel becomes Close. |
+| Page or section group | secondary first, primary last at the far right | e.g. View plans, then Upgrade plan                                                                                               |
+| Flow footer           | Skip, then Continue filling the rest           | Continue is `flex-1`; when Skip leaves (scale .95 + fade, 200ms) Continue grows into the space.                                  |
+| Phone, page           | stacked full width, primary on top             | page stacks keep their 12px gap                                                                                                  |
+| Phone, dialog or flow | stacked, confirm on top, 8px apart             | iOS alert order                                                                                                                  |
+| Previous / Next       | side by side on a phone too, half and half     |                                                                                                                                  |
 
 - Desktop footer buttons never go full width. Phone action stacks always do.
 - Don't pre-focus Cancel when a modal opens.
@@ -72,28 +72,33 @@ Recipes use tokens only (see [tokens.md](tokens.md)): sizes, radii, colours, typ
 
 ```html
 <!-- Primary -->
-<button class="h-[var(--control-h)] px-3.5 rounded-[var(--radius-control)] bg-[var(--primary-bg)] text-[var(--primary-fg)]
-  text-sm tracking-[var(--tracking-label)] shadow-[var(--shadow-primary)]
-  hover:bg-[var(--primary-hover)] active:scale-[0.97]
-  transition-[transform,scale,background-color] duration-[var(--dur-hover)] ease-[var(--ease-out)]
-  disabled:opacity-60 disabled:active:scale-100 disabled:hover:bg-[var(--primary-bg)]
-  dark:disabled:opacity-100 dark:disabled:bg-ink-4 dark:disabled:text-ink-8 dark:disabled:shadow-none">Create project</button>
+<button
+  class="dark:disabled:bg-ink-4 dark:disabled:text-ink-8 h-[var(--control-h)] rounded-[var(--radius-control)] bg-[var(--primary-bg)] px-3.5 text-sm tracking-[var(--tracking-label)] text-[var(--primary-fg)] shadow-[var(--shadow-primary)] transition-[transform,scale,background-color] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:bg-[var(--primary-hover)] active:scale-[0.97] disabled:opacity-60 disabled:hover:bg-[var(--primary-bg)] disabled:active:scale-100 dark:disabled:opacity-100 dark:disabled:shadow-none"
+>
+  Create project
+</button>
 
 <!-- Secondary (dark: ground + 2, hover + 3; ink-3 / ink-4 on the panel, ink-4 / ink-5 on a card or in a modal) -->
-<button class="h-[var(--control-h)] px-3.5 rounded-[var(--radius-control)] bg-[var(--raised)] text-ink-12
-  text-sm tracking-[var(--tracking-label)] shadow-[var(--shadow-button)]
-  hover:bg-[var(--root-ink-2)] active:scale-[0.97]
-  transition-[transform,scale,background-color] duration-[var(--dur-hover)] ease-[var(--ease-out)]
-  dark:bg-ink-3 dark:hover:bg-ink-4 disabled:opacity-60">Cancel</button>
+<button
+  class="text-ink-12 dark:bg-ink-3 dark:hover:bg-ink-4 h-[var(--control-h)] rounded-[var(--radius-control)] bg-[var(--raised)] px-3.5 text-sm tracking-[var(--tracking-label)] shadow-[var(--shadow-button)] transition-[transform,scale,background-color] duration-[var(--dur-hover)] ease-[var(--ease-out)] hover:bg-[var(--root-ink-2)] active:scale-[0.97] disabled:opacity-60"
+>
+  Cancel
+</button>
 
 <!-- Utility pill (icon leads; dark fill as the secondary) -->
-<button class="h-[var(--control-h-pill)] pointer-coarse:h-9 rounded-full pl-2.25 pr-2.75 gap-1 inline-flex items-center
-  bg-[var(--raised)] text-sm shadow-[var(--shadow-toggle)] active:scale-[0.97]
-  dark:bg-ink-3 dark:hover:bg-ink-4 touch-target">Copy</button>
+<button
+  class="dark:bg-ink-3 dark:hover:bg-ink-4 touch-target inline-flex h-[var(--control-h-pill)] items-center gap-1 rounded-full bg-[var(--raised)] pr-2.75 pl-2.25 text-sm shadow-[var(--shadow-toggle)] active:scale-[0.97] pointer-coarse:h-9"
+>
+  Copy
+</button>
 
 <!-- Row icon button -->
-<button aria-label="Delete" class="size-[var(--control-h-icon)] rounded-[var(--radius-control)] text-ink-10
-  hover:text-ink-12 hover:bg-ink-4 active:scale-[0.92] disabled:opacity-40 touch-target">...</button>
+<button
+  aria-label="Delete"
+  class="text-ink-10 hover:text-ink-12 hover:bg-ink-4 touch-target size-[var(--control-h-icon)] rounded-[var(--radius-control)] active:scale-[0.92] disabled:opacity-40"
+>
+  ...
+</button>
 ```
 
 - `--control-h` is 44px on a phone, so these recipes lift without a `max-md:` class.
@@ -106,34 +111,34 @@ Recipes use tokens only (see [tokens.md](tokens.md)): sizes, radii, colours, typ
 
 ## 5. Sizes
 
-| Height | Token | Used for |
-|---|---|---|
-| 44 | `--control-h` on a phone | every button, field and toggle track on a phone |
-| 36 | `--control-h` | standard desktop button, field, select, menu item, rail row |
-| 32 | `--control-h-compact` | compact confirm inside a menu |
-| 28 | `--control-h-pill` | pills, toggle options, icon buttons |
-| 24 | `--control-h-inline` | inline row or card actions |
-| 22 | `--control-h-icon` | row icon buttons |
-| 20 | `--badge-h` | badges, the search key pill |
-| 18 | `--key-chip` | the key chip on a button |
+| Height | Token                    | Used for                                                    |
+| ------ | ------------------------ | ----------------------------------------------------------- |
+| 44     | `--control-h` on a phone | every button, field and toggle track on a phone             |
+| 36     | `--control-h`            | standard desktop button, field, select, menu item, rail row |
+| 32     | `--control-h-compact`    | compact confirm inside a menu                               |
+| 28     | `--control-h-pill`       | pills, toggle options, icon buttons                         |
+| 24     | `--control-h-inline`     | inline row or card actions                                  |
+| 22     | `--control-h-icon`       | row icon buttons                                            |
+| 20     | `--badge-h`              | badges, the search key pill                                 |
+| 18     | `--key-chip`             | the key chip on a button                                    |
 
 **Rule:** one control height rules a surface. Input = button = toggle = selector height. Things that sit beside a button (stat chips, selectors) take the button's height.
 
-| Padding | Where |
-|---|---|
-| 14px a side | centred text buttons: dialog footers, flows, sheets |
-| 12px | page-level buttons |
-| 10px | header-strip and section actions, 24px inline actions |
+| Padding               | Where                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------- |
+| 14px a side           | centred text buttons: dialog footers, flows, sheets                                                      |
+| 12px                  | page-level buttons                                                                                       |
+| 10px                  | header-strip and section actions, 24px inline actions                                                    |
 | icon side 2px tighter | `pl-2.5 pr-3` with a 6px gap. A glyph with built-in air gets `pl-2` and a 4px gap, so it looks the same. |
 
-| Icon | Size and ink |
-|---|---|
-| Leading icon in a button | 16px; ink-9 inside white buttons; text 2px closer to it than to the edge |
-| Small icon beside text (pills, toggle options) | 14px, 4px before the label, stroke 2.5 on the 24px grid |
-| Standalone, row icon | 16–20px, ink-10 to ink-11 |
-| Empty-state icon | 18px desktop, 24px phone |
-| External-link arrow | only when the link truly leaves the app; 14px, ink-10 |
-| Spinner | 14px, the button's own ink, in the icon's 16px slot |
+| Icon                                           | Size and ink                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| Leading icon in a button                       | 16px; ink-9 inside white buttons; text 2px closer to it than to the edge |
+| Small icon beside text (pills, toggle options) | 14px, 4px before the label, stroke 2.5 on the 24px grid                  |
+| Standalone, row icon                           | 16–20px, ink-10 to ink-11                                                |
+| Empty-state icon                               | 18px desktop, 24px phone                                                 |
+| External-link arrow                            | only when the link truly leaves the app; 14px, ink-10                    |
+| Spinner                                        | 14px, the button's own ink, in the icon's 16px slot                      |
 
 **Icon style:** a 1.5px rendered stroke at 16px (the marks token), round caps and joins, about 1px corner radius. Match the stroke to the UI weight: 1.25px for a light face, 1.75px for a heavy one. A good default is Lucide with `absoluteStrokeWidth` at 1.5. Checkmarks are slightly rounded everywhere. A filled glyph means "ready to run" (a filled play on Start).
 
@@ -144,6 +149,7 @@ Recipes use tokens only (see [tokens.md](tokens.md)): sizes, radii, colours, typ
 ## 6. States
 
 ### Hover
+
 - One step above the local ground on fills; ink-11 to ink-12 on text; `--primary-hover` on the primary.
 - Selected is two steps above the local ground, so hover never matches it. Hovering a selected item keeps it selected.
 - Colour only, 150ms. Nothing moves.
@@ -151,29 +157,34 @@ Recipes use tokens only (see [tokens.md](tokens.md)): sizes, radii, colours, typ
 - Only on a fine pointer. On touch the same look shows while pressed (see [mobile.md](mobile.md)).
 
 ### Press
+
 Done in CSS so a quick second press retargets instead of restarting. The squeeze gets deeper as the target gets smaller:
 
-| Scale | Target |
-|---|---|
-| .99 | cards, full-width rows |
-| .97 | buttons, pills |
-| .94 | 44px round icon buttons |
-| .92 | 22px icon buttons |
+| Scale | Target                  |
+| ----- | ----------------------- |
+| .99   | cards, full-width rows  |
+| .97   | buttons, pills          |
+| .94   | 44px round icon buttons |
+| .92   | 22px icon buttons       |
 
 Disabled controls cancel both: `disabled:active:scale-100`, and the hover returns to the resting fill.
 
 ### Focus
+
 Every interactive element needs a visible `:focus-visible` state, drawn with one token: `--focus-ring` (ink-10 by default). It keeps 3:1 or more against white, against the ink-2 and ink-3 tracks and wells, and against the dark surfaces, so it works on every control in both themes. Never hard-code a dark alpha for focus; it vanishes in dark.
+
 - Buttons, pills, toggle options, switches and icon buttons: `outline: 2px solid var(--focus-ring); outline-offset: 2px`.
 - Rows and cards reached with Tab: the same outline. Items moved through with arrow keys (menus, choice lists) show the highlight fill instead.
 - Fields: deepen their fill one step (the same as focus by pointer). That shift is only about 1.08:1, too faint for keyboard users, so also add `box-shadow: 0 0 0 2px var(--focus-ring)`. Text fields match `:focus-visible` on a click too, so mouse users will see it as well; accept that, or show it only after a keydown.
 
 ### Disabled
+
 - `opacity: .6` for buttons, switches and fields; `.4` for icon buttons. Hover and press off. (The black primary also appears at `.5`; pick one per product.)
 - In dark, a faded white primary still glows like a live button. Make it solid instead: ink-4 fill, ink-8 text, full opacity, and no outline or drop, so it no longer reads as pressable.
 - On a phone, explain why a control is disabled in text under it. Never only in a tooltip.
 
 ### Loading (label swap)
+
 - The label swaps in place to a spinner plus a verb in the -ing form: "Saving…", "Creating…", "Deleting…". Always the real "…" character.
 - Both labels share one grid cell, so the button keeps the wider of the two until the old one has gone. It never jumps mid-fade.
 - Incoming rises from `translateY(6px)` with `blur(2px)` and opacity 0; outgoing leaves to `translateY(-6px)` with `blur(2px)`. 200ms, strong ease-out.
@@ -182,6 +193,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 - Never show a wrong label while loading. If the current state is unknown, the button reads "Loading…" and is disabled.
 
 ### Copy feedback
+
 - The copy icon turns into a tick **on the click itself**, before the clipboard answers. Waiting for the promise makes the button feel slow.
 - The tick is drawn at 1.3× so it reads the same size as the icon it replaces.
 - Both scale between .5 and 1 with a crossfade, 200ms. Reduced motion: opacity only.
@@ -211,6 +223,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 **Select trigger:** the dropdown trigger in §8: the white button at control height, with a 16px ink-9 chevron at the right that turns over while open.
 
 ### Errors
+
 - **Invalid field:** keep the well and add a 1px red-11 ring as a box-shadow (`0 0 0 1px var(--red-11)`, the same error ring choice tiles and selects use), so nothing moves.
 - **Message:** 12/16 red-11 directly under the field, replacing the help text. Link it with `aria-describedby`; give it `role="alert"`. Say what to do: "That name already exists. Pick another name."
 - **When:** validate on blur and on submit, never on each keystroke. On submit, focus the first invalid field.
@@ -219,6 +232,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 ## 8. Selection controls
 
 ### Segmented toggle
+
 - **View switching inside a page (Live / All) uses this toggle.** There are no underline tabs.
 - Track: fully round, 4px padding, 4px gap, one step darker than the surface it sits on (one step lighter in dark: a well).
 - Options: 28px tall (track 36px), 11px side padding, 13/20. Active text ink-12; inactive ink-11, ink-12 on hover.
@@ -232,6 +246,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 - Use the same toggle component everywhere.
 
 ### Choice rows (radio and checkbox lists)
+
 - **The row is the control; the mark is only drawn.**
 - Rows: 36px tall (44 on a phone), 8px padding, control radius, 2–4px apart, no box and no lines between them.
 - Hover ink-2, selected ink-3. Inside an overlay: hover `--root-ink-2`, selected `--root-ink-3`. In dark: hover ground + 1, selected ground + 2. No white stroke on selection.
@@ -242,17 +257,21 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 - "Other" always comes last. Picking it opens a field below it (height 0 to auto plus fade, 200ms) and focuses it.
 
 ### Choice tiles
+
 Use tiles when options sit in a grid on a page, rather than a list in a modal.
+
 - 12px padding (44px tall with one line), control radius, the mark at the right.
 - A 2-column grid with a 10px gap; one column on a phone.
 - Light: resting ink-2 (`--root-ink-2` on a white surface), ink-3 on hover and when selected. Dark: resting ink-3, ink-4 on hover; selected ink-4 plus a 0.5px ink-8 ring. The filled mark is what tells selected from hovered.
 - Error: a 1px red-11 ring on the unselected tiles until one is picked.
 
 ### Selection card
+
 - At least 124px tall (about 48px taller than its words), 14px padding, title at the top, description at the foot.
 - When picked it looks **pressed in, not raised**: ink-3 fill (ink-4 in dark) with the hairline only, no shadow.
 
 ### Switch
+
 - **On desktop, a 52×26 track** with a 20px knob 3px in all round: small beside a 36px toggle, as a switch reads as a mark in a settings row rather than a control as big as its neighbours.
 - **On a phone, an iPhone's switch** (Apple's HIG): a 51×31 track, the knob still 4px in all round: 23px. 44pt hit area. At a row's end it lines up with the toggle above it, 9px from the right edge.
 - **Place the knob with flex, not a pixel offset:** the track is `p-1` with `justify-start` off and `justify-end` on, and the knob moves as a layout animation (`motion.span layout`). It's in place at any size from the first paint (a measured or media-queried offset renders desktop's first and visibly slides on a phone), and Reduce motion makes the move instant.
@@ -264,17 +283,20 @@ Use tiles when options sit in a grid on a page, rather than a list in a modal.
 - A switch setting in a form is a raised row: white + `--shadow-button`, control radius, 12px padding.
 
 ### Filter pills
+
 - Each pill names what is picked ("Status Failed") with a 20px × to clear it (28px on a phone). Label ink-10, value ink-12.
 - 28px tall (36px on a phone), white + `--shadow-toggle`; in dark the control fill (ground + 2) with the same token. Open state: ink-2.
 - One row next to the toggles, search at the right. The last pill truncates (value max 180px) so search keeps its place. On a phone the row scrolls sideways under 20px edge fades; it never wraps.
 
 ### Dropdowns and menus
+
 - **Trigger:** the white secondary button: control height (36px), control radius, `--shadow-button`, `scale(.97)` on press. A 16px ink-9 chevron at the right turns over (`rotate(180deg)`) while the menu is open, in step with the menu.
 - **Menu:** `--shadow-menu`, crisp, with no big soft blur: the button's ring and 1px drop plus one short drop. Light `0 0 0 1px rgb(ink / .08), 0 1px 2px 0 rgb(ink / .12), 0 4px 8px -4px rgb(ink / .16)`; dark `0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / .5), 0 4px 8px -4px rgb(0 0 0 / .5)`. Surface and padding in [surfaces-and-layering.md](surfaces-and-layering.md).
 - **Opening:** from the trigger, `scale(.97)` to 1 plus opacity, `transform-origin` at the trigger; 150ms in, 120ms out, `--ease-out`.
 - **Fit:** a menu stays inside the container it opens in (a modal, a sheet, a card). Shorten the list until it fits rather than let it cross that edge.
 
 **Items**
+
 - 36px rows (40px in long lists, 48pt in a phone sheet), 2px apart, control radius, 13/20 ink-11.
 - Highlight (pointer or arrow keys, one state): local ground + 1 step, ink-12 text. Chosen: local ground + 2 steps, ink-12 text. So in a light menu `--root-ink-2` and `--root-ink-3`; in a dark ink-2 menu, ink-3 and ink-4. Highlight always stays a step below chosen.
 - The chosen item gets **no tick**; the grey fill in full ink alone says it.
@@ -285,6 +307,7 @@ Use tiles when options sit in a grid on a page, rather than a list in a modal.
 ## 9. Badges, key chips, status dots
 
 ### Badge
+
 - `h-[var(--badge-h)] rounded-full px-2 text-xs leading-[var(--badge-h)] shadow-[var(--shadow-badge)]`; 6px padding on the side where an icon leads, and for very short words. Always fully round.
 - Colour (every status and identity badge: Live, Failed, Prod, a plan tier): hue-3 fill, hue-11 text, `--shadow-badge`.
 - **A badge borrows its edge from itself.** `--shadow-badge` is drawn from `currentColor` (its hue-11 text), so each hue tints its own edge:
@@ -298,14 +321,16 @@ Use tiles when options sit in a grid on a page, rather than a list in a modal.
 - The same formula for every badge in every size. No exceptions.
 
 ### Key chips
+
 Two chips, one fill: `color-mix(in srgb, currentColor 14%, transparent)` with `--radius-xs` corners (half the control radius). Both are hidden under 768px and on coarse pointers (no keys to press).
 
-| Chip | Where | Size and type |
-|---|---|---|
+| Chip                | Where                                             | Size and type                                                                                                |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | **Button key chip** | after the label of the page's primary action only | 18px square (`--key-chip`), min width 18px, 4px side padding, 11px mono, `leading-none`, 8px after the label |
-| **Search key pill** | inside the search field (⌘K) | 20px tall (`--badge-h`), min width 20px, 6px side padding, 12/16 sans |
+| **Search key pill** | inside the search field (⌘K)                      | 20px tall (`--badge-h`), min width 20px, 6px side padding, 12/16 sans                                        |
 
 ### Status dot
+
 - 8px, `currentColor` (the colour of its label). Dots replace ticks and crosses in status text.
 - Ongoing states ping (`animate-ping`, opacity .75). No ping under reduced motion.
 - Every dot shares one clock phase, so rows mounted at different times beat together.
