@@ -22,7 +22,7 @@ File lokal berikut sudah masuk `.gitignore` dan **tidak boleh di-commit**:
 
 ## 2. Mode A — Local + Remote Staging (Direkomendasikan)
 
-Mode ini menjalankan frontend (`localhost:3008`) dan API (`localhost:3080`) di laptop sambil terhubung ke Supabase Staging agar verifikasi CRUD, Auth, dan RLS langsung nyata.
+Mode ini menjalankan frontend (`localhost:3760`) dan API (`localhost:3761`) di laptop sambil terhubung ke Supabase Staging agar verifikasi CRUD, Auth, dan RLS langsung nyata.
 
 ### Langkah 1: Salin template environment
 
@@ -39,7 +39,7 @@ cp apps/api/.env.example apps/api/.env.local
 - **Docs resmi:** [Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 
 ```env
-VITE_API_URL=http://localhost:3080
+VITE_API_URL=http://localhost:3761
 VITE_SUPABASE_URL=https://__SUPABASE_STG_REF__.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
@@ -62,7 +62,7 @@ ENVIRONMENT=staging
 SUPABASE_URL=https://__SUPABASE_STG_REF__.supabase.co
 DATABASE_URL=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
-WEB_ORIGIN=http://localhost:3008,http://127.0.0.1:3008
+WEB_ORIGIN=http://localhost:3760,http://127.0.0.1:3760
 ```
 
 ### Langkah 4: Jalankan lokal
@@ -77,10 +77,10 @@ __PACKAGE_MANAGER__ run dev
 
 Cocok untuk eksperimen offline atau testing terisolasi:
 
-1. Jalankan Supabase lokal (`supabase start`, port default di template `:3081` API / `:3082` DB).
+1. Jalankan Supabase lokal (`supabase start`, port default di template `:3762` API / `:3763` DB).
 2. Jalankan `supabase status` untuk melihat **Publishable key** lokal.
 3. Aktifkan blok `MODE 1: Local + Docker` di `apps/web/.env.local`, `apps/api/.dev.vars`, dan `apps/api/.env.local`.
-4. Terapkan migrasi database lokal lalu jalankan server dan verifikasi di `http://localhost:3008`:
+4. Terapkan migrasi database lokal lalu jalankan server dan verifikasi di `http://localhost:3760`:
    ```bash
    __PACKAGE_MANAGER__ run db:migrate
    __PACKAGE_MANAGER__ run dev

@@ -11,13 +11,13 @@
     "enabled": true,
   },
   "vars": {
-    "WEB_ORIGIN": "http://localhost:3008,http://127.0.0.1:3008",
+    "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
   },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
       "id": "REPLACE_WITH_HYPERDRIVE_ID",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3082/postgres",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3763/postgres",
     },
   ],
   "r2_buckets": [
