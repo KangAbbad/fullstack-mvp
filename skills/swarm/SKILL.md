@@ -77,25 +77,38 @@ Route workers by **Capability Tier** and map each tier to an exact live model ID
   2. **Tier 1 & Tier 2 Only:** Reject Tier 3 completely and run 100% on Tier 1 & Tier 2.
   3. **Quality-First (Unrestricted Tier 3):** Allow Tier 3 freely on core tasks (only recommended in the Safe Zone).
 - **Mid-swarm escalation:** If a Tier 2 worker hits a reasoning wall mid-swarm, pause that task and ask the user for quick explicit approval before switching/spawning a Tier 3 model.
-- **Re-routing on reuse & quota fallback:** Before assigning a new task to a `waiting` worker whose complexity differs, switch its model with `swarm{action:"model", ...}`. If a model runs out of quota, re-check `swarm{action:"models", all:true}`, switch to an allowed Tier 1/2 equivalent (or ask approval if upgrading to Tier 3), and notify the user briefly.
+- **Re-routing on reuse, `429` concurrency spikes, & quota fallback:** Before assigning a new task to a `waiting` worker whose complexity differs, switch its model with `swarm{action:"model", ...}`. If a worker fails with `429 RESOURCE_EXHAUSTED`, **always call `swarm{action:"models", all:true}` first before switching pools**:
+  - **Concurrency / rate limit (`quota_remaining >= 20%`):** A `429` while `swarm models` still shows ample quota (e.g., Claude at `100%`) is a **concurrent RPM/TPM spike**, not an empty 5h budget. **Do not dump those workers onto the other pool** if the other pool is below `50%`—instead cap concurrency on that pool to **max 2 active workers** and run queued tasks sequentially (or retry one at a time).
+  - **True quota exhaustion (`quota_remaining <= 10%`):** Only fail over across pools when the source pool is genuinely depleted and the target pool still has **`>= 30%`** remaining. Switch to an allowed Tier 1/2 equivalent (or ask approval before upgrading to Tier 3) and notify the user briefly.
 
 ## Pre-Flight Quota & Wave Budget Gate (Before Spawning Workers)
 
-Swarms consume quota quickly across parallel workers. `swarm{action:"models", all:true}` provides live **5h session quota** (and reset times) for both pools (**Gemini Models** and **Claude and GPT models**), whereas **Weekly limits** are visible only in the user's Usage (`/usage`) panel. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
+Swarms consume quota quickly across parallel workers (a 12–16 task fullstack plan routinely consumes **75%–95%** of a single pool's 5h quota). `swarm{action:"models", all:true}` provides live **5h session quota** (and reset times) for both pools (**Gemini Models** and **Claude and GPT models**), whereas **Weekly limits** are visible only in the user's Usage (`/usage`) panel. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
 
 1. **Discover live models, report `5h` quota, & propose batching:** Call `swarm{action:"models", all:true}`, read the handoff overview (`docs/handoff/.../00-overview.md`), and present:
    - A compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Capability Tiers (Tier 1 / Tier 2, plus any proposed Tier 3 tasks for approval)**.
    - The live **5h quota & reset time** observed from `swarm models` for both pools (never ask the user for `5h` numbers you already see).
-   - Your **concrete recommendation** for wave batching and **Dual-Pool Balancing** using the three budget zones:
-     - **Safe Zone (`5h >= 60%` and assuming `Weekly >= 50%`):** Safe to run multiple consecutive waves or the full plan in one session with full parallelism.
-     - **Caution Zone (`5h 30%–59%` or `Weekly 20%–49%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, staying predominantly on Tier 1 & Tier 2 so work never stops half-finished.
-     - **Critical Zone (`5h < 30%` or `Weekly < 20%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
-     - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is below `60%` 5h (or `< 50%` Weekly) while **Claude and GPT models** still has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while offloading heavier Tier 2 implementation workers (and any user-approved Tier 3 tasks) to available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep all workers on Gemini.
+   - Your **concrete recommendation** for wave batching, **per-pool concurrency caps** (max **3** parallel Gemini workers, max **2** parallel Claude workers to avoid `429` concurrency spikes), and **Dual-Pool Balancing** using the three budget zones:
+     - **Safe Zone (`5h >= 75%` and assuming `Weekly >= 50%`):** Run **1–2 waves per batch** (max ~4–6 tasks before an automatic Inter-Wave Re-Check Gate), committing cleanly after every wave. For 10+ task plans, never promise all waves will finish in one unpaused 5h burst without mid-run re-checks.
+     - **Caution Zone (`5h 35%–74%` or `Weekly 20%–49%`):** Run **1 wave at a time** (max **2–3 concurrent workers total** across pools), checkpoint-commit at the end of the wave, and re-check `swarm models` before proceeding.
+     - **Critical Zone (`5h < 35%` or `Weekly < 20%`):** Recommend running only **1 small sub-batch (1–2 atomic tasks)** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
+     - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is below `65%` 5h (or `< 50%` Weekly) while **Claude and GPT models** has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while placing up to **2 parallel** Tier 2 implementation workers (and any user-approved Tier 3 tasks) on available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep workers on Gemini within its concurrency cap.
 2. **Ask for concise confirmation (do not mix zone definitions into the questions):** Ask the user to confirm:
    - **Tier 3 Policy:** choice of Option 1 (`Strict Approval`), Option 2 (`Tier 1 & Tier 2 Only`), or Option 3 (`Quality-First`).
-   - **Wave Scope & Dual-Pool Routing:** confirm the proposed wave batching (e.g., Wave 1 only, Wave 1–2, or full Wave 1–N with per-wave checkpoints) and split-pool routing.
+   - **Wave Scope & Dual-Pool Routing:** confirm the starting batch (e.g., Wave 1–2 or Wave 1 only, with Inter-Wave Re-Check & checkpoint commits) and split-pool routing.
    - **Weekly Limit Override (Optional):** only ask them to mention if either pool's **Weekly limit** in their Usage panel is `< 50%` (or paste a Usage screenshot) so you can step down to Caution/Critical batching before starting.
-3. **Wait for the user's confirmation** before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch in checkpoint mode.
+3. **Wait for the user's confirmation** before spawning the first worker.
+
+## Inter-Wave & Mid-Swarm Quota Gate (Between Waves)
+
+Never run waves back-to-back blindly after Wave 1:
+
+1. **Re-check before every wave or sub-batch:** Call `swarm{action:"models", all:true}` after each completed wave (and before spawning `>= 3` workers for the next wave).
+2. **Throttle at `<= 30%`:** If the primary pool drops to `<= 30%` 5h remaining, cap concurrency on that pool to **max 2 workers at a time** (split remaining wave tasks into sub-batches) or route new workers to the healthier pool (`>= 40%` remaining).
+3. **Hard stop & protect coordinator/monitor at `<= 15%` (or on `[quota] low` system warning):**
+   - **Stop spawning new workers** on the depleted pool immediately; let already-running tasks finish or fail over cleanly only if the alternate pool has `>= 30%`.
+   - Keep **coordinator & `monitor`** alive: if your own pool drops below `20%` while the alternate pool is `>= 30%`, switch yourself (`swarm{action:"model", model:"<healthy-pool-tier1-or-2>"}`) and `monitor` to the healthier pool so orchestration never dies mid-wave.
+   - Commit completed work cleanly on the worktree feature branch, report exact remaining task state, and pause for the user if both pools are `< 15%`.
 
 ## Start it
 
