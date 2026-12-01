@@ -35,6 +35,36 @@ describe('plugin.json integrity', () => {
     const logoPath = resolve(ROOT, manifest.logo)
     assert.ok(existsSync(logoPath), `Logo file not found at ${manifest.logo}`)
   })
+
+  it('contains only official Antigravity v1 plugin schema top-level keys', () => {
+    const allowedKeys = new Set([
+      '$schema',
+      'name',
+      'displayName',
+      'display_name',
+      'description',
+      'version',
+      'disabled',
+      'logo',
+      'suggestedPrompts',
+      'suggested_prompts',
+      'skills',
+      'author',
+      'homepage',
+      'repository',
+      'license',
+      'keywords',
+      'extensions',
+    ])
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const unknownKeys = Object.keys(manifest).filter((key) => !allowedKeys.has(key))
+    assert.deepEqual(
+      unknownKeys,
+      [],
+      `plugin.json contains unrecognized top-level keys: ${unknownKeys.join(', ')}`
+    )
+    assert.equal(manifest.$schema, 'https://antigravity.google/schemas/v1/plugin.json')
+  })
 })
 
 describe('hooks.json integrity', () => {
