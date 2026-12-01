@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.2-beta.2...v0.1.3-beta.2) (2026-12-01)
+
+
+### Features
+
+* add self-service setup-infra CLI for staging and prod ([#31](https://github.com/KangAbbad/fullstack-mvp-starter/issues/31)) ([cc46e88](https://github.com/KangAbbad/fullstack-mvp-starter/commit/cc46e885a1ba081d81696da441e4d82dcf2b96de)), closes [#30](https://github.com/KangAbbad/fullstack-mvp-starter/issues/30)
+* release self-service setup-infra CLI to main ([bbd64ce](https://github.com/KangAbbad/fullstack-mvp-starter/commit/bbd64cec62528a920cce13972c819a8eda50c206))
+
 ## [0.1.2-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.1-beta.2...v0.1.2-beta.2) (2026-12-01)
 
 
