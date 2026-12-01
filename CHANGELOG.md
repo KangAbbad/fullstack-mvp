@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.2-beta.1...v0.1.3-beta.1) (2026-12-01)
+
+
+### Features
+
+* **swarm:** add per-wave commit, push, PR to staging, and issue-closure SOP ([9fc7158](https://github.com/KangAbbad/fullstack-mvp-kit/commit/9fc7158b2fbfe09ac52c5444aea428cac11a6bab))
+* **swarm:** add per-wave commit, push, PR to staging, and issue-closure SOP ([13f5cdf](https://github.com/KangAbbad/fullstack-mvp-kit/commit/13f5cdf3e3cc9b64ef987b5fb6beb18cbc9bd5b7))
+
 ## [0.1.2-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.1-beta.1...v0.1.2-beta.1) (2026-12-01)
 
 
