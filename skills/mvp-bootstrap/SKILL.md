@@ -55,8 +55,9 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
 3. Run the full quality gate: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
 4. Verify in a live browser across Desktop, Tablet, and Mobile viewports, then clean up any manual staging test records:
-   - Default to the **built-in `browser` subagent** (`flash` model) for E2E user flows, UI interactions, file uploads, and responsive layout/screenshot checks.
-   - Use **`chrome-devtools` MCP** (External Chrome) specifically for final **Core Web Vitals** traces (`TTFB, FCP, LCP, CLS, INP`), **`lighthouse_audit` / WCAG accessibility** checks, and full network/console error inspection.
+   - **Pre-flight API/DB readiness first:** Verify local/staging API health and database connectivity from the terminal before opening any browser so the browser never sits idle while debugging env or DB configuration.
+   - **Real UI E2E (built-in `browser` subagent by default):** Use the built-in `browser` subagent (`flash` model) to test critical flows through actual UI interactions (clicks, forms, file uploads, navigation) across viewports—never substitute `evaluate_script(fetch(...))` for UI interaction testing, and verify that post-onboarding/post-mutation views reflect fresh state immediately (no stale cache fallback or `401`/`403`).
+   - **Performance & Accessibility (`chrome-devtools` MCP):** Use `chrome-devtools` MCP (External Chrome) specifically for final **Core Web Vitals** traces (`TTFB, FCP, LCP, CLS, INP`), **`lighthouse_audit` / WCAG accessibility** checks, and full network/console error inspection.
 
 ## Phase 5: Production Release & Human-Only Gate #2
 

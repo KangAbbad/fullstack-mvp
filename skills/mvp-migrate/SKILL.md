@@ -50,8 +50,9 @@ Break the approved migration plan into atomic, wave-ordered task files with disj
 1. Execute waves in parallel inside an **isolated git worktree + migration feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
 2. Run the full quality gate after each major wave and at completion: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
 3. Verify in a live browser against staging across Desktop, Tablet, and Mobile viewports:
-   - **Feature Parity Checklist (built-in `browser` subagent by default):** confirm every existing route, RBAC rule, and CRUD flow works with zero regressions across viewports, then clean up test records.
-   - **Performance & Accessibility (`chrome-devtools` MCP):** verify 0 console/HTTP errors, Core Web Vitals (`TTFB`, `FCP`, `LCP`, `CLS`, `INP`), and `lighthouse_audit` / WCAG accessibility.
+   - **Pre-flight API/DB readiness first:** Verify API health and DB connectivity from the terminal before opening a browser so the browser never sits idle while debugging env/DB issues.
+   - **Feature Parity Checklist (built-in `browser` subagent by default):** Confirm every existing route, RBAC rule, and CRUD flow through real UI interactions (clicks/forms, not `evaluate_script(fetch)` substitutes) across viewports, verifying fresh post-mutation UI state with zero stale cache fallbacks, then clean up test records.
+   - **Performance & Accessibility (`chrome-devtools` MCP):** Verify 0 console/HTTP errors, Core Web Vitals (`TTFB`, `FCP`, `LCP`, `CLS`, `INP`), and `lighthouse_audit` / WCAG accessibility.
 
 ## Phase 5: Cutover & Human-Only Gate #2
 
