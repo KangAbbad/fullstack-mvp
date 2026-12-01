@@ -4,13 +4,13 @@ project_id = "starter-app"
 
 [api]
 enabled = true
-port = 3081
+port = 3762
 schemas = ["public", "storage"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 3082
+port = 3763
 shadow_port = 54320
 major_version = 17
 
@@ -30,7 +30,7 @@ enabled = false
 
 [studio]
 enabled = true
-port = 3083
+port = 3764
 
 [inbucket]
 enabled = false
@@ -46,8 +46,8 @@ allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "application/pdf"
 
 [auth]
 enabled = true
-site_url = "http://localhost:3008"
-additional_redirect_urls = ["http://localhost:3008", "http://127.0.0.1:3008"]
+site_url = "http://localhost:3760"
+additional_redirect_urls = ["http://localhost:3760", "http://127.0.0.1:3760"]
 jwt_expiry = 3600
 enable_signup = false
 

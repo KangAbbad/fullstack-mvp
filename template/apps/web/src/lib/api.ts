@@ -1,5 +1,5 @@
-const defaultApiUrl = 'http://localhost:3080'
-const LOCAL_API_ORIGIN = 'http://localhost:3080'
+const defaultApiUrl = 'http://localhost:3761'
+const LOCAL_API_ORIGIN = 'http://localhost:3761'
 const SERVICE_BINDING_ORIGIN = 'https://starter-app-api.internal'
 
 export type ApiServiceBinding = {

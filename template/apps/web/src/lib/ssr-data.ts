@@ -30,7 +30,7 @@ export const getSsrBootstrap = createServerFn({ method: 'GET' }).handler(
     const token = parseCookie(cookieHeader, 'app_access_token')
     if (!token) return { me: null }
 
-    const apiBase = process.env.VITE_API_URL?.replace(/\/+$/, '') || 'http://localhost:3080'
+    const apiBase = process.env.VITE_API_URL?.replace(/\/+$/, '') || 'http://localhost:3761'
 
     try {
       const controller = new AbortController()

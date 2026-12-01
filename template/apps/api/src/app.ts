@@ -18,7 +18,7 @@ import { coreRoutes } from './routes/core'
 import { healthRoutes } from './routes/health'
 import { meRoutes } from './routes/me'
 
-const defaultWebOrigins = ['http://localhost:3008', 'http://127.0.0.1:3008']
+const defaultWebOrigins = ['http://localhost:3760', 'http://127.0.0.1:3760']
 
 function webOrigins(raw: string | undefined) {
   const parsed =

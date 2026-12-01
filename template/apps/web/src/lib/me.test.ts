@@ -190,14 +190,14 @@ describe('Same-Origin API Proxy (/api/*) & resolveApiBaseUrl', () => {
     expect(resolveApiBaseUrl('/api')).toBe('/api')
     expect(resolveApiBaseUrl('/api/')).toBe('/api')
     expect(resolveApiBaseUrl('https://api.example.com/')).toBe('https://api.example.com')
-    expect(resolveApiBaseUrl('')).toBe('http://localhost:3080')
+    expect(resolveApiBaseUrl('')).toBe('http://localhost:3761')
     expect(stripApiPrefix('/api/me')).toBe('/me')
     expect(stripApiPrefix('/api/organizations/123/transactions')).toBe(
       '/organizations/123/transactions',
     )
   })
 
-  it('forwards requests to API Service Binding when available and falls back to localhost:3080 otherwise', async () => {
+  it('forwards requests to API Service Binding when available and falls back to localhost:3761 otherwise', async () => {
     const bindingFetch = vi.fn(async (req: RequestInfo | URL) => {
       const forwarded = req as Request
       return new Response(
