@@ -482,6 +482,7 @@ async function main() {
 
     replacePlaceholders(targetDir, [
       ['starter-app', slug],
+      ['starter_app', slug.replaceAll('-', '_')],
       ['__PROJECT_NAME__', projectName],
       ['@starter/', `@${slug}/`],
       ['@starter\\/', `@${slug}\\/`],

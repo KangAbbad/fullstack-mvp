@@ -11,7 +11,7 @@ import {
 } from '@starter/shared/contracts'
 import { Hono, type Context } from 'hono'
 import { invalidatePrincipalCache } from '../auth/jwt'
-import { buildAvatarFields, type FinanceRepository, type UserAvatarRecord } from '../db/types'
+import { buildAvatarFields, type AppRepository, type UserAvatarRecord } from '../db/types'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
 import {
@@ -71,7 +71,7 @@ async function resolveMeContext(
   | {
       ok: true
       principal: MeResponseDTO
-      repository: FinanceRepository
+      repository: AppRepository
       storage: AttachmentStorage
     }
   | { ok: false; response: Response }
@@ -83,7 +83,7 @@ async function resolveMeContext(
   | {
       ok: true
       principal: MeResponseDTO
-      repository: FinanceRepository
+      repository: AppRepository
       storage: AttachmentStorage | null
     }
   | { ok: false; response: Response }
@@ -95,7 +95,7 @@ async function resolveMeContext(
   | {
       ok: true
       principal: MeResponseDTO
-      repository: FinanceRepository
+      repository: AppRepository
       storage: AttachmentStorage | null
     }
   | { ok: false; response: Response }

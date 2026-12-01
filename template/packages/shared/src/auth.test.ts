@@ -26,19 +26,19 @@ describe('auth contracts', () => {
     expect(
       MembershipSchema.parse({
         organizationId,
-        organizationName: 'Manatek Demo',
+        organizationName: 'Starter Demo',
         role: 'owner',
       }),
     ).toEqual({
       organizationId,
-      organizationName: 'Manatek Demo',
+      organizationName: 'Starter Demo',
       role: 'owner',
     })
   })
 
   it('MeResponseSchema accepts empty name, empty active organization, and applies avatar defaults', () => {
     const parsed = MeResponseSchema.parse({
-      user: { id: userId, email: 'owner@manatek.local', fullName: null },
+      user: { id: userId, email: 'owner@example.com', fullName: null },
       memberships: [],
       activeOrganizationId: null,
     })
@@ -52,7 +52,7 @@ describe('auth contracts', () => {
     const customParsed = MeResponseSchema.parse({
       user: {
         id: userId,
-        email: 'owner@manatek.local',
+        email: 'owner@example.com',
         fullName: 'Budi Santoso',
         avatarPreset: 'preset-15',
         hasCustomAvatar: true,
@@ -69,7 +69,7 @@ describe('auth contracts', () => {
       MeResponseSchema.safeParse({
         user: {
           id: userId,
-          email: 'owner@manatek.local',
+          email: 'owner@example.com',
           fullName: null,
           avatarPreset: 'preset-16',
         },
