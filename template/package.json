@@ -31,7 +31,10 @@
     "test": "vitest run",
     "db:generate": "bun run --filter '@starter/api' db:generate",
     "db:migrate": "bun run --filter '@starter/api' db:migrate",
-    "db:seed": "bun run --filter '@starter/api' db:seed"
+    "db:seed": "bun run --filter '@starter/api' db:seed",
+    "setup:staging": "node scripts/setup-infra.mjs staging",
+    "setup:prod": "node scripts/setup-infra.mjs prod",
+    "setup:check": "node scripts/setup-infra.mjs check"
   },
   "devDependencies": {
     "oxlint": "^1.94.0",
