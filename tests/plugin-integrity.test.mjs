@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { describe, it } from 'node:test'
+
+const ROOT = resolve(import.meta.dirname, '..')
+const AGENTS_MAX_BYTES = 24 * 1024
+
+describe('plugin.json integrity', () => {
+  const manifestPath = join(ROOT, 'plugin.json')
+
+  it('exists and is valid JSON with required fields', () => {
+    assert.ok(existsSync(manifestPath), 'plugin.json must exist')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+
+    for (const field of ['name', 'displayName', 'version', 'description', 'logo', 'license', 'repository']) {
+      assert.equal(typeof manifest[field], 'string', `plugin.json.${field} must be a string`)
+      assert.ok(manifest[field].trim().length > 0, `plugin.json.${field} must be non-empty`)
+    }
+
+    assert.match(manifest.name, /^[a-z0-9-]+$/, 'plugin.json.name must be kebab-case')
+    assert.match(
+      manifest.version,
+      /^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/i,
+      'plugin.json.version must follow SemVer'
+    )
+    assert.ok(
+      Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length > 0,
+      'plugin.json.suggestedPrompts must be a non-empty array'
+    )
+  })
+
+  it('references an existing logo asset', () => {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const logoPath = resolve(ROOT, manifest.logo)
+    assert.ok(existsSync(logoPath), `Logo file not found at ${manifest.logo}`)
+  })
+
+  it('contains only official Antigravity v1 plugin schema top-level keys', () => {
+    const allowedKeys = new Set([
+      '$schema',
+      'name',
+      'displayName',
+      'display_name',
+      'description',
+      'version',
+      'disabled',
+      'logo',
+      'suggestedPrompts',
+      'suggested_prompts',
+      'skills',
+      'author',
+      'homepage',
+      'repository',
+      'license',
+      'keywords',
+      'extensions',
+    ])
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const unknownKeys = Object.keys(manifest).filter((key) => !allowedKeys.has(key))
+    assert.deepEqual(
+      unknownKeys,
+      [],
+      `plugin.json contains unrecognized top-level keys: ${unknownKeys.join(', ')}`
+    )
+    assert.equal(manifest.$schema, 'https://antigravity.google/schemas/v1/plugin.json')
+  })
+})
+
+describe('hooks.json integrity', () => {
+  const hooksPath = join(ROOT, 'hooks.json')
+
+  it('is valid JSON and references existing hook scripts', () => {
+    assert.ok(existsSync(hooksPath), 'hooks.json must exist')
+    const hooksConfig = JSON.parse(readFileSync(hooksPath, 'utf8'))
+
+    assert.ok(hooksConfig['safety-guard'], 'safety-guard entry must exist')
+    const preToolUse = hooksConfig['safety-guard'].PreToolUse
+    assert.ok(Array.isArray(preToolUse) && preToolUse.length > 0, 'PreToolUse must be non-empty')
+
+    const runCommandMatcher = preToolUse.find((entry) => entry.matcher === 'run_command')
+    assert.ok(runCommandMatcher, 'PreToolUse must contain a run_command matcher')
+    assert.ok(Array.isArray(runCommandMatcher.hooks) && runCommandMatcher.hooks.length > 0)
+
+    for (const hook of runCommandMatcher.hooks) {
+      assert.equal(hook.type, 'command')
+      assert.equal(typeof hook.command, 'string')
+      const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
+      assert.ok(match, `Expected node script path in command: ${hook.command}`)
+      const scriptPath = resolve(ROOT, match[1])
+      assert.ok(existsSync(scriptPath), `Hook script not found: ${match[1]}`)
+    }
+  })
+})
+
+describe('rules/AGENTS.md constraints', () => {
+  const agentsPath = join(ROOT, 'rules', 'AGENTS.md')
+
+  it('exists, is non-empty, and stays strictly under 24 KB', () => {
+    assert.ok(existsSync(agentsPath), 'rules/AGENTS.md must exist')
+    const stats = statSync(agentsPath)
+    assert.ok(stats.size > 0, 'rules/AGENTS.md must not be empty')
+    assert.ok(
+      stats.size < AGENTS_MAX_BYTES,
+      `rules/AGENTS.md is ${stats.size} bytes, exceeding ${AGENTS_MAX_BYTES} bytes (24 KB)`
+    )
+  })
+
+  it('references domain skills that exist in skills/', () => {
+    const content = readFileSync(agentsPath, 'utf8')
+    const matches = [...content.matchAll(/skills\/([a-z0-9-]+)\/SKILL\.md/g)]
+    assert.ok(matches.length >= 4, 'Expected at least 4 on-demand domain skill pointers')
+
+    for (const [, skillDir] of matches) {
+      const skillFile = join(ROOT, 'skills', skillDir, 'SKILL.md')
+      assert.ok(existsSync(skillFile), `Referenced skill missing: skills/${skillDir}/SKILL.md`)
+    }
+  })
+})
+
+describe('skills/ frontmatter integrity', () => {
+  const skillsRoot = join(ROOT, 'skills')
+  const skillDirs = readdirSync(skillsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+
+  it('contains bundled skills', () => {
+    assert.ok(skillDirs.length >= 13, `Expected at least 13 skills, found ${skillDirs.length}`)
+  })
+
+  for (const dir of skillDirs) {
+    it(`skills/${dir}/SKILL.md has valid YAML frontmatter with name and description`, () => {
+      const skillPath = join(skillsRoot, dir, 'SKILL.md')
+      assert.ok(existsSync(skillPath), `Missing SKILL.md in skills/${dir}`)
+
+      const content = readFileSync(skillPath, 'utf8')
+      const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
+      assert.ok(fmMatch, `skills/${dir}/SKILL.md must begin with YAML frontmatter`)
+
+      const frontmatter = fmMatch[1]
+      assert.match(frontmatter, /^name:\s*\S+/m, `skills/${dir}/SKILL.md missing frontmatter name`)
+      assert.match(
+        frontmatter,
+        /^description:\s*\S+/m,
+        `skills/${dir}/SKILL.md missing frontmatter description`
+      )
+    })
+  }
+})

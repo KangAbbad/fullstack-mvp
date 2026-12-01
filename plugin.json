@@ -1,4 +1,5 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "fullstack-mvp-kit",
   "displayName": "Fullstack MVP Kit",
   "version": "0.1.0-beta.1",
@@ -9,7 +10,6 @@
     "Break down the approved MVP specification into parallel wave handoff files and GitHub Issues",
     "Run /swarm on the handoff waves with dual-pool quota balancing and strict Tier 3 approval"
   ],
-  "category": "Developer Tools",
   "keywords": [
     "fullstack",
     "mvp",
