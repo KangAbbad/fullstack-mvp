@@ -1,10 +1,18 @@
 # fullstack-mvp-starter
 
-App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, with bundled Antigravity rules, skills (`antislop`, `mvp-bootstrap`, `strategy-handoff-breakdown`, `swarm`), and repo-scoped MCP configuration.
+App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, paired with the [fullstack-mvp-kit](https://github.com/KangAbbad/fullstack-mvp-kit) Antigravity Plugin (rules, skills, `tactile-design`, and deterministic safety hooks).
 
 Suitable for any fullstack web application: SaaS products, marketplaces, public portals, internal tools, or admin dashboards.
 
 ## Quick Start
+
+### Step 0 (One-Time): Install the `fullstack-mvp-kit` Antigravity Plugin
+
+```bash
+agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit
+```
+
+*(Recommended companion plugin: `antislop` installed separately in Antigravity.)*
 
 ### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
 

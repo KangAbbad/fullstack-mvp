@@ -509,10 +509,21 @@ async function main() {
     console.log(
       `${ok} Environment templates generated ${c.dim('(.env.example, apps/web/.env.example, apps/api/.env.example)')}`,
     );
+    const hasKitPlugin = existsSync(join(homedir(), '.gemini', 'config', 'plugins', 'fullstack-mvp-kit'));
+
     console.log(`${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
     console.log(
-      `${ok} Bundled .agents/rules/ & .agents/skills/ ${c.dim('(including antislop & mvp-bootstrap)')}`,
+      `${ok} Generated project context rule ${c.dim('(.agents/rules/project-context.md)')}`,
     );
+    if (hasKitPlugin) {
+      console.log(
+        `${ok} Antigravity workflow plugin detected ${c.dim('(fullstack-mvp-kit)')}`,
+      );
+    } else {
+      console.log(
+        `${c.yellow('!')} Antigravity plugin "fullstack-mvp-kit" not installed yet ${c.dim('(see Action Required below)')}`,
+      );
+    }
     console.log(
       `${ok} Generated MCP template ${c.dim('(.agents/mcp_config.example.json)')}`,
     );
@@ -590,6 +601,14 @@ async function main() {
     const legacySetup = join(targetDir, 'scripts/setup.mjs');
     if (existsSync(legacySetup)) {
       rmSync(legacySetup, { force: true });
+    }
+
+    if (!hasKitPlugin) {
+      console.log('');
+      console.log(c.boldYellow('! Action Required — Install Antigravity Plugin (Once)'));
+      console.log('Install the companion workflow plugin (rules, skills, tactile-design, safety hooks):');
+      console.log(`1. ${c.cyan('agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit')}`);
+      console.log('2. Verify "Fullstack MVP Kit" is enabled in Antigravity → Customizations → Installed');
     }
 
     console.log('');
