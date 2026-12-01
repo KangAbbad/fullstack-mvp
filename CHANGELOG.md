@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.1-beta.2...v0.1.2-beta.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **template:** attach on_auth_user_created trigger in baseline and enable auto-SSL for remote Postgres ([9471d78](https://github.com/KangAbbad/fullstack-mvp-starter/commit/9471d7828a3d6327aac32ceea50420d7274a4059))
+* **template:** attach on_auth_user_created trigger in baseline and enable auto-SSL for remote Postgres ([ca2d750](https://github.com/KangAbbad/fullstack-mvp-starter/commit/ca2d7508a00434cb97e5f78739871c172643e4ec))
+
 ## [0.1.1-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.0-beta.2...v0.1.1-beta.2) (2026-12-01)
 
 
