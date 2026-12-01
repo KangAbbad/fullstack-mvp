@@ -54,7 +54,9 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 1. Execute waves in parallel inside an **isolated git worktree + feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
 2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
 3. Run the full quality gate: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
-4. Verify in a live browser across Desktop, Tablet, and Mobile viewports (0 console/HTTP errors, Core Web Vitals `TTFB, FCP, LCP, CLS, INP`, and WCAG accessibility), then clean up any manual staging test records.
+4. Verify in a live browser across Desktop, Tablet, and Mobile viewports, then clean up any manual staging test records:
+   - Default to the **built-in `browser` subagent** (`flash` model) for E2E user flows, UI interactions, file uploads, and responsive layout/screenshot checks.
+   - Use **`chrome-devtools` MCP** (External Chrome) specifically for final **Core Web Vitals** traces (`TTFB, FCP, LCP, CLS, INP`), **`lighthouse_audit` / WCAG accessibility** checks, and full network/console error inspection.
 
 ## Phase 5: Production Release & Human-Only Gate #2
 
