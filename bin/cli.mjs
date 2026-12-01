@@ -280,16 +280,16 @@ function configurePackageManager(targetDir, slug, pm) {
       let wf = readFileSync(wfPath, 'utf8');
       if (pm === 'pnpm') {
         wf = wf.replace(
-          /- uses: oven-sh\/setup-bun@v2\n\s+with:\n\s+bun-version: [^\n]+/g,
-          '- uses: pnpm/action-setup@v4\n      - uses: actions/setup-node@v6\n        with:\n          node-version: 24\n          cache: pnpm',
+          /      - name: Setup Bun\n        uses: oven-sh\/setup-bun@v2\n        with:\n          bun-version: [^\n]+\n\n      - name: Setup Node\.js\n        uses: actions\/setup-node@v6\n        with:\n          node-version-file: \.node-version/g,
+          `      - name: Setup pnpm\n        uses: pnpm/action-setup@v4\n\n      - name: Setup Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version-file: .node-version\n          cache: pnpm`,
         );
         wf = wf.replaceAll('bun install --frozen-lockfile', 'pnpm install --frozen-lockfile');
         wf = wf.replaceAll('bun run ', 'pnpm run ');
         wf = wf.replaceAll('bunx ', 'pnpm exec ');
       } else if (pm === 'npm') {
         wf = wf.replace(
-          /- uses: oven-sh\/setup-bun@v2\n\s+with:\n\s+bun-version: [^\n]+/g,
-          '- uses: actions/setup-node@v6\n        with:\n          node-version: 24\n          cache: npm',
+          /      - name: Setup Bun\n        uses: oven-sh\/setup-bun@v2\n        with:\n          bun-version: [^\n]+\n\n      - name: Setup Node\.js\n        uses: actions\/setup-node@v6\n        with:\n          node-version-file: \.node-version/g,
+          `      - name: Setup Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version-file: .node-version\n          cache: npm`,
         );
         wf = wf.replaceAll('bun install --frozen-lockfile', 'npm ci');
         wf = wf.replaceAll('bun run ', 'npm run ');
