@@ -110,6 +110,14 @@ Never run waves back-to-back blindly after Wave 1:
    - Keep **coordinator & `monitor`** alive: if your own pool drops below `20%` while the alternate pool is `>= 30%`, switch yourself (`swarm{action:"model", model:"<healthy-pool-tier1-or-2>"}`) and `monitor` to the healthier pool so orchestration never dies mid-wave.
    - Commit completed work cleanly on the worktree feature branch, report exact remaining task state, and pause for the user if both pools are `< 15%`.
 
+## Per-Wave Delivery & GitHub Issue Closure SOP
+
+Never let parallel workers run `git commit`, `git push`, `gh pr`, or `gh issue` concurrently (prevents `.git/index.lock` and `gh` account races). The **coordinator** owns delivery at the end of every completed Wave (and whenever stopping early at a user-requested wave):
+
+1. **Verify the wave:** Run the repository's quality checks (`format:check`, `lint`, `lint:tw`, `typecheck`, `test`, and `build` when applicable).
+2. **Commit & push immediately:** Stage files explicitly with Conventional Commits referencing `Refs #N` for each completed task, and `git push -u origin <feature-branch>` so verified work never stays stranded locally.
+3. **PR → `staging` & close issues (by SOP, without asking):** When GitHub Issues track the tasks, open a Pull Request from `<feature-branch>` to `staging` listing `Closes #N` for every verified, blocker-free task in that wave (omit any blocked/incomplete task). Wait for PR CI checks to pass, merge to `staging`, delete the merged feature branch, and sync `staging` before starting the next wave. (If the repository's default branch is not `staging` and GitHub does not auto-close an issue on merge, close the verified `#N` issues via `gh issue close` right after merging.)
+
 ## Start it
 
 1. **Size the swarm, then split the task** into pieces that do not collide.

@@ -97,7 +97,7 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
        1. Ask them to run `gh auth refresh -s project` (complete the browser/device-code auth).
        2. Explicitly tell them what to do right after: reply in chat (e.g., _"sudah refresh scope project"_) so the agent automatically continues by checking or creating the GitHub Project (`gh project list --owner @me` / `gh project create --owner @me --title "<Project Name>"`), linking it to the repository (`gh project link <number> --owner @me --repo <owner>/<repo>`), adding all open handoff issues (`gh project item-add <number> --owner @me --url <issue-url>`), and verifying the **Projects** filter is populated.
      - **Types (`Feature`, `Task`, `Bug`):** When supported by the repository (GitHub Organization Issue Types), set `type` via `gh api -X PATCH repos/{owner}/{repo}/issues/{number} -f type="Task"` (or `"Feature"` / `"Bug"`); on personal repos where native Issue Types are unavailable, rely on the `type:*` labels above.
-   - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+   - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging` (where each completed wave is verified, committed with `Refs #N`, pushed, PR'd to `staging` with `Closes #N`, and merged after CI passes so issues close automatically per wave).
 3. **If the user confirms they are not ready to use a GitHub repo yet:**
    - Save and commit `docs/handoff/{YYYYMMDD}-{title}/` locally on the confirmed branch (`staging`).
    - Provide a complete, end-to-end copy-pasteable setup guide so they can connect later without guessing the next step:
