@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.5-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.4-beta.1...v0.1.5-beta.1) (2026-12-01)
+
+
+### Features
+
+* **bootstrap:** require DESIGN.md and domain visual identity during Phase 1 ([e74f078](https://github.com/KangAbbad/fullstack-mvp-kit/commit/e74f0784a6cbb3d60c11471bfb43bfb93bffa226))
+* **bootstrap:** require DESIGN.md and domain visual identity during Phase 1 ([d74c665](https://github.com/KangAbbad/fullstack-mvp-kit/commit/d74c665b648d22c69ce9b806f517161ec9729ee2))
+
 ## [0.1.4-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.3-beta.1...v0.1.4-beta.1) (2026-12-01)
 
 
