@@ -81,15 +81,21 @@ Route workers by **Capability Tier** and map each tier to an exact live model ID
 
 ## Pre-Flight Quota & Wave Budget Gate (Before Spawning Workers)
 
-Swarms consume quota quickly across parallel workers, and agents cannot read the user's Usage panel automatically. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
+Swarms consume quota quickly across parallel workers. `swarm{action:"models", all:true}` provides live **5h session quota** (and reset times) for both pools (**Gemini Models** and **Claude and GPT models**), whereas **Weekly limits** are visible only in the user's Usage (`/usage`) panel. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
 
-1. **Discover live models & estimate wave weight:** Call `swarm{action:"models", all:true}`, read the handoff overview (`docs/handoff/.../00-overview.md`), and present a compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Capability Tiers (Tier 1 / Tier 2, plus any proposed Tier 3 tasks for approval)**.
-2. **Ask the user for remaining `5h limit` & `Weekly limit` across BOTH quota pools** (**Gemini Models** and **Claude and GPT models**, or accept a full Usage screenshot) plus their **Tier 3 policy choice**, and recommend wave batching using three budget zones + **Dual-Pool Balancing**:
-   - **Safe Zone (`Weekly >= 50%` and `5h >= 60%`):** Safe to run multiple consecutive waves or the full plan in one session with full parallelism.
-   - **Caution Zone (`Weekly 20%–49%` or `5h 30%–59%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, staying predominantly on Tier 1 & Tier 2 so work never stops half-finished.
-   - **Critical Zone (`Weekly < 20%` or `5h < 30%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
-   - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is in Caution or Critical zone (`< 50%` Weekly or `< 60%` 5h) while **Claude and GPT models** still has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while offloading heavier Tier 2 implementation workers (and any user-approved Tier 3 tasks) to available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep all workers on Gemini.
-3. **Wait for the user's confirmation** (wave scope + Tier 3 policy + split-pool routing if applicable) before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch in checkpoint mode.
+1. **Discover live models, report `5h` quota, & propose batching:** Call `swarm{action:"models", all:true}`, read the handoff overview (`docs/handoff/.../00-overview.md`), and present:
+   - A compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Capability Tiers (Tier 1 / Tier 2, plus any proposed Tier 3 tasks for approval)**.
+   - The live **5h quota & reset time** observed from `swarm models` for both pools (never ask the user for `5h` numbers you already see).
+   - Your **concrete recommendation** for wave batching and **Dual-Pool Balancing** using the three budget zones:
+     - **Safe Zone (`5h >= 60%` and assuming `Weekly >= 50%`):** Safe to run multiple consecutive waves or the full plan in one session with full parallelism.
+     - **Caution Zone (`5h 30%–59%` or `Weekly 20%–49%`):** Recommend running **1–2 waves at a time** with a verified checkpoint commit at the end of each wave, staying predominantly on Tier 1 & Tier 2 so work never stops half-finished.
+     - **Critical Zone (`5h < 30%` or `Weekly < 20%`):** Recommend running only **1 small wave or 1–2 atomic tasks** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
+     - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is below `60%` 5h (or `< 50%` Weekly) while **Claude and GPT models** still has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while offloading heavier Tier 2 implementation workers (and any user-approved Tier 3 tasks) to available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep all workers on Gemini.
+2. **Ask for concise confirmation (do not mix zone definitions into the questions):** Ask the user to confirm:
+   - **Tier 3 Policy:** choice of Option 1 (`Strict Approval`), Option 2 (`Tier 1 & Tier 2 Only`), or Option 3 (`Quality-First`).
+   - **Wave Scope & Dual-Pool Routing:** confirm the proposed wave batching (e.g., Wave 1 only, Wave 1–2, or full Wave 1–N with per-wave checkpoints) and split-pool routing.
+   - **Weekly Limit Override (Optional):** only ask them to mention if either pool's **Weekly limit** in their Usage panel is `< 50%` (or paste a Usage screenshot) so you can step down to Caution/Critical batching before starting.
+3. **Wait for the user's confirmation** before spawning the first worker. After each completed wave batch, commit cleanly on the worktree feature branch and report progress before starting the next batch in checkpoint mode.
 
 ## Start it
 
