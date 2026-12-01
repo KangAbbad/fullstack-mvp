@@ -53,6 +53,7 @@ Before changing code:
 - [ ] Are relations defined for foreign keys?
 - [ ] Should this use service layer + hook layer pattern?
 - [ ] Is RLS being applied for user-scoped queries?
+- [ ] Does every mutation changing user identity, tenant/organization membership, or roles immediately invalidate the backend auth/principal cache (e.g., `invalidatePrincipalCache(userId)`) and refresh client profile/session queries, with a regression test?
 - [ ] Am I avoiding `suppressHydrationWarning`?
 - [ ] Are React components self-contained? (own their logic via hooks)
 - [ ] Is JSX property order correct? (required → components → styling → handlers)
