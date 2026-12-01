@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.2-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.1-beta.1...v0.1.2-beta.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **swarm:** add inter-wave quota gate, per-pool concurrency caps, and 429 rate-limit handling ([2e9d3c9](https://github.com/KangAbbad/fullstack-mvp-kit/commit/2e9d3c9d6fe094a4a483e90d39ac18d06893eb30))
+* **swarm:** add inter-wave quota gate, per-pool concurrency caps, and 429 rate-limit handling ([fdb499e](https://github.com/KangAbbad/fullstack-mvp-kit/commit/fdb499e97633d3339b1867cf14581776b600d7d0))
+* **swarm:** clarify Pre-Flight Quota Gate to use live 5h quota without redundant questions ([3828a55](https://github.com/KangAbbad/fullstack-mvp-kit/commit/3828a5543bbe4063c1c1393b0811e03905dce0d3))
+* **swarm:** clarify Pre-Flight Quota Gate to use live 5h quota without redundant questions ([3bc2e2a](https://github.com/KangAbbad/fullstack-mvp-kit/commit/3bc2e2a9ae257e5d1f755040c32147daa1799a07))
+
 ## [0.1.1-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.0-beta.1...v0.1.1-beta.1) (2026-12-01)
 
 
