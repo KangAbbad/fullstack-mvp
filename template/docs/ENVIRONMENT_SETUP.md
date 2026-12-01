@@ -8,6 +8,25 @@ Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **
 
 ---
 
+## 0. Jalur Cepat (Direkomendasikan): CLI Setup Mandiri
+
+Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, jalankan CLI interaktif bawaan langsung di terminal Anda sendiri (password & token di-_mask_ dan tidak pernah masuk ke chat AI):
+
+```bash
+# Gate #1 — Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc, R2)
+__PACKAGE_MANAGER__ run setup:staging
+
+# Gate #2 — Setup Production (Cloudflare Worker runtime secrets + GitHub Actions secrets/variables)
+__PACKAGE_MANAGER__ run setup:prod
+
+# Verifikasi kesiapan lokal (read-only, tidak mencetak nilai secret)
+__PACKAGE_MANAGER__ run setup:check
+```
+
+Langkah manual di bawah tetap disediakan sebagai referensi/fallback apabila Anda ingin mengatur salah satu bagian lewat dashboard.
+
+---
+
 ## 1. Ringkasan File Environment Lokal
 
 File lokal berikut sudah masuk `.gitignore` dan **tidak boleh di-commit**:
