@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.3-beta.1...v0.1.4-beta.1) (2026-12-01)
+
+
+### Features
+
+* **skills:** enforce auth principal cache invalidation and real-UI browser QA discipline ([f4990c2](https://github.com/KangAbbad/fullstack-mvp-kit/commit/f4990c29af8c60ccc7fe2e8b40ec3fd4b4d2ef67))
+* **skills:** enforce auth principal cache invalidation and real-UI browser QA discipline ([4b65e6e](https://github.com/KangAbbad/fullstack-mvp-kit/commit/4b65e6ed28ccb6ace904f70e4a600ea47af77b64))
+
 ## [0.1.3-beta.1](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.2-beta.1...v0.1.3-beta.1) (2026-12-01)
 
 
