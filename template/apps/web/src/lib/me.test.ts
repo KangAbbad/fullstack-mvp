@@ -43,7 +43,7 @@ afterEach(() => {
 const meBody = {
   user: {
     id: '10000000-0000-4000-8000-000000000002',
-    email: 'owner@manatek.local',
+    email: 'owner@example.com',
     fullName: 'Sari Wulandari',
     avatarPreset: 'preset-01' as const,
     hasCustomAvatar: false,

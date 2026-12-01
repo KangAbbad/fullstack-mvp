@@ -27,7 +27,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 const session: ClientSession = {
   accessToken: 'access-token',
   expiresAt: 1_800_000_000,
-  email: 'sari@manatek.co.id',
+  email: 'sari@example.com',
 }
 
 describe('client session', () => {

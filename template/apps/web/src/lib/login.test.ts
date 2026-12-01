@@ -12,7 +12,7 @@ import {
 describe('loginSchema', () => {
   it('requires a valid email and password of at least 8 characters', () => {
     expect(
-      loginSchema.safeParse({ email: 'sari@manatek.co.id', password: 'password12' }).success,
+      loginSchema.safeParse({ email: 'sari@example.com', password: 'password12' }).success,
     ).toBe(true)
 
     const invalid = loginSchema.safeParse({ email: 'not-an-email', password: 'short' })

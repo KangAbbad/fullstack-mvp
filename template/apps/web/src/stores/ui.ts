@@ -1,7 +1,7 @@
 import { observable } from '@legendapp/state'
 
 export const SIDEBAR_STORAGE_KEY = 'starter-app:sidebar-open'
-export const SIDEBAR_COOKIE_NAME = 'manatek_sidebar_open'
+export const SIDEBAR_COOKIE_NAME = 'starter_app_sidebar_open'
 
 function readInitialSidebarOpen(): boolean {
   if (typeof window === 'undefined') return true

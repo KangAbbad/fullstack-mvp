@@ -195,6 +195,3 @@ export type AppRepository = {
 
   listAuditLogs(organizationId: string, query: AuditLogListParamsDTO): Promise<Page<AuditLogDTO>>
 }
-
-/** Alias kept for compatibility with copied repository modules. */
-export type FinanceRepository = AppRepository

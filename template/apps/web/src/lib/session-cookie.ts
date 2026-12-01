@@ -1,5 +1,5 @@
-export const SESSION_COOKIE_NAME = 'manatek_session'
-export const ORG_COOKIE_NAME = 'manatek_org'
+export const SESSION_COOKIE_NAME = 'starter_app_session'
+export const ORG_COOKIE_NAME = 'starter_app_org'
 
 let lastSyncedKey: string | null = null
 

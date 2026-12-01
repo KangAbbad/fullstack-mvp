@@ -76,9 +76,9 @@ describe('resolveJwtIssuer and resolveJwksUrl', () => {
     expect(
       resolveJwtIssuer({
         supabaseUrl: 'http://127.0.0.1:54321',
-        jwtIssuer: 'https://auth.manatek.id/auth/v1/',
+        jwtIssuer: 'https://auth.example.com/auth/v1/',
       }),
-    ).toBe('https://auth.manatek.id/auth/v1')
+    ).toBe('https://auth.example.com/auth/v1')
     expect(resolveJwtIssuer({})).toBeUndefined()
 
     expect(resolveJwksUrl('http://127.0.0.1:54321/')).toBe(
@@ -92,7 +92,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
   it('accepts a valid ES256 JWT with full claims', async () => {
     const token = await signEs256Jwt({
       sub: userId,
-      email: 'owner@manatek.local',
+      email: 'owner@example.com',
       aud: 'authenticated',
       iss: 'http://127.0.0.1:54321/auth/v1',
       iat: now - 10,
@@ -110,7 +110,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
 
     expect(claims).toMatchObject({
       sub: userId,
-      email: 'owner@manatek.local',
+      email: 'owner@example.com',
       aud: 'authenticated',
       iss: 'http://127.0.0.1:54321/auth/v1',
       exp: now + 3600,
@@ -120,7 +120,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
   it('accepts an aud array containing authenticated', async () => {
     const token = await signEs256Jwt({
       sub: userId,
-      email: 'owner@manatek.local',
+      email: 'owner@example.com',
       aud: ['authenticated', 'custom'],
       exp: now + 60,
     })
@@ -138,7 +138,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
     const payload = toBase64Url(
       JSON.stringify({
         sub: userId,
-        email: 'owner@manatek.local',
+        email: 'owner@example.com',
         aud: 'authenticated',
         exp: now + 3600,
       }),
@@ -152,7 +152,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
       const badAlgToken = await signEs256Jwt(
         {
           sub: userId,
-          email: 'owner@manatek.local',
+          email: 'owner@example.com',
           aud: 'authenticated',
           exp: now + 3600,
         },
@@ -169,7 +169,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
     const wrongKeyToken = await signEs256Jwt(
       {
         sub: userId,
-        email: 'owner@manatek.local',
+        email: 'owner@example.com',
         aud: 'authenticated',
         exp: now + 3600,
       },
@@ -182,7 +182,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
 
     const validToken = await signEs256Jwt({
       sub: userId,
-      email: 'owner@manatek.local',
+      email: 'owner@example.com',
       aud: 'authenticated',
       exp: now + 3600,
     })
@@ -277,7 +277,7 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
     })
     const customAudToken = await signEs256Jwt({
       sub: userId,
-      aud: 'manatek-internal',
+      aud: 'app-internal',
       exp: now + 3600,
     })
 
@@ -296,10 +296,10 @@ describe('verifySupabaseJwt (ES256 JWKS)', () => {
       verifySupabaseJwt(customAudToken, {
         jwksUrl,
         fetchJwks,
-        audience: 'manatek-internal',
+        audience: 'app-internal',
         nowSeconds: () => now,
       }),
-    ).resolves.toMatchObject({ sub: userId, aud: 'manatek-internal' })
+    ).resolves.toMatchObject({ sub: userId, aud: 'app-internal' })
   })
 
   it('rejects sub that is not a valid UUID', async () => {
@@ -319,7 +319,7 @@ describe('createSupabaseAccessTokenVerifier', () => {
   it('loads profile and memberships from lookupPrincipal when JWT is valid', async () => {
     const token = await signEs256Jwt({
       sub: userId,
-      email: 'owner@manatek.local',
+      email: 'owner@example.com',
       aud: 'authenticated',
       iss: 'http://127.0.0.1:54321/auth/v1',
       exp: now + 3600,
@@ -328,13 +328,13 @@ describe('createSupabaseAccessTokenVerifier', () => {
     const principal = MeResponseDTOSchema.parse({
       user: {
         id: userId,
-        email: 'owner@manatek.local',
+        email: 'owner@example.com',
         fullName: 'Owner Demo',
       },
       memberships: [
         {
           organizationId,
-          organizationName: 'Manatek Demo',
+          organizationName: 'Starter Demo',
           role: 'owner',
         },
       ],
@@ -389,7 +389,7 @@ describe('createDatabasePrincipalLookup', () => {
             options?.onQuery?.()
             return {
               id: userId,
-              email: 'owner@manatek.local',
+              email: 'owner@example.com',
               fullName: options?.fullName ?? 'Owner Demo',
               ...(options?.avatarPreset !== undefined
                 ? { avatarPreset: options.avatarPreset }
@@ -411,7 +411,7 @@ describe('createDatabasePrincipalLookup', () => {
                 createdAt: new Date(0),
                 organization: {
                   id: organizationId,
-                  name: 'Manatek Demo',
+                  name: 'Starter Demo',
                 },
               },
             ]
@@ -428,7 +428,7 @@ describe('createDatabasePrincipalLookup', () => {
     await expect(lookup({ userId })).resolves.toEqual({
       user: {
         id: userId,
-        email: 'owner@manatek.local',
+        email: 'owner@example.com',
         fullName: 'Owner Demo',
         avatarPreset: 'preset-01',
         hasCustomAvatar: false,
@@ -437,7 +437,7 @@ describe('createDatabasePrincipalLookup', () => {
       memberships: [
         {
           organizationId,
-          organizationName: 'Manatek Demo',
+          organizationName: 'Starter Demo',
           role: 'owner',
         },
       ],

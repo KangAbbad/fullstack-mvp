@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -74,11 +74,44 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       'https://mcp.cloudflare.com/mcp'
     )
 
+    // Per-project isolated cookie & storage namespaces (zero legacy brand leakage)
+    const sessionCookie = readFileSync(join(targetDir, 'apps/web/src/lib/session-cookie.ts'), 'utf8')
+    assert.match(sessionCookie, /'demo_laundry_session'/)
+    assert.match(sessionCookie, /'demo_laundry_org'/)
+
+    const sessionFile = readFileSync(join(targetDir, 'apps/web/src/lib/session.ts'), 'utf8')
+    assert.match(sessionFile, /'demo-laundry\.auth\.session'/)
+
     const branch = execSync('git symbolic-ref --short HEAD', {
       cwd: targetDir,
       encoding: 'utf8',
     }).trim()
     assert.equal(branch, 'staging')
+  })
+
+  it('contains zero leftover reference-project brand identifiers in bin/ and template/', () => {
+    const forbidden = /\bmanatek\b|FinanceRepository/i
+    const violations = []
+    const ignoreDirs = new Set(['node_modules', '.git', 'dist', '.wrangler'])
+
+    function scan(dir) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (ignoreDirs.has(entry.name)) continue
+        const full = join(dir, entry.name)
+        if (entry.isDirectory()) {
+          scan(full)
+        } else if (/\.(ts|tsx|js|mjs|cjs|json|jsonc|md|yml|yaml|toml|sql|css|html|example)$/i.test(entry.name)) {
+          const content = readFileSync(full, 'utf8')
+          if (forbidden.test(content)) {
+            violations.push(full.slice(ROOT.length + 1))
+          }
+        }
+      }
+    }
+
+    scan(join(ROOT, 'bin'))
+    scan(join(ROOT, 'template'))
+    assert.deepEqual(violations, [], `Found forbidden reference-project identifiers in: ${violations.join(', ')}`)
   })
 
   it('rewrites CI workflow when --pm pnpm is selected', () => {

@@ -12,7 +12,7 @@ describe('validateMemberCreate', () => {
   it('trims fullName and email and accepts owner, admin, and viewer', () => {
     const result = validateMemberCreate({
       fullName: '  Budi Santoso ',
-      email: '  Budi@Manatek.co.id ',
+      email: '  Budi@example.com ',
       password: 'password123',
       role: 'admin',
     })
@@ -20,7 +20,7 @@ describe('validateMemberCreate', () => {
       ok: true,
       value: {
         fullName: 'Budi Santoso',
-        email: 'Budi@Manatek.co.id',
+        email: 'Budi@example.com',
         password: 'password123',
         role: 'admin',
       },
@@ -30,7 +30,7 @@ describe('validateMemberCreate', () => {
   it('defaults blank fullName to email prefix without domain and rejects invalid email or short password', () => {
     const defaulted = validateMemberCreate({
       fullName: '   ',
-      email: '  Budi.Santoso@Manatek.co.id ',
+      email: '  Budi.Santoso@example.com ',
       password: 'password123',
       role: 'viewer',
     })
@@ -38,7 +38,7 @@ describe('validateMemberCreate', () => {
       ok: true,
       value: {
         fullName: 'Budi.Santoso',
-        email: 'Budi.Santoso@Manatek.co.id',
+        email: 'Budi.Santoso@example.com',
         password: 'password123',
         role: 'viewer',
       },
@@ -62,13 +62,13 @@ describe('validateMemberCreate', () => {
 describe('validateMemberUpdate', () => {
   const initial = {
     fullName: 'Budi Santoso',
-    email: 'budi@manatek.co.id',
+    email: 'budi@example.com',
     role: 'admin' as const,
   }
 
   it('returns form error when nothing changed and password is empty', () => {
     const result = validateMemberUpdate(
-      { fullName: 'Budi Santoso', email: 'BUDI@manatek.co.id', password: '', role: 'admin' },
+      { fullName: 'Budi Santoso', email: 'BUDI@example.com', password: '', role: 'admin' },
       initial,
     )
     expect(result).toEqual({
@@ -79,7 +79,7 @@ describe('validateMemberUpdate', () => {
 
   it('omits password when blank and emits only changed fields', () => {
     const result = validateMemberUpdate(
-      { fullName: '  Budi Baru  ', email: 'budi@manatek.co.id', password: '', role: 'viewer' },
+      { fullName: '  Budi Baru  ', email: 'budi@example.com', password: '', role: 'viewer' },
       initial,
     )
     expect(result).toEqual({
@@ -90,7 +90,7 @@ describe('validateMemberUpdate', () => {
 
   it('validates new password when provided', () => {
     const tooShort = validateMemberUpdate(
-      { fullName: 'Budi Santoso', email: 'budi@manatek.co.id', password: 'abc', role: 'admin' },
+      { fullName: 'Budi Santoso', email: 'budi@example.com', password: 'abc', role: 'admin' },
       initial,
     )
     expect(tooShort.ok).toBe(false)
@@ -99,7 +99,7 @@ describe('validateMemberUpdate', () => {
     const valid = validateMemberUpdate(
       {
         fullName: 'Budi Santoso',
-        email: 'budi@manatek.co.id',
+        email: 'budi@example.com',
         password: 'newpassword1',
         role: 'admin',
       },
@@ -122,14 +122,14 @@ describe('members API client', () => {
     sessionStore.current.set({
       accessToken: 'tok',
       expiresAt: null,
-      email: 'owner@manatek.co.id',
+      email: 'owner@example.com',
     })
 
     const memberPayload = {
       id: memberId,
       organizationId: orgId,
       userId,
-      email: 'budi@manatek.co.id',
+      email: 'budi@example.com',
       fullName: 'Budi Santoso',
       role: 'admin',
       avatarPreset: 'preset-01',
@@ -164,25 +164,25 @@ describe('members API client', () => {
     const created = await createMember(
       {
         fullName: 'Budi Santoso',
-        email: 'budi@manatek.co.id',
+        email: 'budi@example.com',
         password: 'password123',
         role: 'admin',
       },
       orgId,
     )
-    expect(created.email).toBe('budi@manatek.co.id')
+    expect(created.email).toBe('budi@example.com')
 
     const updated = await updateMember(memberId, { role: 'viewer' }, orgId)
     expect(updated.role).toBe('viewer')
 
-    await expect(
-      updateMember(memberId, { email: 'dup@manatek.co.id' }, orgId),
-    ).rejects.toMatchObject({
-      name: 'MembersApiError',
-      status: 409,
-      code: 'conflict',
-      message: 'Email sudah terdaftar',
-    } satisfies Partial<MembersApiError>)
+    await expect(updateMember(memberId, { email: 'dup@example.com' }, orgId)).rejects.toMatchObject(
+      {
+        name: 'MembersApiError',
+        status: 409,
+        code: 'conflict',
+        message: 'Email sudah terdaftar',
+      } satisfies Partial<MembersApiError>,
+    )
 
     expect(fetchSpy).toHaveBeenCalledTimes(3)
   })
