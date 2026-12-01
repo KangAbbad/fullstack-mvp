@@ -66,7 +66,7 @@ export function SegmentedControl<T extends string>({
               'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               fullWidthOnMobile ? 'flex-1 sm:flex-initial' : undefined,
               isActive
-                ? 'bg-[#163300] text-[#9fe870] shadow-xs dark:bg-[#9fe870] dark:text-[#163300]'
+                ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >

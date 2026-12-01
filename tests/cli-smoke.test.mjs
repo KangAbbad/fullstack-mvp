@@ -90,7 +90,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
   })
 
   it('contains zero leftover reference-project brand identifiers in bin/ and template/', () => {
-    const forbidden = /\bmanatek\b|FinanceRepository/i
+    const forbidden = /\bmanatek\b|FinanceRepository|--wise-|#163300|#9fe870/i
     const violations = []
     const ignoreDirs = new Set(['node_modules', '.git', 'dist', '.wrangler'])
 

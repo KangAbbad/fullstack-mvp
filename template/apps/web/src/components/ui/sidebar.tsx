@@ -235,7 +235,7 @@ export function Sidebar({
       <div className="fixed inset-0 z-50 md:hidden">
         <div
           aria-hidden="true"
-          className="fixed inset-0 animate-in cursor-pointer bg-[#0e0f0c]/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none"
+          className="fixed inset-0 animate-in cursor-pointer bg-foreground/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none"
           onClick={() => setOpenMobile(false)}
         />
         <aside
@@ -477,7 +477,7 @@ export function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-3.5 text-left text-sm font-medium text-sidebar-foreground/90 transition-[width,height,padding,color,background-color,border-color] duration-200 ease-linear outline-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 hover:bg-(--wise-hover) hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[active=true]:bg-[#163300] data-[active=true]:font-semibold data-[active=true]:text-[#9fe870] motion-reduce:transition-none dark:data-[active=true]:bg-[#9fe870] dark:data-[active=true]:text-[#163300] [&>svg]:size-5 [&>svg]:shrink-0',
+  'peer/menu-button flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-3.5 text-left text-sm font-medium text-sidebar-foreground/90 transition-[width,height,padding,color,background-color,border-color] duration-200 ease-linear outline-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 hover:bg-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground motion-reduce:transition-none [&>svg]:size-5 [&>svg]:shrink-0',
   {
     variants: {
       size: {
@@ -541,7 +541,7 @@ export function SidebarMenuButton({
       {button}
       <span
         role="tooltip"
-        className="pointer-events-none absolute left-full z-50 ml-3 hidden animate-in rounded-xl bg-[#163300] px-3 py-1.5 text-sm font-medium whitespace-nowrap text-white shadow-[0_8px_24px_rgba(14,15,12,0.18)] duration-150 fade-in-0 group-hover/tooltip:block group-has-focus-visible/tooltip:block motion-reduce:animate-none dark:border dark:border-border dark:bg-popover dark:text-popover-foreground"
+        className="pointer-events-none absolute left-full z-50 ml-3 hidden animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm font-medium whitespace-nowrap text-popover-foreground shadow-md duration-150 fade-in-0 group-hover/tooltip:block group-has-focus-visible/tooltip:block motion-reduce:animate-none"
       >
         {tooltip}
       </span>
@@ -594,7 +594,7 @@ export function SidebarMenuSubButton({
       data-sidebar="menu-sub-button"
       data-active={isActive}
       className={cn(
-        'flex min-h-10 cursor-pointer items-center gap-2 overflow-hidden rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-(--wise-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground',
+        'flex min-h-10 cursor-pointer items-center gap-2 overflow-hidden rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground',
         className,
       )}
       {...props}

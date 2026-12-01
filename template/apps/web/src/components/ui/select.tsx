@@ -183,7 +183,7 @@ export function SelectItem({ className, children, ...props }: SelectItemProps) {
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-(--wise-hover) data-highlighted:text-foreground data-selected:font-semibold',
+        'relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-foreground data-selected:font-semibold',
         className,
       )}
       {...props}
@@ -192,7 +192,7 @@ export function SelectItem({ className, children, ...props }: SelectItemProps) {
         {children}
       </SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator className="flex shrink-0 items-center justify-center">
-        <CheckIcon className="size-4 text-[#163300] dark:text-primary" aria-hidden="true" />
+        <CheckIcon className="size-4 text-primary" aria-hidden="true" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   )

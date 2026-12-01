@@ -146,7 +146,7 @@ export function Dialog({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div
-          className={cn('fixed inset-0 bg-[#0e0f0c]/50', role === 'dialog' && 'cursor-pointer')}
+          className={cn('fixed inset-0 bg-foreground/50', role === 'dialog' && 'cursor-pointer')}
           aria-hidden="true"
         />
         <div
@@ -180,7 +180,7 @@ export function Dialog({
         <DialogPrimitive.Backdrop
           data-slot="dialog-overlay"
           className={cn(
-            'fixed inset-0 z-50 bg-[#0e0f0c]/50 transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0',
+            'fixed inset-0 z-50 bg-foreground/50 transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0',
             role === 'dialog' && 'cursor-pointer',
           )}
         />

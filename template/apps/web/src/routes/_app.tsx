@@ -138,7 +138,7 @@ function SessionError({ error }: ErrorComponentProps) {
         <div className="mt-6">
           <Link
             to="/login"
-            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-[#cdffad] active:scale-[0.98]"
+            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
           >
             Kembali ke halaman masuk
           </Link>
