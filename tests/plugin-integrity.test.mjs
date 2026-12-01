@@ -144,6 +144,13 @@ describe('skills/ frontmatter integrity', () => {
         /^description:\s*\S+/m,
         `skills/${dir}/SKILL.md missing frontmatter description`
       )
+
+      const body = content.slice(fmMatch[0].length)
+      const bodyBytes = Buffer.byteLength(body, 'utf8')
+      assert.ok(
+        bodyBytes <= 24000,
+        `skills/${dir}/SKILL.md body is ${bodyBytes} bytes, exceeding Antigravity's 24000-byte load limit`
+      )
     })
   }
 })
