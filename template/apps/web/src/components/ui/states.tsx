@@ -133,7 +133,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
         'min-h-11 shrink-0 self-end px-4 sm:self-auto',
         isError
           ? 'border-expense/30 bg-card/80 text-expense hover:border-expense/50 hover:bg-card'
-          : 'border-[#054d28]/25 bg-card/80 text-[#163300] hover:border-[#054d28]/45 hover:bg-card dark:border-income/35 dark:bg-card/80 dark:text-secondary-foreground dark:hover:bg-card',
+          : 'border-income/30 bg-card/80 text-income hover:border-income/50 hover:bg-card',
       )}
       onClick={onDismiss}
     >
@@ -148,7 +148,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
         'flex animate-in flex-col gap-3 rounded-2xl border px-4 py-3 text-sm duration-200 fade-in-0 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between',
         isError
           ? 'border-expense/30 bg-expense-soft text-expense'
-          : 'border-[#054d28]/25 bg-income-soft text-[#163300] dark:border-income/35 dark:text-secondary-foreground',
+          : 'border-income/30 bg-income-soft text-income',
         className,
       )}
     >
@@ -158,7 +158,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
             'flex size-8 shrink-0 items-center justify-center rounded-full',
             isError
               ? 'bg-destructive text-destructive-foreground'
-              : 'bg-[#163300] text-[#9fe870] dark:bg-primary dark:text-primary-foreground',
+              : 'bg-primary text-primary-foreground',
           )}
         >
           {noticeIcon}
@@ -209,7 +209,7 @@ export function KpiCardSkeleton({
             key={index}
             className={cn(
               'flex min-w-0 flex-col justify-between p-3.5 sm:p-3 lg:p-4',
-              isHero && 'border-[#163300] bg-[#163300] dark:border-[#9fe870]/25',
+              isHero && 'border-primary bg-primary',
             )}
           >
             <div className="flex items-start justify-between gap-2">

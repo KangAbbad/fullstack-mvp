@@ -329,7 +329,7 @@ export function DatePicker({
             disabled={disabled}
             aria-label="Pilih tanggal"
             data-slot="date-picker-trigger"
-            className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-(--wise-hover) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CalendarIcon className="size-4" aria-hidden="true" />
           </button>
@@ -347,7 +347,7 @@ export function DatePicker({
             <button
               type="button"
               aria-label="Bulan sebelumnya"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-(--wise-hover) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => setViewMonth((prev) => addMonths(prev, -1))}
             >
               <ChevronLeftIcon className="size-4" aria-hidden="true" />
@@ -356,7 +356,7 @@ export function DatePicker({
             <button
               type="button"
               aria-label="Bulan berikutnya"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-(--wise-hover) focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => setViewMonth((prev) => addMonths(prev, 1))}
             >
               <ChevronRightIcon className="size-4" aria-hidden="true" />
@@ -395,9 +395,8 @@ export function DatePicker({
                   aria-pressed={isSelected}
                   className={cn(
                     'flex size-9 cursor-pointer items-center justify-center rounded-full text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
-                    isSelected &&
-                      'bg-[#163300] font-semibold text-[#9fe870] dark:bg-[#9fe870] dark:text-[#163300]',
-                    !isSelected && 'text-foreground hover:bg-(--wise-hover)',
+                    isSelected && 'bg-primary font-semibold text-primary-foreground',
+                    !isSelected && 'text-foreground hover:bg-accent',
                     !isSelected && isToday && 'font-semibold ring-1 ring-ring/45 ring-inset',
                   )}
                   onClick={() => selectCalendarDay(ymd)}

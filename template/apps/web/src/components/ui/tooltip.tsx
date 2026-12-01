@@ -396,7 +396,7 @@ export function Tooltip({
         data-align={align}
         data-state="open"
         className={cn(
-          'max-w-xs animate-in rounded-xl bg-[#163300] px-3 py-1.5 text-sm leading-5 font-medium break-words text-white shadow-[0_8px_24px_rgba(14,15,12,0.18)] duration-150 fade-in-0 motion-reduce:animate-none dark:border dark:border-border dark:bg-popover dark:text-popover-foreground',
+          'max-w-xs animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm leading-5 font-medium break-words text-popover-foreground shadow-md duration-150 fade-in-0 motion-reduce:animate-none',
           className,
         )}
       >

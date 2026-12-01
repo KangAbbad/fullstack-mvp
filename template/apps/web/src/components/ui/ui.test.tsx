@@ -224,7 +224,7 @@ describe('UI Design System components', () => {
     expect(kpiHtml).toContain('tabular-nums')
     expect(kpiHtml).toContain('Realized naik dibanding bulan lalu')
 
-    expect(heroKpiHtml).toContain('bg-[#163300]')
+    expect(heroKpiHtml).toContain('bg-primary')
     expect(heroKpiHtml).toContain('text-white')
     expect(heroKpiHtml).toContain('Saldo Total')
     expect(heroKpiHtml).toContain('Rp 24.000.000')
@@ -457,7 +457,7 @@ describe('UI Design System components', () => {
     expect(openRangeHtml).toContain('Min')
     expect(openRangeHtml).toContain('Sab')
     expect(openRangeHtml).toContain('data-date="2026-11-01"')
-    expect(openRangeHtml).toContain('bg-[#163300]')
+    expect(openRangeHtml).toContain('bg-primary')
     expect(openRangeHtml).toContain('bg-secondary')
   })
 
@@ -514,7 +514,7 @@ describe('UI Design System components', () => {
     expect(openHtml).toContain('Sab')
     expect(openHtml).toContain('data-date="2026-11-21"')
     expect(openHtml).toContain('aria-pressed="true"')
-    expect(openHtml).toContain('bg-[#163300]')
+    expect(openHtml).toContain('bg-primary')
     expect(openHtml).toContain('data-date="2026-11-22"')
     expect(openHtml).toContain('disabled=""')
   })

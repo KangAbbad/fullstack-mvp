@@ -190,7 +190,7 @@ function ProfilePage() {
                 const isSavingThis = pendingPreset === preset
 
                 const presetBorderClass = isActive
-                  ? 'border-[#163300] ring-2 ring-[#163300] ring-offset-2 ring-offset-background dark:border-[#9fe870] dark:ring-[#9fe870]'
+                  ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-background'
                   : isSelectedPreset
                     ? 'border-foreground/40 hover:border-foreground/60'
                     : 'border-border hover:border-foreground/40'
@@ -207,7 +207,7 @@ function ProfilePage() {
                   )
                 } else if (isActive) {
                   statusBadge = (
-                    <span className="absolute -right-1 -bottom-1 z-10 flex size-5 items-center justify-center rounded-full bg-[#163300] text-[#9fe870] shadow-sm ring-2 ring-background dark:bg-[#9fe870] dark:text-[#163300]">
+                    <span className="absolute -right-1 -bottom-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm ring-2 ring-background">
                       <CheckIcon className="size-3.5" aria-hidden="true" />
                     </span>
                   )

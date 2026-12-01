@@ -150,7 +150,7 @@ export function ComboboxItem({
   ...props
 }: ComboboxItemProps) {
   const selectedIndicator = selected ? (
-    <CheckIcon className="size-4 shrink-0 text-[#163300] dark:text-primary" aria-hidden="true" />
+    <CheckIcon className="size-4 shrink-0 text-primary" aria-hidden="true" />
   ) : null
 
   return (
@@ -163,7 +163,7 @@ export function ComboboxItem({
       data-highlighted={highlighted ? 'true' : undefined}
       className={cn(
         'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors select-none',
-        highlighted && !disabled && 'bg-(--wise-hover) text-foreground',
+        highlighted && !disabled && 'bg-accent text-foreground',
         selected && 'font-semibold text-foreground',
         disabled && 'cursor-not-allowed opacity-50',
         className,

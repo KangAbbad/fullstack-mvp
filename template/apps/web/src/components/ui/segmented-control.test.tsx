@@ -27,7 +27,7 @@ describe('SegmentedControl', () => {
     expect(html).toContain('min-h-11')
     expect(html).toContain('aria-pressed="true"')
     expect(html).toContain('aria-pressed="false"')
-    expect(html).toContain('bg-[#163300]')
+    expect(html).toContain('bg-primary')
   })
 
   it('renders tabs variant with role="tablist", role="tab", and aria-selected', () => {

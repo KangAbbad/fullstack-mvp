@@ -174,7 +174,7 @@ export function PaginationLink({
     'inline-flex cursor-pointer items-center justify-center rounded-lg text-sm whitespace-nowrap tabular-nums transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
     size === 'icon' ? 'h-9 min-w-9 px-2.5' : 'h-9 px-3',
     isActive
-      ? 'border border-input bg-card bg-gradient-to-b from-white to-[#f6f7f5] font-semibold text-foreground shadow-[0_1px_2px_rgba(14,15,12,0.06),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1.5px_0_rgba(14,15,12,0.06)] dark:from-[#1d2318] dark:to-[#151a11]'
+      ? 'border border-input bg-card bg-secondary font-semibold text-secondary-foreground shadow-xs'
       : 'font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground',
     disabled && 'pointer-events-none opacity-50',
     className,
@@ -233,7 +233,7 @@ export function PaginationPrevious({ className, children, ...props }: Pagination
       aria-label="Halaman sebelumnya"
       size="default"
       className={cn(
-        'gap-1 border border-input bg-card bg-gradient-to-b from-white to-[#f6f7f5] text-foreground shadow-[0_1px_2px_rgba(14,15,12,0.06),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1.5px_0_rgba(14,15,12,0.06)] hover:border-foreground/30 hover:from-[#fafbf9] hover:to-[#eff1ed] dark:from-[#1d2318] dark:to-[#151a11]',
+        'gap-1 border border-input bg-card text-foreground shadow-xs hover:border-foreground/30 hover:bg-accent hover:text-accent-foreground',
         className,
       )}
       {...props}
@@ -254,7 +254,7 @@ export function PaginationNext({ className, children, ...props }: PaginationNext
       aria-label="Halaman berikutnya"
       size="default"
       className={cn(
-        'gap-1 border border-input bg-card bg-gradient-to-b from-white to-[#f6f7f5] text-foreground shadow-[0_1px_2px_rgba(14,15,12,0.06),inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1.5px_0_rgba(14,15,12,0.06)] hover:border-foreground/30 hover:from-[#fafbf9] hover:to-[#eff1ed] dark:from-[#1d2318] dark:to-[#151a11]',
+        'gap-1 border border-input bg-card text-foreground shadow-xs hover:border-foreground/30 hover:bg-accent hover:text-accent-foreground',
         className,
       )}
       {...props}
