@@ -408,7 +408,7 @@ async function main() {
     }
 
     console.log('');
-    console.log(c.boldCyan('fullstack-mvp-starter'));
+    console.log(c.boldCyan('fullstack-mvp'));
     console.log(
       `${c.cyan('→')} Initializing project ${c.bold(`"${slug}"`)} ${c.dim(`(@${slug}/*, ${pm})`)}`,
     );
@@ -608,7 +608,7 @@ async function main() {
       console.log('');
       console.log(c.boldYellow('! Action Required — Install Antigravity Plugin (Once)'));
       console.log('Install the companion workflow plugin (rules, skills, tactile-design, safety hooks):');
-      console.log(`1. ${c.cyan('agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit')}`);
+      console.log(`1. ${c.cyan('agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin')}`);
       console.log('2. Verify "Fullstack MVP Kit" is enabled in Antigravity → Customizations → Installed');
     }
 

@@ -1,11 +1,11 @@
 ---
 name: mvp-bootstrap
-description: End-to-end orchestrator for bootstrapping any fullstack web MVP (SaaS, marketplace, portal, internal tool, or dashboard) from fullstack-mvp-starter. Guides discovery, app shell & layout adaptation, ERD/API/RBAC spec, shadcn preset & DESIGN.md, Cloudflare & Supabase infra setup, human-only manual checklists, /strategy-handoff-breakdown, /swarm parallel execution, and production release.
+description: End-to-end orchestrator for bootstrapping any fullstack web MVP (SaaS, marketplace, portal, internal tool, or dashboard) from fullstack-mvp. Guides discovery, app shell & layout adaptation, ERD/API/RBAC spec, shadcn preset & DESIGN.md, Cloudflare & Supabase infra setup, human-only manual checklists, /strategy-handoff-breakdown, /swarm parallel execution, and production release.
 ---
 
 # MVP Bootstrap Workflow
 
-Use this skill whenever the user starts a new application from `fullstack-mvp-starter` (for example with `"Ide aplikasi: ..."`). Follow the phases strictly in order and respect the `discuss-before-edit` rule at every gate.
+Use this skill whenever the user starts a new application from `fullstack-mvp` (for example with `"Ide aplikasi: ..."`). Follow the phases strictly in order and respect the `discuss-before-edit` rule at every gate.
 
 ## Phase 1: Discovery & Specification (Discuss Only — No Code Edits)
 
