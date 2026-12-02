@@ -65,6 +65,7 @@ Diverifikasi pada `2026-12-03`:
 - [ ] [05-agent-research-verification-rule.md](./05-agent-research-verification-rule.md) - Perkuat aturan verifikasi dokumentasi resmi di `plugin/rules/AGENTS.md`
 - [ ] [07-adr-cloudflare-staging-cicd-isolation.md](./07-adr-cloudflare-staging-cicd-isolation.md) - Catat keputusan isolasi staging/CI/CD pada ADR `0005` dan perbarui indeks ADR
 - [ ] [08-anti-oversight-handoff-template-and-lint-gate.md](./08-anti-oversight-handoff-template-and-lint-gate.md) - Tambah section wajib di template handoff dan validasi deterministik ADR + docs di `scripts/lint-docs.mjs`
+- [ ] [10-session-handoff-skill.md](./10-session-handoff-skill.md) - Buat skill baru `session-handoff` (ekstraksi seluruh pasangan percakapan, konfirmasi `ask_question`, dan generator handoff prompt bersih)
 
 ### Wave 2 (After Wave 1)
 
