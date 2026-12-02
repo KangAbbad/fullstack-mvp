@@ -171,6 +171,90 @@ export function lintFileContent(filePath, content, options = {}) {
     }
   }
 
+  issues.push(...checkHandoffOverview(relPath, content))
+
+  return issues
+}
+
+const HANDOFF_OVERVIEW_PATTERN = /^docs\/handoff\/(\d{8})-[^/]+\/00-overview\.md$/
+const HANDOFF_STRUCTURE_MIN_DATE = 20261203
+const REQUIRED_OVERVIEW_SECTIONS = ['ADR Impact Assessment', 'Official Docs Verified']
+
+/**
+ * Handoff Overview Structural Check: overviews dated 20261203 or later must
+ * carry non-empty ADR and official-docs sections. Runs regardless of `linksOnly`.
+ */
+function checkHandoffOverview(relPath, content) {
+  const match = relPath.match(HANDOFF_OVERVIEW_PATTERN)
+  if (!match || Number(match[1]) < HANDOFF_STRUCTURE_MIN_DATE) return []
+
+  const lines = content.split(/\r?\n/)
+  const issues = []
+  let fenceMarker = null
+  const sections = new Map()
+  let current = null
+  for (const line of lines) {
+    const fence = line.match(/^\s*(```+|~~~+)/)
+    if (fence) {
+      if (!fenceMarker) fenceMarker = fence[1][0]
+      else if (fenceMarker === fence[1][0]) fenceMarker = null
+    }
+    const heading = !fenceMarker && !fence ? line.match(/^##\s+(.+?)\s*$/) : null
+    if (heading) {
+      current = heading[1]
+      if (!sections.has(current)) sections.set(current, [])
+      continue
+    }
+    if (current !== null) sections.get(current).push(line)
+  }
+
+  for (const name of REQUIRED_OVERVIEW_SECTIONS) {
+    if (!sections.has(name)) {
+      issues.push({
+        file: relPath,
+        line: 1,
+        rule: 'handoff-overview',
+        message: `Missing required section "## ${name}"`,
+      })
+    } else if (sections.get(name).join('').trim() === '') {
+      issues.push({
+        file: relPath,
+        line: 1,
+        rule: 'handoff-overview',
+        message: `Section "## ${name}" must not be empty`,
+      })
+    }
+  }
+  return issues
+}
+
+const ADR_DIRS = ['docs/adr', 'template/docs/adr']
+
+/**
+ * ADR Index Integrity Check: every NNNN-*.md (except the 0000 template) must be
+ * listed in README.md of the same ADR directory.
+ */
+export function checkAdrIndex(rootDir = DEFAULT_ROOT) {
+  const issues = []
+  for (const adrDir of ADR_DIRS) {
+    const dir = resolve(rootDir, adrDir)
+    if (!existsSync(dir)) continue
+    const readmePath = resolve(dir, 'README.md')
+    const readme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8') : ''
+    const adrFiles = readdirSync(dir)
+      .filter((name) => /^\d{4}-.+\.md$/.test(name) && name !== '0000-template.md')
+      .sort()
+    for (const name of adrFiles) {
+      if (!readme.includes(name)) {
+        issues.push({
+          file: `${adrDir}/README.md`,
+          line: 1,
+          rule: 'adr-index',
+          message: `ADR file not listed in README.md index: ${name}`,
+        })
+      }
+    }
+  }
   return issues
 }
 
@@ -185,6 +269,8 @@ export function lintDocs(rootDir = DEFAULT_ROOT) {
     const content = readFileSync(filePath, 'utf8')
     issues.push(...lintFileContent(filePath, content, { rootDir }))
   }
+
+  issues.push(...checkAdrIndex(rootDir))
 
   return { files, issues }
 }

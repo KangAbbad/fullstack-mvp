@@ -39,6 +39,9 @@ Review the strategy discussion and identify:
 - Shared contracts or interfaces (types, schemas, API shapes) that multiple
   tasks depend on.
 - All files or modules that will be created or modified.
+- ADR impact: inspect `docs/adr/` or `template/docs/adr/` and decide whether a
+  new ADR is needed. Verify related official documentation and record the URLs
+  with verification dates.
 
 ### 2. Decompose to Puzzle-Level Tasks
 
@@ -78,14 +81,23 @@ Check the generated handoff folder before finishing:
 - No circular dependencies exist between tasks.
 - Parallel tasks in the same wave have non-overlapping target files.
 - Every task includes concrete verification or acceptance criteria.
+- `00-overview.md` contains complete, non-empty `ADR Impact Assessment` and
+  `Official Docs Verified` sections (`node scripts/lint-docs.mjs` enforces this
+  for handoff folders dated `20261203` or later).
 
 ### 6. Commit & Push Handoff, GitHub Issues Gate, & Isolated Worktree
 
 Before starting implementation (`/swarm` or manual execution), guide the user to work with a **GitHub repository + GitHub Issues**:
 
-1. **Confirm with the user:**
-   - Target branch for committing the handoff docs (default: `staging`).
-   - Whether they are ready to connect/create a GitHub repo now and track tasks via **GitHub Issues** (recommended).
+1. **Proceed without re-confirming when `origin` and `gh` are ready:** once the
+   handoff folder is created, immediately commit it and push to `staging`, and in
+   parallel create all GitHub Issues (labels, milestone, assignee, project). Ask
+   the user only when `origin` or `gh` is missing, or the target branch is not
+   `staging`.
+   - **Auto-sync:** when task content is revised, update the matching issue
+     (`gh issue edit`). When tasks are added, create new issues
+     (`gh issue create`). When tasks are removed, close their issues
+     (`gh issue close`).
 2. **If ready with GitHub (or `origin` already exists):**
    - Format the generated handoff files first (e.g., `npx prettier --write docs/handoff/{YYYYMMDD}-{title}/` or `<pm> run format` if Prettier is configured) so CI `format:check` never fails, then commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
    - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
