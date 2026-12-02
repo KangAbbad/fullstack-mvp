@@ -327,6 +327,15 @@ export function detectCiCheckContexts(workflowYaml) {
 }
 
 /**
+ * Build GitHub repository settings payload to auto-delete head branches after PR merge.
+ */
+export function buildRepositorySettingsPayload() {
+  return {
+    delete_branch_on_merge: true,
+  }
+}
+
+/**
  * Build best-practice GitHub Repository Ruleset payload for `main` & `staging`.
  */
 export function buildBranchProtectionRulesetPayload({
@@ -457,6 +466,37 @@ function readCiCheckContexts(rootDir) {
   const ciPath = join(rootDir, '.github/workflows/ci.yml')
   if (!existsSync(ciPath)) return []
   return detectCiCheckContexts(readFileSync(ciPath, 'utf8'))
+}
+
+function applyRepositoryBranchCleanupSettings(rootDir, { owner, repo }) {
+  const payload = buildRepositorySettingsPayload()
+  const patchRes = runCmd(
+    'gh',
+    [
+      'api',
+      '--method',
+      'PATCH',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      `/repos/${owner}/${repo}`,
+      '--input',
+      '-',
+    ],
+    { cwd: rootDir, input: JSON.stringify(payload) },
+  )
+
+  if (patchRes.status !== 0) {
+    const errText = `${patchRes.stderr || ''}\n${patchRes.stdout || ''}`.trim()
+    return { status: 'error', message: errText }
+  }
+
+  runCmd('git', ['config', '--local', 'fetch.prune', 'true'], { cwd: rootDir })
+  console.log(
+    `${C.green}Branch cleanup enabled:${C.reset} auto-delete merged head branches on ${owner}/${repo} and local \`fetch.prune=true\`.`,
+  )
+  return { status: 'updated', message: '' }
 }
 
 function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
@@ -894,6 +934,14 @@ async function runInteractiveSetup(rootDir) {
 
       const finalOrigin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
       if (finalOrigin) {
+        const cleanupRes = applyRepositoryBranchCleanupSettings(rootDir, {
+          owner: finalOrigin.owner,
+          repo: finalOrigin.repo,
+        })
+        if (cleanupRes.status === 'error') {
+          console.log(`${C.yellow}Branch cleanup warning:${C.reset} ${cleanupRes.message}`)
+        }
+
         const protectBranches = await promptConfirm(
           rl,
           '\nApply best-practice GitHub Ruleset to protect `main` & `staging` (owner/admin bypass only)?',
@@ -930,6 +978,16 @@ async function runProtectCommand(rootDir) {
   if (!origin) {
     console.error(
       `${C.red}No GitHub \`origin\` remote found in ${rootDir}.${C.reset} Run \`setup:github\` first.`,
+    )
+    return false
+  }
+  const cleanupRes = applyRepositoryBranchCleanupSettings(rootDir, {
+    owner: origin.owner,
+    repo: origin.repo,
+  })
+  if (cleanupRes.status === 'error') {
+    console.error(
+      `${C.red}Failed to enable automatic merged branch deletion:${C.reset} ${cleanupRes.message}`,
     )
     return false
   }
