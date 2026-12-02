@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.14-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.13-beta.2...v0.1.14-beta.2) (2026-12-02)
+
+
+### Features
+
+* automate merged branch deletion and harden worktree cleanup SOP ([#100](https://github.com/KangAbbad/fullstack-mvp/issues/100)) ([0ebde57](https://github.com/KangAbbad/fullstack-mvp/commit/0ebde57d46fbb83bfcc66ac418e76f63afaf8af1)), closes [#99](https://github.com/KangAbbad/fullstack-mvp/issues/99)
+
 ## [0.1.13-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.12-beta.2...v0.1.13-beta.2) (2026-12-02)
 
 
