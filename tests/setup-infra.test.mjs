@@ -9,6 +9,7 @@ import {
   buildHyperdriveCreateArgs,
   buildPostgresPoolerUri,
   classifyHyperdriveError,
+  extractCustomEnvKeys,
   extractHyperdriveId,
   extractWranglerConfigMeta,
   findExistingHyperdriveId,
@@ -376,5 +377,87 @@ print(json.dumps({"rc": rc, "out": text}))
       assert.equal(parsedResult.s, 'Secret@123')
       assert.equal(parsedResult.c, true)
     }
+  })
+
+  it('extractCustomEnvKeys separates active required keys from commented optional keys', () => {
+    const example = [
+      '# Comment header',
+      'ENVIRONMENT=staging',
+      '# ENVIRONMENT=development',
+      'SUPABASE_URL=https://demo.supabase.co',
+      'PAYMENT_API_KEY=REPLACE_WITH_PAYMENT_KEY',
+      '# RESEND_API_KEY=',
+      '# WEBHOOK_SECRET=',
+      'APP_LOCALE=id-ID',
+    ].join('\n')
+
+    const parsed = extractCustomEnvKeys(example, ['ENVIRONMENT', 'SUPABASE_URL', 'APP_LOCALE'])
+    assert.deepEqual(parsed.required, ['PAYMENT_API_KEY'])
+    assert.deepEqual(parsed.optional, ['RESEND_API_KEY', 'WEBHOOK_SECRET'])
+  })
+
+  it('inspectSetupState auto-detects custom required and optional keys from .env.example without leaking secrets', () => {
+    const dir = makeTempDir('setup-custom-env-')
+    mkdirSync(join(dir, 'apps/web'), { recursive: true })
+    mkdirSync(join(dir, 'apps/api'), { recursive: true })
+
+    writeFileSync(
+      join(dir, 'apps/web/.env.example'),
+      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+    )
+    writeFileSync(
+      join(dir, 'apps/web/.env.local'),
+      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+    )
+
+    writeFileSync(
+      join(dir, 'apps/api/.env.example'),
+      [
+        'ENVIRONMENT=staging',
+        'SUPABASE_URL=https://demo.supabase.co',
+        'DATABASE_URL=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
+        'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
+        'CUSTOM_GATEWAY_TOKEN=REPLACE_WITH_GATEWAY_TOKEN',
+        '# RESEND_API_KEY=',
+      ].join('\n')
+    )
+
+    const baseApiVars = [
+      'ENVIRONMENT=staging',
+      'SUPABASE_URL=https://demo.supabase.co',
+      'DATABASE_URL=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
+      'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
+    ]
+    writeFileSync(join(dir, 'apps/api/.env.local'), baseApiVars.join('\n'))
+    writeFileSync(join(dir, 'apps/api/.dev.vars'), baseApiVars.join('\n'))
+    writeFileSync(
+      join(dir, 'apps/api/wrangler.jsonc'),
+      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+    )
+
+    // Missing required custom key -> fails check
+    const missingChecks = inspectSetupState(dir)
+    const customMissing = missingChecks.find((c) => c.area === 'apps/api/.dev.vars (custom)')
+    assert.equal(customMissing?.status, 'missing')
+    assert.match(customMissing?.detail || '', /CUSTOM_GATEWAY_TOKEN/)
+
+    const optionalUnset = missingChecks.find((c) => c.area === 'apps/api/.dev.vars (optional)')
+    assert.equal(optionalUnset?.status, 'optional')
+    assert.match(optionalUnset?.detail || '', /RESEND_API_KEY/)
+
+    // Fill required custom key; leave optional unset -> check exits 0 and never leaks secret
+    const customSecret = 'SUPER_SECRET_CUSTOM_TOKEN_789'
+    writeFileSync(
+      join(dir, 'apps/api/.dev.vars'),
+      [...baseApiVars, `CUSTOM_GATEWAY_TOKEN=${customSecret}`].join('\n')
+    )
+
+    const cliRes = spawnSync(process.execPath, [SCRIPT_PATH, 'check'], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    assert.equal(cliRes.status, 0, cliRes.stdout + cliRes.stderr)
+    assert.match(cliRes.stdout, /OPTIONAL/)
+    assert.doesNotMatch(cliRes.stdout, new RegExp(customSecret))
   })
 })
