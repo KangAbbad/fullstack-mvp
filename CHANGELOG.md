@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.13-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.12-beta.2...v0.1.13-beta.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **setup-cli:** restore canonical TTY mode before spawning interactive child processes ([#96](https://github.com/KangAbbad/fullstack-mvp/issues/96)) ([a2e10d2](https://github.com/KangAbbad/fullstack-mvp/commit/a2e10d234c96d68a14c73ec9805ab37ac4c1fdca)), closes [#95](https://github.com/KangAbbad/fullstack-mvp/issues/95)
+
 ## [0.1.12-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.11-beta.2...v0.1.12-beta.2) (2026-12-02)
 
 
