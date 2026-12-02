@@ -89,6 +89,30 @@ const LOCALE_PRESETS = {
   en: { appLocale: 'en-US', appTimezone: 'UTC' },
 };
 
+function printHelp() {
+  console.log(`
+${c.boldCyan('fullstack-mvp')} — App-agnostic fullstack MVP scaffolder
+
+${c.bold('Usage:')}
+  bunx github:KangAbbad/fullstack-mvp [project-dir] [options]
+  pnpm dlx github:KangAbbad/fullstack-mvp [project-dir] [options]
+  npx github:KangAbbad/fullstack-mvp [project-dir] [options]
+
+${c.bold('Options:')}
+  --pm <bun|pnpm|npm>             Override package manager detection (default: auto-detected)
+  --locale <id|en>                Set initial APP_LOCALE / APP_TIMEZONE (default: id -> id-ID / Asia/Jakarta)
+  --type <dashboard|saas|minimal> Set starter archetype context (default: dashboard)
+  -y, --yes                       Non-interactive mode (accept defaults without prompting)
+  --no-global-mcp                 Skip registering project MCP servers in ~/.gemini/config/mcp_config.json
+  -h, --help                      Show this help message and exit
+
+${c.bold('Examples:')}
+  bunx github:KangAbbad/fullstack-mvp my-app
+  bunx github:KangAbbad/fullstack-mvp my-app --locale en --type saas
+  bunx github:KangAbbad/fullstack-mvp my-app --yes --no-global-mcp --pm bun
+`);
+}
+
 function parseCliArgs(argv) {
   let argDir = '';
   let pmFlag = '';
@@ -96,10 +120,13 @@ function parseCliArgs(argv) {
   let typeFlag = '';
   let nonInteractiveFlag = false;
   let noGlobalMcp = false;
+  let helpFlag = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--yes' || arg === '-y') {
+    if (arg === '--help' || arg === '-h') {
+      helpFlag = true;
+    } else if (arg === '--yes' || arg === '-y') {
       nonInteractiveFlag = true;
     } else if (arg === '--no-global-mcp') {
       noGlobalMcp = true;
@@ -144,7 +171,7 @@ function parseCliArgs(argv) {
     process.exit(1);
   }
 
-  return { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp };
+  return { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp, helpFlag };
 }
 
 function detectPackageManager(pmFlag) {
@@ -538,9 +565,12 @@ function ensureRequiredAntigravityPlugins() {
 }
 
 async function main() {
-  const { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp } = parseCliArgs(
-    process.argv.slice(2),
-  );
+  const { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp, helpFlag } =
+    parseCliArgs(process.argv.slice(2));
+  if (helpFlag) {
+    printHelp();
+    process.exit(0);
+  }
   const nonInteractive =
     nonInteractiveFlag ||
     process.env.CI === 'true' ||

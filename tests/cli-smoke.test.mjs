@@ -388,4 +388,17 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.equal(badType.status, 1)
     assert.match(badType.stderr, /Unsupported starter type "blog"/)
   })
+
+  it('prints usage and all supported flags on --help and -h', () => {
+    for (const flag of ['--help', '-h']) {
+      const res = spawnSync(process.execPath, [CLI_PATH, flag], { encoding: 'utf8' })
+      assert.equal(res.status, 0, `${flag} exited ${res.status}:\n${res.stderr}`)
+      assert.match(res.stdout, /--pm <bun\|pnpm\|npm>/)
+      assert.match(res.stdout, /--locale <id\|en>/)
+      assert.match(res.stdout, /--type <dashboard\|saas\|minimal>/)
+      assert.match(res.stdout, /-y, --yes/)
+      assert.match(res.stdout, /--no-global-mcp/)
+      assert.match(res.stdout, /-h, --help/)
+    }
+  })
 })

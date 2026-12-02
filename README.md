@@ -40,11 +40,30 @@ npx github:KangAbbad/fullstack-mvp my-app
 
 *(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)*
 
-The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`; override with `--pm bun|pnpm|npm`) and supports optional preset flags:
-- `--locale <id|en>` (default `id`): sets initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`) in generated `.env.example` templates
-- `--type <dashboard|saas|minimal>` (default `dashboard`): records the starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt
-- Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)
-- Optional Supabase Staging & Production `project_ref` to generate `.agents/mcp_config.example.json` and optionally register the project's MCP servers into `~/.gemini/config/mcp_config.json` (for Antigravity App OAuth UI)
+The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`) and guides you through optional customization (`shadcn/ui` preset, Supabase Staging/Production `project_ref`, and global Antigravity MCP registration).
+
+#### CLI Options & Flags
+
+| Flag | Values / Alias | Default | Purpose |
+| :--- | :--- | :--- | :--- |
+| `--pm` | `bun` \| `pnpm` \| `npm` | Auto-detected | Force a specific package manager (`--pm bun` or `--pm=bun`) |
+| `--locale` | `id` \| `en` | `id` | Set initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`) |
+| `--type` | `dashboard` \| `saas` \| `minimal` | `dashboard` | Record starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt |
+| `--yes` | `-y` | `false` | Non-interactive mode (accept defaults without prompting) |
+| `--no-global-mcp` | - | `false` | Skip registering project MCP servers into `~/.gemini/config/mcp_config.json` |
+| `--help` | `-h` | `false` | Print CLI usage and options |
+
+Examples:
+
+```bash
+# Non-interactive English SaaS scaffold without modifying global MCP config
+bunx github:KangAbbad/fullstack-mvp my-saas --locale en --type saas --yes --no-global-mcp
+
+# Inspect all CLI options
+bunx github:KangAbbad/fullstack-mvp --help
+```
+
+For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, `SUPABASE_PROD_REF`, `STARTER_PM`, or `STARTER_NON_INTERACTIVE=1`.
 
 ### Step 3: Connect MCP & Start Building in Antigravity
 
