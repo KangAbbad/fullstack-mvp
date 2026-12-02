@@ -1,0 +1,30 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "fullstack-mvp-kit",
+  "displayName": "Fullstack MVP Kit",
+  "version": "0.1.5-beta.1",
+  "description": "End-to-end engineering workflow plugin for fullstack web MVPs: always-on delivery rules, deterministic git/wrangler safety hooks, tactile UI design, mobile-first bootstrapping, GitHub Issues handoff breakdown, and quota-aware /swarm orchestration.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Bootstrap a new fullstack MVP from my app idea with mobile-first per-role ergonomics",
+    "Break down the approved MVP specification into parallel wave handoff files and GitHub Issues",
+    "Run /swarm on the handoff waves with dual-pool quota balancing and strict Tier 3 approval"
+  ],
+  "keywords": [
+    "fullstack",
+    "mvp",
+    "swarm",
+    "handoff",
+    "tactile-design",
+    "supabase",
+    "cloudflare",
+    "hooks"
+  ],
+  "author": {
+    "name": "KangAbbad",
+    "url": "https://github.com/KangAbbad"
+  },
+  "homepage": "https://github.com/KangAbbad/fullstack-mvp-kit",
+  "repository": "https://github.com/KangAbbad/fullstack-mvp-kit",
+  "license": "MIT"
+}
