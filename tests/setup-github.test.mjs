@@ -5,6 +5,7 @@ import { describe, it } from 'node:test'
 
 import {
   buildBranchProtectionRulesetPayload,
+  buildRepositorySettingsPayload,
   buildSshHostAlias,
   buildSshKeyPath,
   buildSshRemoteUrl,
@@ -199,6 +200,12 @@ jobs:
       withoutChecks.rules.some((r) => r.type === 'required_status_checks'),
       false
     )
+  })
+
+  it('buildRepositorySettingsPayload enables delete_branch_on_merge', () => {
+    assert.deepEqual(buildRepositorySettingsPayload(), {
+      delete_branch_on_merge: true,
+    })
   })
 
   it('classifyRulesetApiError distinguishes plan restrictions from generic API errors', () => {
