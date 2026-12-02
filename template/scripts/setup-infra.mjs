@@ -331,17 +331,76 @@ export function parseSupabaseStatusOutput(output) {
   return { apiUrl, dbUrl, publishableKey }
 }
 
+const BASELINE_WEB_ENV_KEYS = [
+  'VITE_API_URL',
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_APP_LOCALE',
+  'VITE_APP_TIMEZONE',
+]
+
+const BASELINE_API_ENV_KEYS = [
+  'ENVIRONMENT',
+  'SUPABASE_URL',
+  'DATABASE_URL',
+  'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
+  'WEB_ORIGIN',
+  'APP_LOCALE',
+  'APP_TIMEZONE',
+]
+
+/**
+ * Extract custom required and commented optional env keys from an `.env.example` file.
+ */
+export function extractCustomEnvKeys(exampleContent, ignoredKeys = []) {
+  if (!exampleContent) return { required: [], optional: [] }
+  const ignored = new Set(ignoredKeys)
+  const required = []
+  const requiredSet = new Set()
+  const optional = []
+  const optionalSet = new Set()
+
+  for (const rawLine of exampleContent.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+
+    const activeMatch = line.match(/^([A-Z][A-Z0-9_]{2,})\s*=/)
+    if (activeMatch) {
+      const key = activeMatch[1]
+      if (!ignored.has(key) && !requiredSet.has(key)) {
+        requiredSet.add(key)
+        required.push(key)
+      }
+      continue
+    }
+
+    const commentedMatch = line.match(/^#\s*([A-Z][A-Z0-9_]{2,})\s*=/)
+    if (commentedMatch) {
+      const key = commentedMatch[1]
+      if (!ignored.has(key) && !requiredSet.has(key) && !optionalSet.has(key)) {
+        optionalSet.add(key)
+        optional.push(key)
+      }
+    }
+  }
+
+  return {
+    required,
+    optional: optional.filter((key) => !requiredSet.has(key)),
+  }
+}
+
 /**
  * Inspect local env files & wrangler.jsonc without ever returning secret values.
  */
 export function inspectSetupState(rootDir) {
   const checks = []
 
-  const checkEnvFile = (relPath, requiredKeys) => {
+  const checkEnvFile = (relPath, requiredKeys, areaLabel = relPath) => {
     const absPath = join(rootDir, relPath)
     if (!existsSync(absPath)) {
-      checks.push({ area: relPath, status: 'missing', detail: 'File does not exist' })
-      return
+      checks.push({ area: areaLabel, status: 'missing', detail: 'File does not exist' })
+      return null
     }
     const env = parseEnvContent(readFileSync(absPath, 'utf8'))
     const missingKeys = []
@@ -358,31 +417,33 @@ export function inspectSetupState(rootDir) {
 
     if (missingKeys.length > 0) {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'missing',
         detail: `Missing keys: ${missingKeys.join(', ')}`,
       })
     } else if (placeholderKeys.length > 0) {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'placeholder',
         detail: `Unfilled placeholders: ${placeholderKeys.join(', ')}`,
       })
     } else {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'ok',
         detail: `${requiredKeys.length} required keys configured`,
       })
     }
+
+    return env
   }
 
-  checkEnvFile('apps/web/.env.local', [
+  const webEnv = checkEnvFile('apps/web/.env.local', [
     'VITE_API_URL',
     'VITE_SUPABASE_URL',
     'VITE_SUPABASE_PUBLISHABLE_KEY',
   ])
-  checkEnvFile('apps/api/.dev.vars', [
+  const apiDevVars = checkEnvFile('apps/api/.dev.vars', [
     'ENVIRONMENT',
     'SUPABASE_URL',
     'DATABASE_URL',
@@ -394,6 +455,65 @@ export function inspectSetupState(rootDir) {
     'DATABASE_URL',
     'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
   ])
+
+  const inspectCustomExampleKeys = (exampleRel, envRel, loadedEnv, ignoredKeys) => {
+    const exampleAbs = join(rootDir, exampleRel)
+    if (!existsSync(exampleAbs) || !loadedEnv) return
+    const { required, optional } = extractCustomEnvKeys(
+      readFileSync(exampleAbs, 'utf8'),
+      ignoredKeys,
+    )
+
+    if (required.length > 0) {
+      checkEnvFile(envRel, required, `${envRel} (custom)`)
+    }
+
+    if (optional.length > 0) {
+      const unset = []
+      const placeholders = []
+      for (const key of optional) {
+        const value = loadedEnv[key]
+        if (!value) {
+          unset.push(key)
+        } else if (PLACEHOLDER_PATTERN.test(value)) {
+          placeholders.push(key)
+        }
+      }
+
+      if (placeholders.length > 0) {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'placeholder',
+          detail: `Unfilled placeholders: ${placeholders.join(', ')}`,
+        })
+      } else if (unset.length > 0) {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'optional',
+          detail: `Optional keys unset (fallback active): ${unset.join(', ')}`,
+        })
+      } else {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'ok',
+          detail: `${optional.length} optional key(s) configured`,
+        })
+      }
+    }
+  }
+
+  inspectCustomExampleKeys(
+    'apps/web/.env.example',
+    'apps/web/.env.local',
+    webEnv,
+    BASELINE_WEB_ENV_KEYS,
+  )
+  inspectCustomExampleKeys(
+    'apps/api/.env.example',
+    'apps/api/.dev.vars',
+    apiDevVars,
+    BASELINE_API_ENV_KEYS,
+  )
 
   const wranglerRel = 'apps/api/wrangler.jsonc'
   const wranglerAbs = join(rootDir, wranglerRel)
@@ -576,10 +696,12 @@ function printCheckTable(checks) {
     const badge =
       item.status === 'ok'
         ? `${C.green}OK${C.reset}`
-        : item.status === 'placeholder'
-          ? `${C.yellow}PLACEHOLDER${C.reset}`
-          : `${C.red}MISSING${C.reset}`
-    if (item.status !== 'ok') allOk = false
+        : item.status === 'optional'
+          ? `${C.cyan}OPTIONAL${C.reset}`
+          : item.status === 'placeholder'
+            ? `${C.yellow}PLACEHOLDER${C.reset}`
+            : `${C.red}MISSING${C.reset}`
+    if (item.status !== 'ok' && item.status !== 'optional') allOk = false
     console.log(`  [${badge}] ${item.area} — ${C.dim}${item.detail}${C.reset}`)
   }
   console.log('')
