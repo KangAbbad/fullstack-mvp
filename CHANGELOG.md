@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.8-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.7-beta.2...v0.1.8-beta.2) (2026-12-02)
+
+
+### Features
+
+* **wave-1:** harden tokens, locale, API, ADR system, CI/CD, and docs gate ([#70](https://github.com/KangAbbad/fullstack-mvp/issues/70)) ([9b9e4e6](https://github.com/KangAbbad/fullstack-mvp/commit/9b9e4e6b4a437dc769301579d67c81ef0c17fff9))
+* **wave-2:** add error boundary, toast, auth flows, ADR/principle SOP, and CLI presets ([#71](https://github.com/KangAbbad/fullstack-mvp/issues/71)) ([2cb4a63](https://github.com/KangAbbad/fullstack-mvp/commit/2cb4a6391a0a3d4a04b7a840a79b1f10dd687a73))
+
 ## [0.1.7-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.6-beta.2...v0.1.7-beta.2) (2026-12-02)
 
 
