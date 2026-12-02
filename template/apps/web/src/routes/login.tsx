@@ -92,7 +92,7 @@ function LoginPage() {
   const expiredBanner = expired ? (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-2xl border border-due/25 bg-due-soft px-4 py-3 text-sm font-medium text-due"
+      className="border-due/25 bg-due-soft text-due flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium"
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <p>{loginCopy.expired}</p>
@@ -102,7 +102,7 @@ function LoginPage() {
   const formErrorAlert = formError ? (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-2xl border border-expense/30 bg-expense-soft px-4 py-3 text-sm font-medium text-expense"
+      className="border-expense/30 bg-expense-soft text-expense flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium"
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <p>{formError}</p>

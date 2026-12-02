@@ -26,7 +26,7 @@ function toAuditLogDTO(row: AuditLogRowDTO): AuditLogDTO {
   }
 }
 
-/** Lists paginated audit log entries for an organization using Asia/Jakarta day filters. */
+/** Lists paginated audit log entries for an organization using day filters in the configured app timezone. */
 export async function findAuditLogList({
   db,
   organizationId,

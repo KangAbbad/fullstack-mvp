@@ -68,7 +68,7 @@ export function RowActionButtons({
         aria-label={`Hapus ${itemName}`}
         className={cn(
           buttonSizeClassName,
-          'text-expense hover:border-expense/40 hover:text-expense',
+          'text-destructive hover:border-destructive/40 hover:text-destructive',
         )}
         onClick={onDelete}
       >

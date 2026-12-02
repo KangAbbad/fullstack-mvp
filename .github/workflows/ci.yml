@@ -25,6 +25,7 @@ jobs:
     outputs:
       plugin: ${{ steps.filter.outputs.plugin }}
       starter: ${{ steps.filter.outputs.starter }}
+      docs: ${{ steps.filter.outputs.docs }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -41,6 +42,38 @@ jobs:
               - 'template/**'
               - 'tests/**'
               - 'package.json'
+            docs:
+              - 'README.md'
+              - 'docs/**'
+              - 'template/docs/**'
+              - 'plugin/rules/**'
+              - 'plugin/skills/**'
+              - 'scripts/**'
+              - 'tests/lint-docs.test.mjs'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+
+  docs-gate:
+    name: Docs & Phrasing Gate
+    needs: changes
+    if: >-
+      needs.changes.outputs.docs == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Run docs lint and tests
+        run: |
+          npm run lint:docs
+          npm run test:docs
 
   plugin-tests:
     name: Plugin Tests

@@ -16,6 +16,8 @@
     "node": ">=22"
   },
   "scripts": {
+    "lint:docs": "node scripts/lint-docs.mjs",
+    "test:docs": "node --test tests/lint-docs.test.mjs",
     "test:cli": "node --test tests/*.test.mjs",
     "test:plugin": "node --test plugin/tests/*.test.mjs",
     "test:template": "cd template && bun run format:check && bun run lint && bun run lint:tw && bun run typecheck && bun run test && bun run build"
