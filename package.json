@@ -9,6 +9,7 @@
   "files": [
     "bin",
     "template",
+    "plugin",
     "README.md"
   ],
   "engines": {

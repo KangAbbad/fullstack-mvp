@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { delimiter, join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -156,5 +156,142 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.doesNotMatch(ciYml, /setup-bun/)
     assert.match(ciYml, /npm ci/)
     assert.match(ciYml, /npm run lint/)
+  })
+
+  function createStubAgyBin(binDir) {
+    const agyPath = join(binDir, 'agy')
+    writeFileSync(
+      agyPath,
+      [
+        '#!/bin/sh',
+        'echo "$*" >> "$AGY_LOG_FILE"',
+        'if [ "$1" = "plugin" ] && [ "$2" = "install" ]; then',
+        '  mkdir -p "$HOME/.gemini/config/plugins"',
+        '  case "$3" in',
+        '    */plugin)',
+        '      mkdir -p "$HOME/.gemini/config/plugins/fullstack-mvp-kit"',
+        '      ;;',
+        '    https://github.com/miqdadbadjuber/anti-slop)',
+        '      mkdir -p "$HOME/.gemini/config/plugins/antislop"',
+        '      ;;',
+        '  esac',
+        'fi',
+        'exit 0',
+        '',
+      ].join('\n'),
+      { mode: 0o755 }
+    )
+    return agyPath
+  }
+
+  it('auto-installs both required Antigravity plugins when missing and agy is in PATH', () => {
+    const work = makeTempDir('fms-plugin-install-')
+    const tempHome = makeTempDir('fms-home-')
+    const stubBin = makeTempDir('fms-bin-')
+    const logFile = join(work, 'agy.log')
+    const targetDir = join(work, 'demo-plugins')
+
+    createStubAgyBin(stubBin)
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: {
+          ...process.env,
+          HOME: tempHome,
+          PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+          AGY_LOG_FILE: logFile,
+          STARTER_SKIP_INSTALL: '1',
+          STARTER_FORCE_PLUGIN_INSTALL: '1',
+        },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    const invocations = readFileSync(logFile, 'utf8').trim().split('\n')
+    assert.deepEqual(invocations, [
+      `plugin install ${join(ROOT, 'plugin')}`,
+      'plugin install https://github.com/miqdadbadjuber/anti-slop',
+    ])
+    assert.ok(existsSync(join(tempHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit')))
+    assert.ok(existsSync(join(tempHome, '.gemini', 'config', 'plugins', 'antislop')))
+    assert.match(res.stdout, /Antigravity plugin installed \(fullstack-mvp-kit \(includes tactile-design\)\)/)
+    assert.match(res.stdout, /Antigravity plugin installed \(antislop\)/)
+    assert.doesNotMatch(res.stdout, /Action Required — Install Required Antigravity Plugins/)
+  })
+
+  it('skips agy plugin install and reports both detected when plugins already exist', () => {
+    const work = makeTempDir('fms-plugin-present-')
+    const tempHome = makeTempDir('fms-home-')
+    const stubBin = makeTempDir('fms-bin-')
+    const logFile = join(work, 'agy.log')
+    const targetDir = join(work, 'demo-plugins-present')
+
+    mkdirSync(join(tempHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit'), { recursive: true })
+    mkdirSync(join(tempHome, '.gemini', 'config', 'plugins', 'antislop'), { recursive: true })
+    createStubAgyBin(stubBin)
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: {
+          ...process.env,
+          HOME: tempHome,
+          PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+          AGY_LOG_FILE: logFile,
+          STARTER_SKIP_INSTALL: '1',
+          STARTER_FORCE_PLUGIN_INSTALL: '1',
+        },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    assert.equal(existsSync(logFile), false, 'agy should not be invoked when both plugins exist')
+    assert.match(res.stdout, /Antigravity plugin detected \(fullstack-mvp-kit \(includes tactile-design\)\)/)
+    assert.match(res.stdout, /Antigravity plugin detected \(antislop\)/)
+    assert.doesNotMatch(res.stdout, /Action Required — Install Required Antigravity Plugins/)
+  })
+
+  it('exits 0 and prints Action Required with both plugin URLs when agy is missing from PATH', () => {
+    const work = makeTempDir('fms-plugin-missing-agy-')
+    const tempHome = makeTempDir('fms-home-')
+    const targetDir = join(work, 'demo-missing-agy')
+    const pathWithoutAgy = (process.env.PATH || '')
+      .split(delimiter)
+      .filter((dir) => dir && !existsSync(join(dir, 'agy')))
+      .join(delimiter)
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: {
+          ...process.env,
+          HOME: tempHome,
+          PATH: pathWithoutAgy,
+          STARTER_SKIP_INSTALL: '1',
+          STARTER_FORCE_PLUGIN_INSTALL: '1',
+        },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    assert.match(res.stdout, /Action Required/)
+    assert.ok(
+      res.stdout.includes('agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin'),
+      `Expected fullstack-mvp-kit install URL in stdout:\n${res.stdout}`
+    )
+    assert.ok(
+      res.stdout.includes('agy plugin install https://github.com/miqdadbadjuber/anti-slop'),
+      `Expected antislop install URL in stdout:\n${res.stdout}`
+    )
   })
 })

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -19,7 +19,21 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const TEMPLATE_DIR = resolve(__dirname, '../template');
+const PLUGIN_DIR = resolve(__dirname, '../plugin');
 const DEFAULT_SHADCN_PRESET = 'b3Z4MR346a';
+const REQUIRED_PLUGINS = [
+  {
+    name: 'fullstack-mvp-kit',
+    label: 'fullstack-mvp-kit (includes tactile-design)',
+    remoteUrl: 'https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin',
+    localDir: PLUGIN_DIR,
+  },
+  {
+    name: 'antislop',
+    label: 'antislop',
+    remoteUrl: 'https://github.com/miqdadbadjuber/anti-slop',
+  },
+];
 
 const USE_COLOR = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
 const ansi = (code, text) => (USE_COLOR ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -369,6 +383,70 @@ function registerGlobalAntigravityMcp(mcpServers) {
   return { ok: true, configPath };
 }
 
+function ensureRequiredAntigravityPlugins() {
+  const pluginsDir = join(homedir(), '.gemini', 'config', 'plugins');
+  const skipInstall =
+    process.env.STARTER_SKIP_PLUGINS === '1' ||
+    (process.env.STARTER_SKIP_INSTALL === '1' && process.env.STARTER_FORCE_PLUGIN_INSTALL !== '1');
+
+  const results = [];
+  let agyMissing = false;
+
+  for (const plugin of REQUIRED_PLUGINS) {
+    const installPath = join(pluginsDir, plugin.name);
+    if (existsSync(installPath)) {
+      results.push({ ...plugin, status: 'present' });
+      continue;
+    }
+
+    if (skipInstall) {
+      results.push({ ...plugin, status: 'skipped', reason: 'skipped via environment flag' });
+      continue;
+    }
+
+    if (agyMissing) {
+      results.push({ ...plugin, status: 'failed', reason: 'agy CLI not found in PATH' });
+      continue;
+    }
+
+    const candidates = [];
+    if (plugin.localDir && existsSync(join(plugin.localDir, 'plugin.json'))) {
+      candidates.push(plugin.localDir);
+    }
+    candidates.push(plugin.remoteUrl);
+
+    let installed = false;
+    let failureReason = 'install failed';
+
+    for (const source of candidates) {
+      console.log(`${c.cyan('→')} Installing Antigravity plugin ${c.bold(plugin.name)}...`);
+      const res = spawnSync('agy', ['plugin', 'install', source], { stdio: 'inherit' });
+      if (res.error?.code === 'ENOENT') {
+        agyMissing = true;
+        failureReason = 'agy CLI not found in PATH';
+        break;
+      }
+      if (res.error) {
+        failureReason = res.error.message;
+        continue;
+      }
+      if (res.status === 0) {
+        installed = true;
+        break;
+      }
+      failureReason = `exited with status ${res.status}`;
+    }
+
+    if (installed) {
+      results.push({ ...plugin, status: 'installed' });
+    } else {
+      results.push({ ...plugin, status: 'failed', reason: failureReason });
+    }
+  }
+
+  return results;
+}
+
 async function main() {
   const { argDir, pmFlag, nonInteractiveFlag, noGlobalMcp } = parseCliArgs(process.argv.slice(2));
   const nonInteractive =
@@ -499,6 +577,7 @@ async function main() {
     const globalMcpResult = shouldRegisterGlobalMcp
       ? registerGlobalAntigravityMcp(mcpServers)
       : null;
+    const pluginResults = ensureRequiredAntigravityPlugins();
 
     const ok = c.green('✓');
     console.log('');
@@ -510,20 +589,25 @@ async function main() {
     console.log(
       `${ok} Environment templates generated ${c.dim('(.env.example, apps/web/.env.example, apps/api/.env.example)')}`,
     );
-    const hasKitPlugin = existsSync(join(homedir(), '.gemini', 'config', 'plugins', 'fullstack-mvp-kit'));
 
     console.log(`${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
     console.log(
       `${ok} Generated project context rule ${c.dim('(.agents/rules/project-context.md)')}`,
     );
-    if (hasKitPlugin) {
-      console.log(
-        `${ok} Antigravity workflow plugin detected ${c.dim('(fullstack-mvp-kit)')}`,
-      );
-    } else {
-      console.log(
-        `${c.yellow('!')} Antigravity plugin "fullstack-mvp-kit" not installed yet ${c.dim('(see Action Required below)')}`,
-      );
+    for (const plugin of pluginResults) {
+      if (plugin.status === 'present') {
+        console.log(`${ok} Antigravity plugin detected ${c.dim(`(${plugin.label})`)}`);
+      } else if (plugin.status === 'installed') {
+        console.log(`${ok} Antigravity plugin installed ${c.dim(`(${plugin.label})`)}`);
+      } else if (plugin.status === 'skipped') {
+        console.log(
+          `${c.yellow('!')} Antigravity plugin "${plugin.name}" skipped ${c.dim('(see Action Required below)')}`,
+        );
+      } else {
+        console.log(
+          `${c.yellow('!')} Antigravity plugin "${plugin.name}" not installed ${c.dim(`(${plugin.reason}; see Action Required below)`)}`,
+        );
+      }
     }
     console.log(
       `${ok} Generated MCP template ${c.dim('(.agents/mcp_config.example.json)')}`,
@@ -604,12 +688,19 @@ async function main() {
       rmSync(legacySetup, { force: true });
     }
 
-    if (!hasKitPlugin) {
+    const missingPlugins = pluginResults.filter(
+      (p) => p.status === 'failed' || p.status === 'skipped',
+    );
+    if (missingPlugins.length > 0) {
       console.log('');
-      console.log(c.boldYellow('! Action Required — Install Antigravity Plugin (Once)'));
-      console.log('Install the companion workflow plugin (rules, skills, tactile-design, safety hooks):');
-      console.log(`1. ${c.cyan('agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin')}`);
-      console.log('2. Verify "Fullstack MVP Kit" is enabled in Antigravity → Customizations → Installed');
+      console.log(c.boldYellow('! Action Required — Install Required Antigravity Plugins (Once)'));
+      console.log('Install the required companion Antigravity plugins:');
+      missingPlugins.forEach((p, idx) => {
+        console.log(`${idx + 1}. ${c.cyan(`agy plugin install ${p.remoteUrl}`)}`);
+      });
+      console.log(
+        `${missingPlugins.length + 1}. Verify plugins are enabled in Antigravity → Customizations → Installed`,
+      );
     }
 
     console.log('');
