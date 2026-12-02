@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.11-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.10-beta.2...v0.1.11-beta.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **setup-infra:** clarify Wrangler profile and R2 bucket prompt wording ([#86](https://github.com/KangAbbad/fullstack-mvp/issues/86)) ([7645ca1](https://github.com/KangAbbad/fullstack-mvp/commit/7645ca136be17106d2f0ef86a81a9795a1e8f71e))
+
 ## [0.1.10-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.9-beta.2...v0.1.10-beta.2) (2026-12-02)
 
 
