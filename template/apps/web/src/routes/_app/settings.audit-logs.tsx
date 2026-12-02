@@ -5,6 +5,7 @@ import {
   type AuditEntityTypeDTO,
   type AuditLogDTO,
 } from '@starter/shared/contracts'
+import { getAppLocale, getAppTimezone } from '@starter/shared/locale'
 import { createFileRoute } from '@tanstack/react-router'
 import { EyeIcon, HistoryIcon, SearchIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -58,15 +59,15 @@ function formatAuditTimestamp(value: string): string {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
 
-  const datePart = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+  const datePart = new Intl.DateTimeFormat(getAppLocale(), {
+    timeZone: getAppTimezone(),
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(parsed)
 
-  const timePart = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Jakarta',
+  const timePart = new Intl.DateTimeFormat(getAppLocale(), {
+    timeZone: getAppTimezone(),
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
@@ -74,7 +75,12 @@ function formatAuditTimestamp(value: string): string {
     .format(parsed)
     .replace(':', '.')
 
-  return `${datePart}, ${timePart} WIB`
+  const zoneName =
+    new Intl.DateTimeFormat(getAppLocale(), { timeZone: getAppTimezone(), timeZoneName: 'short' })
+      .formatToParts(parsed)
+      .find((part) => part.type === 'timeZoneName')?.value ?? getAppTimezone()
+
+  return `${datePart}, ${timePart} ${zoneName}`
 }
 
 function resolveActorDisplay(log: AuditLogDTO): { name: string; email: string | null } {

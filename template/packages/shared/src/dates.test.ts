@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { jakartaTodayIsoDate } from './dates'
+import { jakartaTodayIsoDate, todayIsoDate } from './dates'
 
 describe('jakartaTodayIsoDate', () => {
   afterEach(() => {
@@ -18,5 +18,13 @@ describe('jakartaTodayIsoDate', () => {
     vi.setSystemTime(new Date('2026-06-15T16:59:00.000Z'))
 
     expect(jakartaTodayIsoDate()).toBe('2026-06-15')
+  })
+
+  it('supports an explicit timezone', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T20:00:00.000Z'))
+
+    expect(todayIsoDate('UTC')).toBe('2026-06-15')
+    expect(todayIsoDate('Asia/Tokyo')).toBe('2026-06-16')
   })
 })

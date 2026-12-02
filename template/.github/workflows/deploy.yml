@@ -37,6 +37,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PROD_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
           PROD_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
+          PROD_MIGRATE_DATABASE_URL: ${{ secrets.PROD_MIGRATE_DATABASE_URL }}
+          ENABLE_DB_MIGRATE: ${{ vars.ENABLE_DB_MIGRATE || '' }}
         run: |
           set -euo pipefail
           missing=()
@@ -44,6 +46,9 @@ jobs:
           [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && missing+=("Secret: CLOUDFLARE_ACCOUNT_ID")
           [ -z "${PROD_SUPABASE_URL:-}" ] && missing+=("Secret: PROD_SUPABASE_URL")
           [ -z "${PROD_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: PROD_SUPABASE_PUBLISHABLE_KEY")
+          if [ "${ENABLE_DB_MIGRATE:-}" = "true" ] && [ -z "${PROD_MIGRATE_DATABASE_URL:-}" ]; then
+            missing+=("Secret: PROD_MIGRATE_DATABASE_URL (required when ENABLE_DB_MIGRATE=true)")
+          fi
 
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Konfigurasi GitHub Actions belum lengkap:"
@@ -60,6 +65,19 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
         run: bun run build
+
+      - name: Run database migrations
+        env:
+          DATABASE_URL: ${{ secrets.PROD_MIGRATE_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::warning::PROD_MIGRATE_DATABASE_URL is not set; skipping pre-deploy Drizzle migrations."
+            exit 0
+          fi
+
+          echo "Running Drizzle migrations for production..."
+          bun run db:migrate
 
       - name: Deploy Cloudflare Workers
         env:

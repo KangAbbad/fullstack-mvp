@@ -40,7 +40,9 @@ npx github:KangAbbad/fullstack-mvp my-app
 
 *(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)*
 
-The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`; override with `--pm bun|pnpm|npm`) and guides you through:
+The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`; override with `--pm bun|pnpm|npm`) and supports optional preset flags:
+- `--locale <id|en>` (default `id`): sets initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`) in generated `.env.example` templates
+- `--type <dashboard|saas|minimal>` (default `dashboard`): records the starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt
 - Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)
 - Optional Supabase Staging & Production `project_ref` to generate `.agents/mcp_config.example.json` and optionally register the project's MCP servers into `~/.gemini/config/mcp_config.json` (for Antigravity App OAuth UI)
 
@@ -61,3 +63,18 @@ The CLI automatically detects your package manager from the invoking command (`b
 - **Activity / Audit Log (`/settings/audit-logs`):** Owner-only paginated actor tracking for create/update/delete mutations
 - **Cloudflare R2 Storage + Lossy WebP Compression:** Client-side and server-side WebP compression (2 MB limit, 3 files per record)
 - **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, optional `sidebar-07` authenticated shell, and layout-matched skeletons.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["Browser (React 19)"] -->|"SSR + HttpOnly Cookie"| Web["TanStack Start SSR / Cookie Bridge"]
+  Browser -->|"Bearer JWT + API calls"| Api["Hono API Worker"]
+  Web -->|"Forwarded Cookie / Session"| Api
+  Api -->|"ES256 JWKS Verify"| Auth["Supabase Auth"]
+  Api -->|"Pooled SQL (Drizzle)"| Hyperdrive["Cloudflare Hyperdrive"]
+  Hyperdrive -->|"Session Pooler :5432"| Pg["Supabase Postgres (RLS)"]
+  Api -->|"Private WebP Objects"| R2["Cloudflare R2"]
+```
+
+For runtime details, ADR links, and common local/staging fixes, see [`template/docs/ARCHITECTURE.md`](./template/docs/ARCHITECTURE.md) and [`template/docs/TROUBLESHOOTING.md`](./template/docs/TROUBLESHOOTING.md).

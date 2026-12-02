@@ -1,3 +1,4 @@
+import { getAppTimezone } from '@starter/shared/locale'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import { useMemo, useState, type KeyboardEvent } from 'react'
 import { Input } from '@/components/ui/input'
@@ -181,7 +182,7 @@ function formatDisplayDate(ymd: string): string {
 function getTodayJakartaYmd(): string {
   try {
     return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
+      timeZone: getAppTimezone(),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',

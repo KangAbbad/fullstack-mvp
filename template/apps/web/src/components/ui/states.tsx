@@ -94,7 +94,7 @@ export function ErrorState({
       role="alert"
       className={cn('flex flex-col items-center justify-center p-8 text-center', className)}
     >
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-expense-soft text-expense">
+      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
         <CircleAlertIcon className="size-6" aria-hidden="true" />
       </div>
       <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-foreground">{title}</h2>
@@ -132,7 +132,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
       className={cn(
         'min-h-11 shrink-0 self-end px-4 sm:self-auto',
         isError
-          ? 'border-expense/30 bg-card/80 text-expense hover:border-expense/50 hover:bg-card'
+          ? 'border-destructive/30 bg-card/80 text-destructive hover:border-destructive/50 hover:bg-card'
           : 'border-income/30 bg-card/80 text-income hover:border-income/50 hover:bg-card',
       )}
       onClick={onDismiss}
@@ -147,7 +147,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
       className={cn(
         'flex animate-in flex-col gap-3 rounded-2xl border px-4 py-3 text-sm duration-200 fade-in-0 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between',
         isError
-          ? 'border-expense/30 bg-expense-soft text-expense'
+          ? 'border-destructive/30 bg-destructive-soft text-destructive'
           : 'border-income/30 bg-income-soft text-income',
         className,
       )}

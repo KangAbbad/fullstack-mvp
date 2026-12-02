@@ -95,7 +95,7 @@ describe('UI Design System components', () => {
     expect(html).toContain('aria-describedby="nominal-helper nominal-error"')
     expect(html).toContain('Masukkan angka bulat tanpa Rp.')
     expect(html).toContain('Nominal wajib diisi')
-    expect(html).toContain('text-expense')
+    expect(html).toContain('text-destructive')
   })
 
   it('keeps a wrapped field id on the input so the label points at exactly one control', () => {
@@ -139,7 +139,7 @@ describe('UI Design System components', () => {
     expect(incomeHtml).toContain('text-right')
 
     expect(expenseHtml).toContain('-Rp 250.000')
-    expect(expenseHtml).toContain('text-expense')
+    expect(expenseHtml).toContain('text-destructive')
     expect(expenseHtml).toContain('text-left')
 
     expect(zeroHtml).toContain('Rp 0')
@@ -173,11 +173,11 @@ describe('UI Design System components', () => {
     expect(paid).toContain('<svg')
 
     expect(overdue).toContain('Jatuh tempo')
-    expect(overdue).toContain('bg-due-soft')
+    expect(overdue).toContain('bg-warning-soft')
     expect(overdue).toContain('<svg')
 
     expect(invited).toContain('Undangan terkirim')
-    expect(invited).toContain('bg-due-soft')
+    expect(invited).toContain('bg-warning-soft')
 
     expect(unpaid).toContain('Belum')
     expect(unpaid).toContain('bg-muted')

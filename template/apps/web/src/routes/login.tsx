@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router'
 import { CircleAlertIcon } from 'lucide-react'
 import { useLayoutEffect, useState, type FormEvent } from 'react'
 import { AppLogoMark } from '@/components/layout/app-logo'
@@ -92,7 +92,7 @@ function LoginPage() {
   const expiredBanner = expired ? (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-2xl border border-due/25 bg-due-soft px-4 py-3 text-sm font-medium text-due"
+      className="flex items-start gap-2.5 rounded-2xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm font-medium text-warning"
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <p>{loginCopy.expired}</p>
@@ -102,7 +102,7 @@ function LoginPage() {
   const formErrorAlert = formError ? (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-2xl border border-expense/30 bg-expense-soft px-4 py-3 text-sm font-medium text-expense"
+      className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive"
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <p>{formError}</p>
@@ -159,6 +159,17 @@ function LoginPage() {
             {submitLabel}
           </Button>
         </form>
+        <p className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
+          <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+            Lupa kata sandi?
+          </Link>
+          <span>
+            Belum punya akun?{' '}
+            <Link to="/signup" className="font-medium text-primary hover:underline">
+              Daftar
+            </Link>
+          </span>
+        </p>
       </section>
     </main>
   )

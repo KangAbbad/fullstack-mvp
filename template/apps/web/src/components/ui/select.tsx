@@ -99,7 +99,7 @@ export function SelectTrigger({
       aria-invalid={resolvedAriaInvalid}
       aria-describedby={resolvedAriaDescribedBy}
       className={cn(
-        'flex cursor-pointer items-center justify-between gap-2 border bg-card text-left text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none select-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60 aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25',
+        'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex cursor-pointer items-center justify-between gap-2 border bg-card text-left text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none select-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
         size === 'default' &&
           'h-11 w-full rounded-xl border-input px-3.5 py-2 leading-5 hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
         size === 'sm' &&

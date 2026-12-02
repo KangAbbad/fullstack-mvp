@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
+import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod/v4-mini'
 import type { PrincipalLookup } from './auth/jwt'
 import { createDatabase, getDevelopmentDatabase } from './db/client'
@@ -14,6 +15,8 @@ import {
   resolveDatabaseUrl,
   type VerifyAccessToken,
 } from './middleware/auth'
+import { observability, reportError } from './middleware/observability'
+import { rateLimit } from './middleware/rate-limit'
 import { coreRoutes } from './routes/core'
 import { healthRoutes } from './routes/health'
 import { meRoutes } from './routes/me'
@@ -37,6 +40,8 @@ export function createApp(options?: {
 }) {
   const app = new Hono<ApiEnv>()
 
+  app.use('*', ...observability())
+  app.use('*', secureHeaders())
   app.use('*', async (c, next) => {
     const middleware = cors({
       origin: webOrigins(c.env?.WEB_ORIGIN),
@@ -83,6 +88,8 @@ export function createApp(options?: {
       }
     }
   })
+
+  app.use('*', rateLimit())
 
   app.use(
     '*',
@@ -144,7 +151,7 @@ export function createApp(options?: {
 
   app.notFound((c) => c.json(errorBody('not_found', 'Endpoint tidak ditemukan'), 404))
   app.onError((err, c) => {
-    console.error(`[api] ${c.req.method} ${c.req.path}`, err)
+    reportError(err, c)
     return c.json(errorBody('internal_error', 'Terjadi kesalahan'), 500)
   })
 

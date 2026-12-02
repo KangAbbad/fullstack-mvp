@@ -108,7 +108,7 @@ function parseFiniteMinor(amount: number | bigint | string): number | null {
 
 const toneClasses: Record<MoneyTone, string> = {
   income: 'text-income',
-  expense: 'text-expense',
+  expense: 'text-destructive',
   capital: 'text-capital',
   neutral: 'text-foreground',
 }

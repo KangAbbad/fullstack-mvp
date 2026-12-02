@@ -13,6 +13,8 @@ export type ApiEnv = {
     HYPERDRIVE?: {
       connectionString: string
     }
+    RESEND_API_KEY?: string
+    MAIL_FROM?: string
     UPLOADS_BUCKET?: R2Bucket
     RECEIPTS_BUCKET?: R2Bucket
     IMAGES?: ImagesBinding

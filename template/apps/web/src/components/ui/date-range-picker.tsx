@@ -1,3 +1,4 @@
+import { getAppTimezone } from '@starter/shared/locale'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -132,7 +133,7 @@ function formatRangeLabel(
 function getTodayJakartaYmd(): string {
   try {
     return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Jakarta',
+      timeZone: getAppTimezone(),
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -373,7 +374,7 @@ export function DateRangePicker({
             aria-invalid={normalizedAriaInvalid}
             data-slot="date-range-picker-trigger"
             className={cn(
-              'flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60 aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25',
+              'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
               showClear && 'pr-10',
               className,
             )}
