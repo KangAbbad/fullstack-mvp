@@ -12,6 +12,8 @@ Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **
 
 Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, jalankan CLI interaktif bawaan langsung di terminal Anda sendiri (password & token di-_mask_ dan tidak pernah masuk ke chat AI):
 
+> **Catatan Password Database:** Saat diminta password oleh `setup:staging` atau `setup:prod`, masukkan **password mentah** (belum di-URL-encode). Anda bisa menempel URI Session Pooler dari Supabase apa adanya beserta `[YOUR-PASSWORD]` atau `[YOUR-DATABASE-PASSWORD]`. CLI akan men-URL-encode karakter khusus secara otomatis.
+
 ```bash
 # Gate #1 — Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc, R2)
 __PACKAGE_MANAGER__ run setup:staging
@@ -125,7 +127,8 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 - **Via CLI (alternatif):**
   ```bash
   wrangler --profile <profile> hyperdrive create starter-app-db \
-    --connection-string="postgresql://postgres.<PROJECT_REF>:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres"
+    --connection-string="postgresql://postgres.<PROJECT_REF>:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres" \
+    --caching-disabled
   ```
 - **Langkah lanjutan & verifikasi:** Setelah ID ditempel di `apps/api/wrangler.jsonc`, commit perubahan `wrangler.jsonc` dan jalankan `__PACKAGE_MANAGER__ run build` untuk memastikan konfigurasi valid sebelum deploy.
 - **Docs resmi:** [Cloudflare Hyperdrive — Get Started](https://developers.cloudflare.com/hyperdrive/get-started/)

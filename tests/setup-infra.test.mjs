@@ -6,11 +6,14 @@ import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
 
 import {
+  buildHyperdriveCreateArgs,
   buildPostgresPoolerUri,
+  classifyHyperdriveError,
   extractHyperdriveId,
   extractWranglerConfigMeta,
   findExistingHyperdriveId,
   inspectSetupState,
+  isLikelyUrlEncoded,
   mergeEnvContent,
   parseEnvContent,
   parseSupabaseStatusOutput,
@@ -177,5 +180,201 @@ describe('template/scripts/setup-infra.mjs', () => {
     })
     assert.equal(cliCheck.status, 0, cliCheck.stderr)
     assert.doesNotMatch(cliCheck.stdout, new RegExp(superSecret))
+  })
+
+  it('handles [YOUR-DATABASE-PASSWORD] placeholder in URI builder and inspectSetupState', () => {
+    const { uri } = buildPostgresPoolerUri({
+      rawUri:
+        'postgresql://postgres.abc123:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
+      password: 'Manatek@2026',
+    })
+    assert.equal(
+      uri,
+      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+    )
+
+    assert.throws(
+      () =>
+        buildPostgresPoolerUri({
+          rawUri:
+            'postgresql://postgres.abc123:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
+        }),
+      /placeholder/i
+    )
+
+    for (const placeholderPass of ['[YOUR-DATABASE-PASSWORD]', '%5BYOUR-DATABASE-PASSWORD%5D']) {
+      const dir = makeTempDir('setup-placeholder-')
+      mkdirSync(join(dir, 'apps/web'), { recursive: true })
+      mkdirSync(join(dir, 'apps/api'), { recursive: true })
+      writeFileSync(
+        join(dir, 'apps/web/.env.local'),
+        'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      )
+      const apiEnv = [
+        'ENVIRONMENT=staging',
+        'SUPABASE_URL=https://demo.supabase.co',
+        `DATABASE_URL=postgresql://postgres.demo:${placeholderPass}@aws-1.pooler.supabase.com:5432/postgres`,
+        `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:${placeholderPass}@aws-1.pooler.supabase.com:5432/postgres`,
+      ].join('\n')
+      writeFileSync(join(dir, 'apps/api/.dev.vars'), apiEnv)
+      writeFileSync(join(dir, 'apps/api/.env.local'), apiEnv)
+      writeFileSync(
+        join(dir, 'apps/api/wrangler.jsonc'),
+        '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+      )
+      const checks = inspectSetupState(dir)
+      const devVars = checks.find((c) => c.area === 'apps/api/.dev.vars')
+      assert.equal(devVars?.status, 'placeholder')
+    }
+  })
+
+  it('parses embedded passwords containing raw @ and strips surrounding URI quotes', () => {
+    const { uri } = buildPostgresPoolerUri({
+      rawUri:
+        '"postgresql://postgres.abc123:p@ss@2026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres"',
+    })
+    assert.equal(
+      uri,
+      'postgresql://postgres.abc123:p%40ss%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+    )
+  })
+
+  it('detects URL-encoded passwords and prevents double URL-encoding when alreadyEncoded is true', () => {
+    assert.equal(isLikelyUrlEncoded('Manatek%402026'), true)
+    assert.equal(isLikelyUrlEncoded('p@ss#w%rd'), false)
+    assert.equal(isLikelyUrlEncoded('plain123'), false)
+
+    const { uri: noDoubleEncode } = buildPostgresPoolerUri({
+      rawUri:
+        'postgresql://postgres.abc123:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
+      password: 'Manatek%402026',
+      alreadyEncoded: true,
+    })
+    assert.equal(
+      noDoubleEncode,
+      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+    )
+
+    const { uri: literalPercent } = buildPostgresPoolerUri({
+      rawUri:
+        'postgresql://postgres.abc123:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
+      password: 'Manatek%402026',
+      alreadyEncoded: false,
+    })
+    assert.equal(
+      literalPercent,
+      'postgresql://postgres.abc123:Manatek%25402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+    )
+  })
+
+  it('builds Hyperdrive create args with --caching-disabled and classifies code 2013 errors', () => {
+    const args = buildHyperdriveCreateArgs('demo-db', 'postgresql://user:pass@host:5432/postgres')
+    assert.deepEqual(args, [
+      'hyperdrive',
+      'create',
+      'demo-db',
+      '--connection-string=postgresql://user:pass@host:5432/postgres',
+      '--caching-disabled',
+    ])
+
+    assert.equal(
+      classifyHyperdriveError('Invalid database credentials. [code: 2013]'),
+      'invalid_credentials'
+    )
+    assert.equal(classifyHyperdriveError('Network timeout'), 'other')
+  })
+
+  it('never leaks secret characters to PTY stdout after readline text prompt (Node & Bun)', (t) => {
+    const pyCheck = spawnSync('python3', ['--version'], { encoding: 'utf8' })
+    if (pyCheck.status !== 0) {
+      t.skip('python3 is required for PTY regression test')
+      return
+    }
+
+    const scriptUrl = new URL('../template/scripts/setup-infra.mjs', import.meta.url).href
+    const ptyRunner = `
+import json, os, pty, select, subprocess, sys, time
+runtime, script_url = sys.argv[1], sys.argv[2]
+js = f"""import {{ createPrompter }} from {json.dumps(script_url)};
+const p = createPrompter();
+await p.text("Pooler URI");
+const s = await p.secret("DB Password");
+const c = await p.confirm("Proceed?", true);
+p.close();
+console.log("RESULT=" + JSON.stringify({{ s, c }}));
+"""
+def wait_for(master, needle, timeout=3.0):
+    buf = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.05)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk: break
+                buf += chunk
+                if needle in buf: return buf
+            except (OSError, BlockingIOError):
+                break
+    return buf
+
+env = {**os.environ, "TERM": "xterm-256color"}
+master, slave = pty.openpty()
+os.set_blocking(master, False)
+proc = subprocess.Popen([runtime, "--input-type=module", "-e", js], stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True)
+os.close(slave)
+out = b""
+out += wait_for(master, b"Pooler URI: ")
+os.write(master, b"postgresql://u:p@h:5432/db\\r")
+out += wait_for(master, b"DB Password: ")
+os.write(master, b"Secx")
+time.sleep(0.05)
+os.write(master, b"\\x7f")
+time.sleep(0.05)
+os.write(master, b"\\x1b[200~ret@123\\x1b[201~\\r")
+out += wait_for(master, b"Proceed?")
+os.write(master, b"y\\r")
+out += wait_for(master, b"RESULT=")
+time.sleep(0.1)
+try:
+    while True:
+        chunk = os.read(master, 4096)
+        if not chunk: break
+        out += chunk
+except (OSError, BlockingIOError):
+    pass
+try:
+    rc = proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    rc = -9
+os.close(master)
+text = out.decode("utf-8", "replace")
+print(json.dumps({"rc": rc, "out": text}))
+`
+
+    const runtimes = [process.execPath]
+    const bunCheck = spawnSync('bun', ['--version'], { encoding: 'utf8' })
+    if (bunCheck.status === 0) runtimes.push('bun')
+
+    for (const runtime of runtimes) {
+      const res = spawnSync('python3', ['-c', ptyRunner, runtime, scriptUrl], {
+        encoding: 'utf8',
+      })
+      assert.equal(res.status, 0, `${runtime} PTY runner failed: ${res.stderr}`)
+      const payload = JSON.parse(res.stdout)
+      assert.equal(payload.rc, 0, `${runtime} exited ${payload.rc}:\n${payload.out}`)
+
+      const [beforeResult, resultLine = ''] = payload.out.split('RESULT=')
+      assert.doesNotMatch(
+        beforeResult,
+        /Secret|Secx|ret@123/,
+        `${runtime} leaked plaintext secret to PTY`
+      )
+      assert.match(beforeResult, /\*{10}/, `${runtime} should mask 10 characters with *`)
+      const parsedResult = JSON.parse(resultLine.trim())
+      assert.equal(parsedResult.s, 'Secret@123')
+      assert.equal(parsedResult.c, true)
+    }
   })
 })

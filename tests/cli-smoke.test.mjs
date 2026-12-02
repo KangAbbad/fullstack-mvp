@@ -45,6 +45,24 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
 
     const rootPkg = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'))
     assert.equal(rootPkg.name, 'demo-laundry')
+    for (const scriptName of [
+      'test:e2e',
+      'setup:staging',
+      'setup:prod',
+      'setup:check',
+      'setup:github',
+      'setup:cloudflare',
+    ]) {
+      assert.ok(rootPkg.scripts?.[scriptName], `Expected script "${scriptName}" in bun package.json`)
+    }
+
+    const readme = readFileSync(join(targetDir, 'README.md'), 'utf8')
+    assert.match(readme, /^# Demo Laundry$/m)
+    assert.doesNotMatch(readme, /\*\*PROJECT_NAME\*\*|__PROJECT_NAME__/)
+
+    const envSetupDoc = readFileSync(join(targetDir, 'docs/ENVIRONMENT_SETUP.md'), 'utf8')
+    assert.match(envSetupDoc, /^# Environment Setup SOP — Demo Laundry$/m)
+    assert.doesNotMatch(envSetupDoc, /\*\*PROJECT_NAME\*\*|__PROJECT_NAME__/)
 
     const apiPkg = JSON.parse(readFileSync(join(targetDir, 'apps/api/package.json'), 'utf8'))
     assert.equal(apiPkg.name, '@demo-laundry/api')
@@ -134,6 +152,10 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(ciYml, /cache:\s*pnpm/)
     assert.doesNotMatch(ciYml, /setup-bun/)
     assert.match(ciYml, /pnpm run lint/)
+
+    const pnpmPkg = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'))
+    assert.ok(pnpmPkg.scripts?.['setup:staging'])
+    assert.ok(pnpmPkg.scripts?.['test:e2e'])
   })
 
   it('rewrites CI workflow when --pm npm is selected', () => {
@@ -156,6 +178,10 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.doesNotMatch(ciYml, /setup-bun/)
     assert.match(ciYml, /npm ci/)
     assert.match(ciYml, /npm run lint/)
+
+    const npmPkg = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'))
+    assert.ok(npmPkg.scripts?.['setup:staging'])
+    assert.ok(npmPkg.scripts?.['test:e2e'])
   })
 
   function createStubAgyBin(binDir) {

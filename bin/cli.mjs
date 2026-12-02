@@ -270,10 +270,12 @@ function replacePlaceholders(targetDir, replacements) {
 function configurePackageManager(targetDir, slug, pm) {
   const rootPkgPath = join(targetDir, 'package.json');
   const rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8'));
+  const baseScripts = { ...(rootPkg.scripts ?? {}) };
 
   if (pm === 'bun') {
     rootPkg.packageManager = 'bun@1.4.2';
     rootPkg.scripts = {
+      ...baseScripts,
       dev: `bun run --parallel --filter '@${slug}/web' --filter '@${slug}/api' dev`,
       'dev:web': `bun run --filter '@${slug}/web' dev`,
       'dev:api': `bun run --filter '@${slug}/api' dev`,
@@ -294,6 +296,7 @@ function configurePackageManager(targetDir, slug, pm) {
     delete rootPkg.packageManager;
     delete rootPkg.trustedDependencies;
     rootPkg.scripts = {
+      ...baseScripts,
       dev: `pnpm -r --parallel --filter '@${slug}/web' --filter '@${slug}/api' dev`,
       'dev:web': `pnpm --filter '@${slug}/web' dev`,
       'dev:api': `pnpm --filter '@${slug}/api' dev`,
@@ -323,6 +326,7 @@ function configurePackageManager(targetDir, slug, pm) {
       concurrently: '^9.1.2',
     };
     rootPkg.scripts = {
+      ...baseScripts,
       dev: `concurrently -n web,api "npm run dev -w @${slug}/web" "npm run dev -w @${slug}/api"`,
       'dev:web': `npm run dev -w @${slug}/web`,
       'dev:api': `npm run dev -w @${slug}/api`,
@@ -684,6 +688,7 @@ async function main() {
       ['starter-app', slug],
       ['starter_app', slug.replaceAll('-', '_')],
       ['__PROJECT_NAME__', projectName],
+      ['**PROJECT_NAME**', projectName],
       ['@starter/', `@${slug}/`],
       ['@starter\\/', `@${slug}\\/`],
       ['__SHADCN_PRESET__', preset],
