@@ -29,6 +29,7 @@
     "format:check": "prettier --check .",
     "typecheck": "bun run --workspaces --if-present typecheck",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "db:generate": "bun run --filter '@starter/api' db:generate",
     "db:migrate": "bun run --filter '@starter/api' db:migrate",
     "db:seed": "bun run --filter '@starter/api' db:seed",
@@ -39,6 +40,7 @@
     "setup:cloudflare": "node scripts/setup-cloudflare.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "oxlint": "^1.94.0",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
