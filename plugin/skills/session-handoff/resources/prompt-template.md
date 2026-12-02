@@ -1,7 +1,8 @@
 # Session Handoff Prompt Template
 
-> All examples below are illustrative. Adapt every example to the active
-> project and replace it with real, user-confirmed content.
+> Text in braces and every line marked `(Illustrative: ...)` are examples only.
+> Adapt them to the active project and replace them with real, user-confirmed
+> content. Never include secrets, tokens, passwords, or raw stack traces.
 
 ```markdown
 ## Objective

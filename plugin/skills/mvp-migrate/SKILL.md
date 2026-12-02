@@ -5,7 +5,26 @@ description: Safely migrates an existing web application repository to the fulls
 
 # MVP Architecture Migration Workflow
 
-Use this skill when migrating an existing project repository to the `fullstack-mvp` architecture. Follow every phase in order, respect `discuss-before-edit`, and never perform destructive schema or data changes against live databases.
+Use this skill when migrating an existing project repository to the `fullstack-mvp` architecture. Follow every phase in order.
+
+## Explicit Invariants
+
+- NEVER edit code in Phase 1, and NEVER move past a phase gate without explicit user approval (`discuss-before-edit`).
+- NEVER perform destructive schema or data changes against live databases. Migrations are additive, idempotent, and preceded by a staging and production backup.
+- NEVER lose existing behavior: every existing route, role permission, and business workflow keeps 100% parity.
+- NEVER use the `service_role` key in the session bridge.
+- NEVER ask for, print, or store secrets in chat. Secrets go through the user's own terminal (`setup:*` scripts) or `stdin`.
+- NEVER use a Cloudflare User API Token for CI/CD. `CLOUDFLARE_API_TOKEN` is an Account API Token.
+- ALWAYS read the repo's actual local web port from `apps/web/vite.config.ts` or `WEB_ORIGIN` before stating Supabase Site URL and Redirect URLs. Never assume one.
+- ALWAYS format each Human-Only Checklist item with: status label, target file or CLI command, exact official dashboard path, gotchas, official docs link, truthful verification, and one closing completion signal for the whole checklist.
+- ALWAYS end Phase 1 by recommending `/strategy-handoff-breakdown` once the audit and decisions are approved.
+
+## Adaptive Principles
+
+- Fit the target architecture to what the audit finds. Keep the repo's package manager, brand, and shell unless the user chooses otherwise.
+- Record only cross-cutting or hard-to-reverse migration decisions as ADRs.
+- Verify third-party and vendor behavior against official documentation before writing code or setup steps.
+- Branch names, preset codes, ports, wave layouts, and secret lists in this skill are illustrative only. Adapt them to the active project, except where an Explicit Invariant says otherwise.
 
 ## Phase 1: Audit & Gap Matrix (Read-Only — No Code Edits)
 
@@ -19,8 +38,8 @@ Use this skill when migrating an existing project repository to the `fullstack-m
    - **Feature Inventory:** list every existing route, role permission, and business workflow that must retain 100% parity after migration.
    - **Initial ADRs (`docs/adr/`):** record any cross-cutting or hard-to-reverse migration decisions (such as auth/session cutover, persistence/RLS changes, or shell/layout adaptation) so target invariants stay explicit without locking the repository to a single app archetype.
 3. Confirm key migration decisions with the user before writing code:
-   - **Migration strategy:** in-place on a feature branch (e.g., `refactor/mvp-architecture` from `staging`) vs side-by-side fresh scaffold with module-by-module porting.
-   - **Visual theme:** preserve the existing brand/design system or apply a `shadcn/ui` preset (default `b3Z4MR346a` or custom from `https://ui.shadcn.com/create`).
+   - **Migration strategy:** in-place on a feature branch (for example, illustrative: `refactor/mvp-architecture` from `staging`) vs side-by-side fresh scaffold with module-by-module porting.
+   - **Visual theme:** preserve the existing brand/design system or apply a `shadcn/ui` preset (the starter's active preset in `.agents/rules/project-context.md`, or a custom one from `https://ui.shadcn.com/create`).
    - **Package manager:** keep the repo's current package manager (`bun`, `pnpm`, or `npm`) or migrate to `bun`.
 4. **Mandatory Closing Recommendation:** Once the audit and migration decisions are approved, conclude by explicitly recommending `/strategy-handoff-breakdown` to split the migration into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-mvp-migration/`.
 
@@ -38,7 +57,7 @@ Before migrating features against live staging:
 
 ## Phase 3: Migration Breakdown (`/strategy-handoff-breakdown`)
 
-Break the approved migration plan into atomic, wave-ordered task files with disjoint file ownership:
+Break the approved migration plan into atomic, wave-ordered task files with disjoint file ownership. The wave layout below is illustrative only, so adapt it to the audit's findings:
 
 - **Wave 1 — Workspace & Tooling:** align package manager, `oxlint`, `prettier`, `scripts/lint-tailwind.mjs`, `packages/shared` (`zod/v4-mini`, subpath exports), and `.agents/rules/project-context.md`.
 - **Wave 2 — Additive Database & Storage:** write idempotent additive SQL migrations (RLS, `audit_logs`, profile/avatar columns if missing), register them in Drizzle `_journal.json`, and wire Cloudflare R2 + lossy WebP compression.
