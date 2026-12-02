@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
+  extractWranglerMeta,
   inspectCloudflareSetupState,
   parseWranglerAuthList,
   parseWranglerWhoami,
@@ -102,6 +103,42 @@ describe('template/scripts/setup-cloudflare.mjs', () => {
     assert.equal(warned.find((i) => i.area === 'wrangler auth')?.status, 'missing')
     assert.equal(warned.find((i) => i.area === 'auth profiles')?.status, 'warn')
     assert.equal(warned.find((i) => i.area === 'apps/api/wrangler.jsonc')?.status, 'warn')
+  })
+
+  it('reads Hyperdrive ID from env.staging and avoids false setup:staging warnings', () => {
+    const config = (stagingId) => `{
+  "name": "demo-api",
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+  "env": {
+    "staging": {
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "${stagingId}" }],
+    },
+  },
+}`
+    const meta = extractWranglerMeta(config('0123456789abcdef0123456789abcdef'))
+    assert.equal(meta.workerName, 'demo-api')
+    assert.equal(meta.hasStagingEnv, true)
+    assert.equal(meta.hyperdriveId, '0123456789abcdef0123456789abcdef')
+
+    const configured = inspectCloudflareSetupState({
+      whoamiOutput: SAMPLE_WHOAMI_OK,
+      authListOutput: SAMPLE_AUTH_LIST_TABLE,
+      wranglerConfigContent: config('0123456789abcdef0123456789abcdef'),
+    })
+    assert.equal(configured.find((i) => i.area === 'apps/api/wrangler.jsonc')?.status, 'ok')
+
+    const pending = inspectCloudflareSetupState({
+      whoamiOutput: SAMPLE_WHOAMI_OK,
+      authListOutput: SAMPLE_AUTH_LIST_TABLE,
+      wranglerConfigContent: config('REPLACE_WITH_STAGING_HYPERDRIVE_ID'),
+    })
+    assert.equal(pending.find((i) => i.area === 'apps/api/wrangler.jsonc')?.status, 'warn')
+
+    const legacy = extractWranglerMeta(
+      '{"name":"demo-api","hyperdrive":[{"id":"0123456789abcdef0123456789abcdef"}]}',
+    )
+    assert.equal(legacy.hasStagingEnv, false)
+    assert.equal(legacy.hyperdriveId, '0123456789abcdef0123456789abcdef')
   })
 
   it('withCanonicalTty restores canonical mode so interactive child prompts accept Enter (Node & Bun)', (t) => {
