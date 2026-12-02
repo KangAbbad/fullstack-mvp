@@ -116,6 +116,15 @@ describe('rules/AGENTS.md constraints', () => {
       assert.ok(existsSync(skillFile), `Referenced skill missing: skills/${skillDir}/SKILL.md`)
     }
   })
+
+  it('includes ADR, Principle-First SOP, and Docs & Phrasing Verification Gate rules', () => {
+    const content = readFileSync(agentsPath, 'utf8')
+    assert.match(content, /Architecture Decision Records \(ADR\)/)
+    assert.match(content, /docs\/adr\//)
+    assert.match(content, /Principle-First SOP Authoring/)
+    assert.match(content, /Docs & Phrasing Verification Gate/)
+    assert.match(content, /lint:docs/)
+  })
 })
 
 describe('skills/ frontmatter integrity', () => {

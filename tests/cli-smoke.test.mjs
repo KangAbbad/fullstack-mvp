@@ -294,4 +294,98 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       `Expected antislop install URL in stdout:\n${res.stdout}`
     )
   })
+
+  it('defaults to locale=id and type=dashboard when preset flags are omitted', () => {
+    const work = makeTempDir('fms-preset-default-')
+    const targetDir = join(work, 'demo-default-preset')
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: { ...process.env, STARTER_SKIP_INSTALL: '1' },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+
+    const rootEnv = readFileSync(join(targetDir, '.env.example'), 'utf8')
+    assert.match(rootEnv, /^VITE_APP_LOCALE=id-ID$/m)
+    assert.match(rootEnv, /^VITE_APP_TIMEZONE=Asia\/Jakarta$/m)
+    assert.match(rootEnv, /^APP_LOCALE=id-ID$/m)
+    assert.match(rootEnv, /^APP_TIMEZONE=Asia\/Jakarta$/m)
+
+    const webEnv = readFileSync(join(targetDir, 'apps/web/.env.example'), 'utf8')
+    assert.match(webEnv, /^VITE_APP_LOCALE=id-ID$/m)
+    assert.match(webEnv, /^VITE_APP_TIMEZONE=Asia\/Jakarta$/m)
+
+    const apiEnv = readFileSync(join(targetDir, 'apps/api/.env.example'), 'utf8')
+    assert.match(apiEnv, /^APP_LOCALE=id-ID$/m)
+    assert.match(apiEnv, /^APP_TIMEZONE=Asia\/Jakarta$/m)
+
+    const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
+    assert.match(projectContext, /`type=dashboard`, `locale=id` \(`id-ID`, `Asia\/Jakarta`\)/)
+
+    assert.match(res.stdout, /Starter preset configured \(type: dashboard, locale: id → id-ID \/ Asia\/Jakarta\)/)
+    assert.match(res.stdout, /Tipe starter: dashboard \| Locale: id \(id-ID, Asia\/Jakarta\)/)
+  })
+
+  it('applies --locale en and --type saas to env templates, project context, and starter prompt', () => {
+    const work = makeTempDir('fms-preset-en-saas-')
+    const targetDir = join(work, 'demo-en-saas')
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun', '--locale', 'en', '--type=saas'],
+      {
+        cwd: work,
+        env: { ...process.env, STARTER_SKIP_INSTALL: '1' },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+
+    const rootEnv = readFileSync(join(targetDir, '.env.example'), 'utf8')
+    assert.match(rootEnv, /^VITE_APP_LOCALE=en-US$/m)
+    assert.match(rootEnv, /^VITE_APP_TIMEZONE=UTC$/m)
+    assert.match(rootEnv, /^APP_LOCALE=en-US$/m)
+    assert.match(rootEnv, /^APP_TIMEZONE=UTC$/m)
+
+    const webEnv = readFileSync(join(targetDir, 'apps/web/.env.example'), 'utf8')
+    assert.match(webEnv, /^VITE_APP_LOCALE=en-US$/m)
+    assert.match(webEnv, /^VITE_APP_TIMEZONE=UTC$/m)
+
+    const apiEnv = readFileSync(join(targetDir, 'apps/api/.env.example'), 'utf8')
+    assert.match(apiEnv, /^APP_LOCALE=en-US$/m)
+    assert.match(apiEnv, /^APP_TIMEZONE=UTC$/m)
+
+    const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
+    assert.match(projectContext, /`type=saas`, `locale=en` \(`en-US`, `UTC`\)/)
+
+    assert.match(res.stdout, /Starter preset configured \(type: saas, locale: en → en-US \/ UTC\)/)
+    assert.match(res.stdout, /Tipe starter: saas \| Locale: en \(en-US, UTC\)/)
+  })
+
+  it('rejects unsupported --locale and --type values with exit code 1', () => {
+    const work = makeTempDir('fms-preset-invalid-')
+
+    const badLocale = spawnSync(
+      process.execPath,
+      [CLI_PATH, join(work, 'bad-locale'), '--yes', '--no-global-mcp', '--locale', 'fr'],
+      { cwd: work, env: { ...process.env, STARTER_SKIP_INSTALL: '1' }, encoding: 'utf8' }
+    )
+    assert.equal(badLocale.status, 1)
+    assert.match(badLocale.stderr, /Unsupported locale "fr"/)
+
+    const badType = spawnSync(
+      process.execPath,
+      [CLI_PATH, join(work, 'bad-type'), '--yes', '--no-global-mcp', '--type', 'blog'],
+      { cwd: work, env: { ...process.env, STARTER_SKIP_INSTALL: '1' }, encoding: 'utf8' }
+    )
+    assert.equal(badType.status, 1)
+    assert.match(badType.stderr, /Unsupported starter type "blog"/)
+  })
 })
