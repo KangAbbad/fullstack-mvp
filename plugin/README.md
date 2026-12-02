@@ -19,7 +19,7 @@ mkdir -p ~/.gemini/config/plugins
 ln -sfn "$(pwd)/plugin" ~/.gemini/config/plugins/fullstack-mvp-kit
 ```
 
-*(Recommended companion plugin: [`antislop`](https://github.com/antislop-ai/antislop) installed separately so skill names stay cleanly separated.)*
+**Required companion plugin:** [`antislop`](https://github.com/miqdadbadjuber/anti-slop) is a required companion plugin installed automatically alongside `fullstack-mvp-kit` by the `fullstack-mvp` CLI (or manually via `agy plugin install https://github.com/miqdadbadjuber/anti-slop`) so skill names stay cleanly separated.
 
 ## What Is Included
 
