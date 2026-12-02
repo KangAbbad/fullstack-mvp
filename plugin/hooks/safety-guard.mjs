@@ -46,7 +46,35 @@ function checkCommand(commandLine, cwd) {
     }
   }
 
-  // 3. Guard direct git push to main (hard deny when staging branch exists; force_ask otherwise)
+  // 3. Block deleting main or staging branches (locally or remotely)
+  const deletesLocalProtectedBranch =
+    /\bgit\s+branch\b[^;&|\n]*(?:\s+-d\b|\s+-D\b|\s+--delete\b)[^;&|\n]*\s+(?:main|staging)(?=\s|$|[;&|])/.test(
+      cleaned,
+    )
+  const deletesRemoteProtectedBranchByFlag =
+    /\bgit\s+push\b[^;&|\n]*(?:\s+--delete\b|\s+-d\b)[^;&|\n]*\s+(?:refs\/heads\/)?(?:main|staging)(?=\s|$|[;&|])/.test(
+      cleaned,
+    )
+  const deletesRemoteProtectedBranchByRefspec =
+    /\bgit\s+push\b[^;&|\n]*\s+:(?:refs\/heads\/)?(?:main|staging)(?=\s|$|[;&|])/.test(cleaned)
+  const deletesProtectedBranchViaGhApi =
+    /\bgh\s+api\b[^;&|\n]*(?:--method(?:\s+|=)DELETE\b|-X\s*DELETE\b)[^;&|\n]*git\/refs\/heads\/(?:main|staging)(?=\s|$|[;&|])/.test(
+      cleaned,
+    )
+  if (
+    deletesLocalProtectedBranch ||
+    deletesRemoteProtectedBranchByFlag ||
+    deletesRemoteProtectedBranchByRefspec ||
+    deletesProtectedBranchViaGhApi
+  ) {
+    return {
+      decision: 'deny',
+      reason:
+        'Blocked by safety-guard hook: never delete `main` or `staging` branches (locally or remotely).',
+    }
+  }
+
+  // 4. Guard direct git push to main (hard deny when staging branch exists; force_ask otherwise)
   if (
     /\bgit\s+push\b[^;&|\n]*(\s+main(?=\s|$|[;&|])|:main(?=\s|$|[;&|]))/.test(cleaned) &&
     !/\bgit\s+push\b[^;&|\n]*--delete\b/.test(cleaned)
