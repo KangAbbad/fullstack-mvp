@@ -54,15 +54,30 @@ The CLI automatically detects your package manager from the invoking command (`b
    - **Antigravity IDE:** Open **Additional Options (`...`) → MCP Servers → Manage MCP Servers**.
 3. Paste the starter prompt printed at the end of the CLI and describe your app idea. The bundled `mvp-bootstrap` skill will adapt the routing/layout to your app type, then guide brainstorming, `/strategy-handoff-breakdown`, `/swarm` execution, live staging verification, and production release.
 
+### Step 4: Configure Environment & Run Locally
+
+Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)):
+
+```bash
+cd my-app
+bun run setup:staging   # Recommended: local + remote staging
+bun run setup:check     # Verify local config
+bun run dev             # Web (:3760) + API (:3761)
+```
+
+For offline Docker development, run `supabase start && bun run db:migrate && bun run dev`. To run browser smoke E2E tests, install Chromium once (`bunx playwright install chromium`) and run `bun run test:e2e`.
+
 ## Included Modules (Batteries-Included)
 
 - **Multi-Tenant Organizations & RBAC (`owner`, `admin`, `viewer`)** with PostgreSQL Row-Level Security
-- **Authentication & SSR Bridge:** Supabase Auth (`ES256` JWKS) + `HttpOnly` cookie session bridge + non-blocking SSR prefetch
+- **Authentication & SSR Bridge:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) + `HttpOnly` cookie session bridge + non-blocking SSR prefetch
 - **User Management (`/settings/users`):** Owner-only full CRUD via atomic PostgreSQL transactions (no `service_role` key)
 - **User Profile & Avatars (`/profile`):** 15 WebP preset avatars (random default on signup) + custom R2 avatar upload + password change
 - **Activity / Audit Log (`/settings/audit-logs`):** Owner-only paginated actor tracking for create/update/delete mutations
+- **API Hardening & Patterns:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health/ready` DB readiness check, transactional `Mailer` (Resend + console fallback), and Cloudflare Cron `scheduled()` entry point
 - **Cloudflare R2 Storage + Lossy WebP Compression:** Client-side and server-side WebP compression (2 MB limit, 3 files per record)
-- **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, optional `sidebar-07` authenticated shell, and layout-matched skeletons.
+- **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, global `errorComponent` + Legend State `Toaster`, centralized locale/timezone config, and layout-matched skeletons
+- **Built-In Governance & QA:** Lightweight ADR system (`docs/adr/`), CI/CD staging auto-deploy + DB migration guard, and Playwright smoke E2E suite (`test:e2e`)
 
 ## Architecture
 
