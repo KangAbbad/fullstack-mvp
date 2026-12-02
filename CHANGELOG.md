@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.6-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.5-beta.2...v0.1.6-beta.2) (2026-12-02)
+
+
+### Features
+
+* import fullstack-mvp-kit into plugin/ via git subtree (Refs [#45](https://github.com/KangAbbad/fullstack-mvp/issues/45)) ([8222866](https://github.com/KangAbbad/fullstack-mvp/commit/82228669ffcf5b06b297ae1fe860ec491d0524cf))
+* rename monorepo package, CLI, and docs to fullstack-mvp (Phase 2) ([3f37dab](https://github.com/KangAbbad/fullstack-mvp/commit/3f37dab1a4a56067fd472d3409b9179d300b86b8))
+* rename package, CLI banner, and plugin install URL to fullstack-mvp (Refs [#47](https://github.com/KangAbbad/fullstack-mvp/issues/47)) ([1e4d062](https://github.com/KangAbbad/fullstack-mvp/commit/1e4d062aaeeb383c4bc2d262878030b2118fcad2))
+* unify fullstack-mvp-kit into plugin/ monorepo (Phase 1) ([6d39b76](https://github.com/KangAbbad/fullstack-mvp/commit/6d39b76e13eed5fed85d5a25927559e7c7d6456a))
+
 ## [0.1.5-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.4-beta.2...v0.1.5-beta.2) (2026-12-02)
 
 
