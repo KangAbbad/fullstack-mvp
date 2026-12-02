@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.5-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.4-beta.2...v0.1.5-beta.2) (2026-12-02)
+
+
+### Features
+
+* automate main and staging branch protection ruleset in setup-github CLI ([#42](https://github.com/KangAbbad/fullstack-mvp-starter/issues/42)) ([0fe38f6](https://github.com/KangAbbad/fullstack-mvp-starter/commit/0fe38f6ae3517f793a56db24c782390a81e534c9)), closes [#41](https://github.com/KangAbbad/fullstack-mvp-starter/issues/41)
+* release branch protection ruleset automation to main ([81188e9](https://github.com/KangAbbad/fullstack-mvp-starter/commit/81188e97f90ac6950d7a2b9340366ed20539a186))
+
 ## [0.1.4-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.3-beta.2...v0.1.4-beta.2) (2026-12-02)
 
 
