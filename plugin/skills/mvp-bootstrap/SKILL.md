@@ -39,7 +39,7 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
    - **Never leave a manual step hanging (Next Action & Verification):** Always state how the user verifies the manual step succeeded and exactly what to do or reply next (e.g., _"After completing this, reply 'done' so I can run `<pm> run setup:check` and proceed to..."_).
    - Core items to cover:
      - Supabase Staging/Production projects + MCP OAuth (`Customizations → Installed → MCP Servers → Authenticate`).
-     - Supabase Auth settings (`Authentication → Sign In / Providers` & `URL Configuration` for Site URL / Redirect URLs).
+     - Supabase Auth settings (`Authentication → Sign In / Providers` to verify `Email` is enabled, and `Authentication → URL Configuration`): always read the actual local web port from `apps/web/vite.config.ts` / `WEB_ORIGIN` (starter default `http://localhost:3760`, never guess generic Vite `:5173`) and list exact **Site URL** (`http://localhost:<port>` for staging/local, production URL for prod) and **Redirect URLs** (`http://localhost:<port>/**`, plus any staging preview or production callback URLs) with the official docs link (`https://supabase.com/docs/guides/auth/redirect-urls`).
      - Staging **Session Pooler (`:5432`)** URI + DB password and Cloudflare **Hyperdrive Configuration ID** (automated together via `<pm> run setup:staging`, or manually in `apps/api/.dev.vars`, `apps/api/.env.local`, and `apps/api/wrangler.jsonc`).
      - Any project-specific third-party API tokens (with exact dashboard menu path + official docs URL).
 5. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-<slug>-stg` MCP and ensure Cloudflare R2 private upload buckets exist (via `cloudflare-<slug>` MCP or `setup:staging`).
