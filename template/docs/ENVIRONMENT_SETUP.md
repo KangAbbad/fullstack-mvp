@@ -21,6 +21,9 @@ __PACKAGE_MANAGER__ run setup:prod
 
 # Verifikasi kesiapan lokal (read-only, tidak mencetak nilai secret)
 __PACKAGE_MANAGER__ run setup:check
+
+# Setup GitHub SSH key (default / multi-akun), full-access `gh auth`, dan remote `origin`
+__PACKAGE_MANAGER__ run setup:github
 ```
 
 Langkah manual di bawah tetap disediakan sebagai referensi/fallback apabila Anda ingin mengatur salah satu bagian lewat dashboard.
