@@ -26,6 +26,7 @@ export const FULL_ACCESS_SCOPES = [
 ]
 
 export const DEFAULT_RULESET_NAME = 'Protect main & staging'
+export const DEFAULT_NO_DELETE_RULESET_NAME = 'Prevent deletion of main & staging'
 
 const C = {
   reset: '\x1b[0m',
@@ -336,6 +337,28 @@ export function buildRepositorySettingsPayload() {
 }
 
 /**
+ * Build zero-bypass GitHub Repository Ruleset payload to forbid deleting `main` & `staging`.
+ */
+export function buildNoDeleteRulesetPayload({
+  name = DEFAULT_NO_DELETE_RULESET_NAME,
+  branches = ['main', 'staging'],
+} = {}) {
+  return {
+    name,
+    target: 'branch',
+    enforcement: 'active',
+    conditions: {
+      ref_name: {
+        include: branches.map((b) => (b.startsWith('refs/heads/') ? b : `refs/heads/${b}`)),
+        exclude: [],
+      },
+    },
+    bypass_actors: [],
+    rules: [{ type: 'deletion' }],
+  }
+}
+
+/**
  * Build best-practice GitHub Repository Ruleset payload for `main` & `staging`.
  */
 export function buildBranchProtectionRulesetPayload({
@@ -499,41 +522,8 @@ function applyRepositoryBranchCleanupSettings(rootDir, { owner, repo }) {
   return { status: 'updated', message: '' }
 }
 
-function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
-  const listRes = runCmd(
-    'gh',
-    [
-      'api',
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      `/repos/${owner}/${repo}/rulesets`,
-    ],
-    { cwd: rootDir },
-  )
-
-  if (listRes.status !== 0) {
-    const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
-    if (classifyRulesetApiError(errText) === 'plan_restricted') {
-      console.log(
-        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
-      )
-      return { status: 'skipped_plan', message: errText }
-    }
-    return { status: 'error', message: errText }
-  }
-
-  let existingRulesets = []
-  try {
-    const parsed = JSON.parse(listRes.stdout || '[]')
-    if (Array.isArray(parsed)) existingRulesets = parsed
-  } catch {
-    existingRulesets = []
-  }
-
-  const existing = existingRulesets.find((r) => r?.name === DEFAULT_RULESET_NAME)
-  const payload = buildBranchProtectionRulesetPayload({ ciCheckContexts })
+function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, payload, detail }) {
+  const existing = existingRulesets.find((r) => r?.name === payload.name)
   const method = existing ? 'PUT' : 'POST'
   const endpoint = existing
     ? `/repos/${owner}/${repo}/rulesets/${existing.id}`
@@ -569,9 +559,63 @@ function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = 
 
   const status = existing ? 'updated' : 'created'
   console.log(
-    `${C.green}Ruleset ${status}:${C.reset} "${DEFAULT_RULESET_NAME}" on ${owner}/${repo} (CI checks: ${ciCheckContexts.length > 0 ? ciCheckContexts.join(', ') : 'none'})`,
+    `${C.green}Ruleset ${status}:${C.reset} "${payload.name}" on ${owner}/${repo}${detail}`,
   )
   return { status, message: '' }
+}
+
+function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
+  const listRes = runCmd(
+    'gh',
+    [
+      'api',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      `/repos/${owner}/${repo}/rulesets`,
+    ],
+    { cwd: rootDir },
+  )
+
+  if (listRes.status !== 0) {
+    const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
+    if (classifyRulesetApiError(errText) === 'plan_restricted') {
+      console.log(
+        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+      )
+      return { status: 'skipped_plan', message: errText }
+    }
+    return { status: 'error', message: errText }
+  }
+
+  let existingRulesets = []
+  try {
+    const parsed = JSON.parse(listRes.stdout || '[]')
+    if (Array.isArray(parsed)) existingRulesets = parsed
+  } catch {
+    existingRulesets = []
+  }
+
+  const noDeleteRes = upsertRepositoryRuleset(rootDir, {
+    owner,
+    repo,
+    existingRulesets,
+    payload: buildNoDeleteRulesetPayload(),
+    detail: ' (zero-bypass deletion lock)',
+  })
+  if (noDeleteRes.status !== 'created' && noDeleteRes.status !== 'updated') {
+    return noDeleteRes
+  }
+
+  const ciDetail = ` (CI checks: ${ciCheckContexts.length > 0 ? ciCheckContexts.join(', ') : 'none'})`
+  return upsertRepositoryRuleset(rootDir, {
+    owner,
+    repo,
+    existingRulesets,
+    payload: buildBranchProtectionRulesetPayload({ ciCheckContexts }),
+    detail: ciDetail,
+  })
 }
 
 function getGhStatusOutput() {
