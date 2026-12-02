@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.8-beta.2...v0.1.9-beta.2) (2026-12-02)
+
+
+### Features
+
+* **cli:** add --help flag and complete CLI options documentation ([#77](https://github.com/KangAbbad/fullstack-mvp/issues/77)) ([6098f57](https://github.com/KangAbbad/fullstack-mvp/commit/6098f5776c3506738f4b9de85e8bd4c67460f615))
+* **cli:** publish --help flag and complete CLI options documentation ([834b80b](https://github.com/KangAbbad/fullstack-mvp/commit/834b80b23e94f955ba753be824c81014dd44ef5b))
+
 ## [0.1.8-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.7-beta.2...v0.1.8-beta.2) (2026-12-02)
 
 
