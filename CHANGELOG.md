@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.1.5-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.4-beta.2...v0.1.5-beta.2) (2026-12-02)
+
+
+### Features
+
+* automate main and staging branch protection ruleset in setup-github CLI ([#42](https://github.com/KangAbbad/fullstack-mvp-starter/issues/42)) ([0fe38f6](https://github.com/KangAbbad/fullstack-mvp-starter/commit/0fe38f6ae3517f793a56db24c782390a81e534c9)), closes [#41](https://github.com/KangAbbad/fullstack-mvp-starter/issues/41)
+* release branch protection ruleset automation to main ([81188e9](https://github.com/KangAbbad/fullstack-mvp-starter/commit/81188e97f90ac6950d7a2b9340366ed20539a186))
+
+## [0.1.4-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.3-beta.2...v0.1.4-beta.2) (2026-12-02)
+
+
+### Features
+
+* add self-service setup-cloudflare CLI for Wrangler auth profiles ([#39](https://github.com/KangAbbad/fullstack-mvp-starter/issues/39)) ([7f1d9db](https://github.com/KangAbbad/fullstack-mvp-starter/commit/7f1d9dbffdf68238fd1a951a73ad1242edb67252)), closes [#38](https://github.com/KangAbbad/fullstack-mvp-starter/issues/38)
+* add self-service setup-github CLI for SSH and full-access gh auth ([#35](https://github.com/KangAbbad/fullstack-mvp-starter/issues/35)) ([c7ae7f4](https://github.com/KangAbbad/fullstack-mvp-starter/commit/c7ae7f4863e3bf8c19f801ffc2a31be14a27bd21)), closes [#34](https://github.com/KangAbbad/fullstack-mvp-starter/issues/34)
+* release self-service setup-cloudflare CLI to main ([be11318](https://github.com/KangAbbad/fullstack-mvp-starter/commit/be1131872c810f33f9268e89502c66aa0a937701))
+* release self-service setup-github CLI to main ([546c77d](https://github.com/KangAbbad/fullstack-mvp-starter/commit/546c77d7346c3688111811ec48b3d02585761cc0))
+
+## [0.1.3-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.2-beta.2...v0.1.3-beta.2) (2026-12-01)
+
+
+### Features
+
+* add self-service setup-infra CLI for staging and prod ([#31](https://github.com/KangAbbad/fullstack-mvp-starter/issues/31)) ([cc46e88](https://github.com/KangAbbad/fullstack-mvp-starter/commit/cc46e885a1ba081d81696da441e4d82dcf2b96de)), closes [#30](https://github.com/KangAbbad/fullstack-mvp-starter/issues/30)
+* release self-service setup-infra CLI to main ([bbd64ce](https://github.com/KangAbbad/fullstack-mvp-starter/commit/bbd64cec62528a920cce13972c819a8eda50c206))
+
 ## [0.1.2-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.1-beta.2...v0.1.2-beta.2) (2026-12-01)
 
 
