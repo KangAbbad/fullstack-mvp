@@ -1,11 +1,18 @@
 # fullstack-mvp-kit
 
-Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp-starter](https://github.com/KangAbbad/fullstack-mvp-starter) and fullstack web MVPs.
+Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp-starter](https://github.com/KangAbbad/fullstack-mvp-starter) and fullstack web MVPs. This plugin now lives in [`plugin/`](https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin) inside the `fullstack-mvp-starter` monorepo.
 
 ## Install
 
+Clone [`fullstack-mvp-starter`](https://github.com/KangAbbad/fullstack-mvp-starter) (plugin source at [`https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin`](https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin)) and install or symlink from `./plugin`:
+
 ```bash
-agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit
+# Install from ./plugin
+agy plugin install ./plugin
+
+# Or symlink ./plugin for live local development
+mkdir -p ~/.gemini/config/plugins
+ln -sfn "$(pwd)/plugin" ~/.gemini/config/plugins/fullstack-mvp-kit
 ```
 
 *(Recommended companion plugin: [`antislop`](https://github.com/antislop-ai/antislop) installed separately so skill names stay cleanly separated.)*
