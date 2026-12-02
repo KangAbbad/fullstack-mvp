@@ -1,11 +1,11 @@
 ---
 name: mvp-migrate
-description: Safely migrates an existing web application repository to the fullstack-mvp-starter architecture (React 19, TanStack Start, Hono, Drizzle modular repositories, Cloudflare Workers + Hyperdrive + R2, Supabase Auth ES256 JWKS + RLS, shadcn/ui, Zero CLS, and CI/CD). Guides gap auditing, non-destructive data preservation, repo-scoped MCP setup, /strategy-handoff-breakdown, /swarm parallel execution, feature parity checks, and production cutover.
+description: Safely migrates an existing web application repository to the fullstack-mvp architecture (React 19, TanStack Start, Hono, Drizzle modular repositories, Cloudflare Workers + Hyperdrive + R2, Supabase Auth ES256 JWKS + RLS, shadcn/ui, Zero CLS, and CI/CD). Guides gap auditing, non-destructive data preservation, repo-scoped MCP setup, /strategy-handoff-breakdown, /swarm parallel execution, feature parity checks, and production cutover.
 ---
 
 # MVP Architecture Migration Workflow
 
-Use this skill when migrating an existing project repository to the `fullstack-mvp-starter` architecture. Follow every phase in order, respect `discuss-before-edit`, and never perform destructive schema or data changes against live databases.
+Use this skill when migrating an existing project repository to the `fullstack-mvp` architecture. Follow every phase in order, respect `discuss-before-edit`, and never perform destructive schema or data changes against live databases.
 
 ## Phase 1: Audit & Gap Matrix (Read-Only — No Code Edits)
 
@@ -14,7 +14,7 @@ Use this skill when migrating an existing project repository to the `fullstack-m
    - Database schema, existing migrations, RLS coverage, auth mechanism, and file storage.
    - API layer, data-fetching patterns (flag bulk/client-side pagination), and shared validation contracts.
    - Frontend routing, UI library/design system, skeleton/CLS behavior, and CI/CD workflows.
-2. Produce a structured **Gap & Risk Matrix** comparing the current repository against the target `fullstack-mvp-starter` architecture, including:
+2. Produce a structured **Gap & Risk Matrix** comparing the current repository against the target `fullstack-mvp` architecture, including:
    - **Data Preservation Plan:** confirm all database migrations will be additive and non-destructive so existing production data and active sessions are never lost.
    - **Feature Inventory:** list every existing route, role permission, and business workflow that must retain 100% parity after migration.
 3. Confirm key migration decisions with the user before writing code:

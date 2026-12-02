@@ -1,17 +1,17 @@
-# fullstack-mvp-starter
+# fullstack-mvp
 
-App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, paired with the [fullstack-mvp-kit](https://github.com/KangAbbad/fullstack-mvp-kit) Antigravity Plugin (rules, skills, `tactile-design`, and deterministic safety hooks).
+App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, paired with the [fullstack-mvp-kit](https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin) Antigravity Plugin (rules, skills, `tactile-design`, and deterministic safety hooks).
 
 Suitable for any fullstack web application: SaaS products, marketplaces, public portals, internal tools, or admin dashboards.
 
-> **Note:** The `fullstack-mvp-kit` Antigravity plugin is now developed in [`plugin/`](./plugin) inside this monorepo (see [`plugin/README.md`](./plugin/README.md)).
+> **Note:** The `fullstack-mvp-kit` Antigravity plugin is developed in [`plugin/`](./plugin) inside this monorepo (see [`plugin/README.md`](./plugin/README.md)).
 
 ## Quick Start
 
 ### Step 0 (One-Time): Install the `fullstack-mvp-kit` Antigravity Plugin
 
 ```bash
-agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit
+agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
 ```
 
 *(Recommended companion plugin: `antislop` installed separately in Antigravity.)*
@@ -26,16 +26,16 @@ Pick your preferred package manager:
 
 ```bash
 # Bun (recommended)
-bunx github:KangAbbad/fullstack-mvp-starter my-app
+bunx github:KangAbbad/fullstack-mvp my-app
 
 # pnpm
-pnpm dlx github:KangAbbad/fullstack-mvp-starter my-app
+pnpm dlx github:KangAbbad/fullstack-mvp my-app
 
 # npm
-npx github:KangAbbad/fullstack-mvp-starter my-app
+npx github:KangAbbad/fullstack-mvp my-app
 ```
 
-*(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp-starter.git` instead of `github:...`.)*
+*(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)*
 
 The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`; override with `--pm bun|pnpm|npm`) and guides you through:
 - Optional custom `shadcn/ui` preset code (default `b3Z4MR346a`)

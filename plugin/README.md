@@ -1,10 +1,14 @@
 # fullstack-mvp-kit
 
-Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp-starter](https://github.com/KangAbbad/fullstack-mvp-starter) and fullstack web MVPs. This plugin now lives in [`plugin/`](https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin) inside the `fullstack-mvp-starter` monorepo.
+Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp](https://github.com/KangAbbad/fullstack-mvp) and fullstack web MVPs. This plugin lives in [`plugin/`](https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin) inside the `fullstack-mvp` monorepo.
 
 ## Install
 
-Clone [`fullstack-mvp-starter`](https://github.com/KangAbbad/fullstack-mvp-starter) (plugin source at [`https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin`](https://github.com/KangAbbad/fullstack-mvp-starter/tree/main/plugin)) and install or symlink from `./plugin`:
+```bash
+agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
+```
+
+Or from a local clone of [`fullstack-mvp`](https://github.com/KangAbbad/fullstack-mvp):
 
 ```bash
 # Install from ./plugin
