@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.12-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.11-beta.2...v0.1.12-beta.2) (2026-12-02)
+
+
+### Features
+
+* **sop:** add Docs-First Third-Party Integration Protocol and auto-detect custom env keys in setup:check ([#92](https://github.com/KangAbbad/fullstack-mvp/issues/92)) ([cc62ffb](https://github.com/KangAbbad/fullstack-mvp/commit/cc62ffb13c406c9d7290d97f9b02d60d367d1b64)), closes [#91](https://github.com/KangAbbad/fullstack-mvp/issues/91)
+
 ## [0.1.11-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.10-beta.2...v0.1.11-beta.2) (2026-12-02)
 
 
