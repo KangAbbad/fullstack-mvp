@@ -1,7 +1,7 @@
 # Task 09: Principle-First, Explicit Invariants, and Labeled Examples Audit
 
-- **Wave**: 2
-- **Depends On**: Task 04, Task 05, Task 08, Task 10
+- **Wave**: 3
+- **Depends On**: Task 04, Task 05, Task 08, Task 10, Task 11
 - **Status**: Todo
 
 ## Objective
@@ -18,7 +18,7 @@ Memperjelas pemisahan antara pernyataan prinsip yang adaptif, aturan eksplisit y
      - **Adaptive Principles (Goals & Why):** menjelaskan tujuan dan prinsip keputusan agar agent dapat beradaptasi ke domain mana pun.
      - **Labeled Illustrative Examples:** setiap contoh konkret wajib diberi penanda eksplisit *(for example / illustrative only, adapt to the active project)* agar tidak disalahartikan sebagai nilai tetap.
 - Terapkan *No-Op Test*: pangkas kalimat yang berulang agar konteks tetap ringkas dan tidak memicu *attention dilution*.
-- Task ini berjalan di Wave 2 setelah Task 04, Task 05, dan Task 08 selesai sehingga bebas konflik file dengan Wave 1 dan dapat berjalan paralel bersama Task 06.
+- Task ini berjalan di Wave 3 sebagai pass audit akhir setelah Task 04, Task 05, Task 08, Task 10, dan Task 11 selesai sehingga bebas konflik kepemilikan file.
 
 ## Owned Files
 
@@ -38,7 +38,7 @@ Only create or modify files listed here to keep parallel execution conflict-free
    - **Explicit Invariants (`MUST` / `NEVER`):** batas keamanan, kontrak data, perintah Git/CLI, dan *negative constraints*.
    - **Adaptive Principles:** tujuan dan alasan di balik keputusan untuk situasi kontekstual.
    - **Labeled Illustrative Examples:** contoh wajib ditandai sebagai ilustrasi yang harus diadaptasi ke proyek aktif untuk mencegah *template overfitting*.
-2. Audit `plugin/skills/strategy-handoff-breakdown/SKILL.md` dan `plugin/skills/strategy-handoff-breakdown/resources/overview-template.md` (hasil Task 08) agar section `ADR Impact Assessment` dan `Official Docs Verified` dinyatakan sebagai prinsip dan invariant lintas proyek, dengan setiap contoh format diberi label ilustratif secara eksplisit.
+2. Audit `plugin/skills/strategy-handoff-breakdown/SKILL.md` dan `plugin/skills/strategy-handoff-breakdown/resources/overview-template.md` (hasil Task 08 dan Task 11) agar section `ADR Impact Assessment`, `Official Docs Verified`, dan *Cross-Task Conflict Audit* dinyatakan sebagai prinsip dan invariant lintas proyek, dengan setiap contoh format diberi label ilustratif secara eksplisit.
 3. Audit `plugin/skills/mvp-bootstrap/SKILL.md`, `plugin/skills/mvp-migrate/SKILL.md` (hasil Task 04), serta `plugin/skills/session-handoff/SKILL.md` dan `plugin/skills/session-handoff/resources/prompt-template.md` (hasil Task 10) untuk memastikan aturan wajib dinyatakan secara eksplisit (tanpa asumsi tersembunyi), sedangkan contoh domain, perintah, atau teks diberi label ilustratif dan tidak mengikat ke satu aplikasi saja.
 4. Terapkan *No-Op Test* untuk memangkas pengulangan kalimat agar file tetap ringkas, lalu verifikasi dengan `node scripts/lint-docs.mjs` dan `npm run test:plugin`.
 

@@ -70,4 +70,8 @@ Diverifikasi pada `2026-12-03`:
 ### Wave 2 (After Wave 1)
 
 - [ ] [06-setup-infra-staging-secrets-and-tests.md](./06-setup-infra-staging-secrets-and-tests.md) - Perbarui `setup-infra.mjs` dan `setup-cloudflare.mjs` (`env.staging` Hyperdrive patch, isolasi R2 bucket, push staging secrets, `PROD_MIGRATE_DATABASE_URL`) dan unit test (Depends on: `01`, `02`)
-- [ ] [09-principle-first-implicit-explicit-sop-audit.md](./09-principle-first-implicit-explicit-sop-audit.md) - Audit dan perketat pemisahan prinsip adaptif, aturan eksplisit, dan contoh ilustratif berlabel di `AGENTS.md` dan skill (Depends on: `04`, `05`, `08`, `10`)
+- [ ] [11-handoff-cross-task-conflict-audit.md](./11-handoff-cross-task-conflict-audit.md) - Tambah langkah wajib Cross-Task Conflict & Semantic Audit di skill `strategy-handoff-breakdown` (Depends on: `08`)
+
+### Wave 3 (After Wave 2)
+
+- [ ] [09-principle-first-implicit-explicit-sop-audit.md](./09-principle-first-implicit-explicit-sop-audit.md) - Audit dan perketat pemisahan prinsip adaptif, aturan eksplisit, dan contoh ilustratif berlabel di `AGENTS.md` dan seluruh skill (Depends on: `04`, `05`, `08`, `10`, `11`)
