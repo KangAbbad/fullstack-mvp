@@ -12,9 +12,11 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import readline from 'node:readline'
+import { Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
 
-const PLACEHOLDER_PATTERN = /REPLACE_WITH_|__SUPABASE_|YOUR-PASSWORD|YOUR_PASSWORD/i
+const PLACEHOLDER_PATTERN =
+  /REPLACE_WITH_|__SUPABASE_|YOUR[-_ ]?(?:DATABASE[-_ ]?)?PASSWORD|\[YOUR[^\]]*PASSWORD\]/i
 
 const C = {
   reset: '\x1b[0m',
@@ -86,6 +88,63 @@ export function mergeEnvContent(existingContent, updates, headerComment = '') {
 }
 
 /**
+ * Detect whether a password string appears to already be URL-encoded (percent-encoded).
+ */
+export function isLikelyUrlEncoded(value) {
+  if (!value || !/%[0-9A-Fa-f]{2}/.test(value)) return false
+  try {
+    return decodeURIComponent(value) !== value
+  } catch {
+    return false
+  }
+}
+
+function isSafelyPercentEncoded(value) {
+  if (!value || !/%[0-9A-Fa-f]{2}/.test(value)) return false
+  if (/[@#?/:&\s[\]]/.test(value)) return false
+  if (/%(?![0-9A-Fa-f]{2})/.test(value)) return false
+  try {
+    decodeURIComponent(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function encodePasswordValue(password, alreadyEncoded = false) {
+  if (!alreadyEncoded) return encodeURIComponent(password)
+  if (isSafelyPercentEncoded(password)) return password
+  try {
+    return encodeURIComponent(decodeURIComponent(password))
+  } catch {
+    return encodeURIComponent(password)
+  }
+}
+
+/**
+ * Build CLI arguments for `wrangler hyperdrive create` with RLS-safe caching disabled.
+ */
+export function buildHyperdriveCreateArgs(configName, connectionString) {
+  return [
+    'hyperdrive',
+    'create',
+    configName,
+    `--connection-string=${connectionString}`,
+    '--caching-disabled',
+  ]
+}
+
+/**
+ * Classify `wrangler hyperdrive create` errors into credential errors vs other failures.
+ */
+export function classifyHyperdriveError(output) {
+  if (/\bcode:\s*2013\b|invalid database credentials/i.test(output || '')) {
+    return 'invalid_credentials'
+  }
+  return 'other'
+}
+
+/**
  * Build a valid PostgreSQL Session Pooler URI with URL-encoded password.
  */
 export function buildPostgresPoolerUri({
@@ -95,12 +154,16 @@ export function buildPostgresPoolerUri({
   password = '',
   port = '5432',
   database = 'postgres',
+  alreadyEncoded = false,
 }) {
-  const trimmedUri = rawUri.trim()
+  const trimmedUri = rawUri
+    .trim()
+    .replace(/^(['"])(.*)\1$/, '$2')
+    .trim()
 
   if (trimmedUri) {
     const match = trimmedUri.match(
-      /^(postgres(?:ql)?):\/\/([^:@/]+):([^@]*)@([^/?#]+)(\/[^?#]*)?(\?.*)?$/i,
+      /^(postgres(?:ql)?):\/\/([^:@/]+):(.*)@([^@/?#]+)(\/[^?#]*)?(\?.*)?$/i,
     )
     if (!match) {
       throw new Error(
@@ -108,15 +171,28 @@ export function buildPostgresPoolerUri({
       )
     }
     const [, scheme, user, uriPass, hostPort, dbPath = '/postgres', query = ''] = match
-    const effectivePass =
-      password !== ''
-        ? encodeURIComponent(password)
-        : uriPass.includes('%')
-          ? uriPass
-          : encodeURIComponent(uriPass)
 
-    if (!effectivePass || PLACEHOLDER_PATTERN.test(effectivePass)) {
-      throw new Error('Database password is missing or still contains a placeholder.')
+    let effectivePass
+    if (password !== '') {
+      if (PLACEHOLDER_PATTERN.test(password)) {
+        throw new Error('Database password is missing or still contains a placeholder.')
+      }
+      effectivePass = encodePasswordValue(password, alreadyEncoded)
+    } else {
+      let decodedUriPass = uriPass
+      try {
+        decodedUriPass = decodeURIComponent(uriPass)
+      } catch {
+        // Keep raw uriPass if not valid percent-encoding
+      }
+      if (
+        !uriPass ||
+        PLACEHOLDER_PATTERN.test(uriPass) ||
+        PLACEHOLDER_PATTERN.test(decodedUriPass)
+      ) {
+        throw new Error('Database password is missing or still contains a placeholder.')
+      }
+      effectivePass = isSafelyPercentEncoded(uriPass) ? uriPass : encodeURIComponent(uriPass)
     }
 
     const hostOnlyPort = hostPort.includes(':') ? hostPort : `${hostPort}:${port}`
@@ -134,10 +210,12 @@ export function buildPostgresPoolerUri({
   const host = poolerHost.trim()
   if (!ref) throw new Error('Supabase project ref is required.')
   if (!host) throw new Error('Supabase Session Pooler host is required.')
-  if (!password) throw new Error('Database password is required.')
+  if (!password || PLACEHOLDER_PATTERN.test(password)) {
+    throw new Error('Database password is required.')
+  }
 
   const cleanHost = host.replace(/^https?:\/\//, '').replace(/:\d+$/, '')
-  const encodedPassword = encodeURIComponent(password)
+  const encodedPassword = encodePasswordValue(password, alreadyEncoded)
   return {
     uri: `postgresql://postgres.${ref}:${encodedPassword}@${cleanHost}:${port}/${database}`,
     portWarning:
@@ -352,77 +430,105 @@ function writeEnvFile(absPath, updates, headerComment) {
   writeFileSync(absPath, next, 'utf8')
 }
 
-function createRl() {
-  return readline.createInterface({ input: process.stdin, output: process.stdout })
-}
+/**
+ * Create a single-readline prompter with a mutable stdout stream that masks
+ * secret input with `*` and strips bracketed-paste delimiters without closing/re-opening stdin.
+ */
+export function createPrompter() {
+  let muted = false
+  let secretPrompt = ''
+  let rl = null
 
-function promptText(rl, question, defaultValue = '') {
-  const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question}${suffix}: `, (answer) => {
-      resolveAnswer(answer.trim() || defaultValue)
-    })
-  })
-}
-
-function promptConfirm(rl, question, defaultYes = true) {
-  const hint = defaultYes ? 'Y/n' : 'y/N'
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
-      const normalized = answer.trim().toLowerCase()
-      if (!normalized) return resolveAnswer(defaultYes)
-      resolveAnswer(normalized === 'y' || normalized === 'yes')
-    })
-  })
-}
-
-function promptSecret(question) {
-  return new Promise((resolveAnswer) => {
-    if (!process.stdin.isTTY) {
-      const rl = createRl()
-      rl.question(`${question}: `, (answer) => {
-        rl.close()
-        resolveAnswer(answer.trim())
-      })
-      return
-    }
-
-    process.stdout.write(`${question}: `)
-    const stdin = process.stdin
-    const wasRaw = stdin.isRaw
-    stdin.setRawMode(true)
-    stdin.resume()
-    stdin.setEncoding('utf8')
-
-    let value = ''
-    const onData = (chunk) => {
-      for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') {
-          stdin.setRawMode(Boolean(wasRaw))
-          stdin.pause()
-          stdin.removeListener('data', onData)
-          process.stdout.write('\n')
-          resolveAnswer(value.trim())
-          return
-        }
-        if (ch === '\u0003') {
-          stdin.setRawMode(Boolean(wasRaw))
-          process.stdout.write('\n')
-          process.exit(130)
-        }
-        if (ch === '\u007f' || ch === '\b') {
-          if (value.length > 0) {
-            value = value.slice(0, -1)
-            process.stdout.write('\b \b')
-          }
-          continue
-        }
-        value += ch
-        process.stdout.write('*')
+  const mutableStdout = new Writable({
+    write(chunk, encoding, callback) {
+      if (muted) {
+        const cleanLine = (rl?.line ?? '').replaceAll('\x1b[200~', '').replaceAll('\x1b[201~', '')
+        const stars = '*'.repeat([...cleanLine].length)
+        process.stdout.write(`\r${secretPrompt}${stars}\x1b[K`)
+      } else {
+        process.stdout.write(chunk, encoding)
       }
-    }
-    stdin.on('data', onData)
+      callback()
+    },
   })
+
+  const ensureRl = () => {
+    if (!rl) {
+      rl = readline.createInterface({
+        input: process.stdin,
+        output: mutableStdout,
+        terminal: Boolean(process.stdin.isTTY),
+      })
+    }
+    return rl
+  }
+
+  return {
+    text(question, defaultValue = '') {
+      const activeRl = ensureRl()
+      muted = false
+      const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
+      return new Promise((resolveAnswer) => {
+        activeRl.question(`${question}${suffix}: `, (answer) => {
+          resolveAnswer(answer.trim() || defaultValue)
+        })
+      })
+    },
+    confirm(question, defaultYes = true) {
+      const activeRl = ensureRl()
+      muted = false
+      const hint = defaultYes ? 'Y/n' : 'y/N'
+      return new Promise((resolveAnswer) => {
+        activeRl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+          const normalized = answer.trim().toLowerCase()
+          if (!normalized) return resolveAnswer(defaultYes)
+          resolveAnswer(normalized === 'y' || normalized === 'yes')
+        })
+      })
+    },
+    secret(question) {
+      const activeRl = ensureRl()
+      return new Promise((resolveAnswer) => {
+        secretPrompt = `${question}: `
+        const isTTY = Boolean(process.stdin.isTTY)
+        if (isTTY) {
+          process.stdout.write(secretPrompt)
+          muted = true
+        }
+        activeRl.question(isTTY ? '' : secretPrompt, (answer) => {
+          const clean = answer
+            .replaceAll('\x1b[200~', '')
+            .replaceAll('\x1b[201~', '')
+            .replace(/[\r\n]+$/, '')
+          if (isTTY) {
+            const stars = '*'.repeat([...clean].length)
+            process.stdout.write(`\r${secretPrompt}${stars}\x1b[K\n`)
+            muted = false
+          }
+          secretPrompt = ''
+          resolveAnswer(clean)
+        })
+      })
+    },
+    close() {
+      if (rl) {
+        rl.close()
+        rl = null
+      }
+    },
+  }
+}
+
+/**
+ * Read a single secret from stdin without echoing plaintext characters.
+ */
+export async function promptSecret(question) {
+  const prompter = createPrompter()
+  try {
+    return await prompter.secret(question)
+  } finally {
+    prompter.close()
+  }
 }
 
 function resolveWranglerRunner(rootDir) {
@@ -484,6 +590,30 @@ function printCheckTable(checks) {
 // Command Handlers
 // ---------------------------------------------------------------------------
 
+async function resolvePasswordEncoding(prompter, password) {
+  if (!password || !isLikelyUrlEncoded(password)) return false
+  console.log(
+    `${C.yellow}Note:${C.reset} Password looks URL-encoded (e.g. %40). This CLI automatically URL-encodes raw passwords.`,
+  )
+  return prompter.confirm('Is this password already URL-encoded?', true)
+}
+
+function writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri }) {
+  for (const apiEnvRel of ['apps/api/.dev.vars', 'apps/api/.env.local']) {
+    writeEnvFile(
+      join(rootDir, apiEnvRel),
+      {
+        ENVIRONMENT: 'staging',
+        SUPABASE_URL: supabaseUrl,
+        DATABASE_URL: dbUri,
+        CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUri,
+        WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
+      },
+      'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
+    )
+  }
+}
+
 async function runStagingSetup(rootDir) {
   console.log(
     `\n${C.bold}${C.cyan}=== Self-Service Staging Setup (Human-Only Gate #1) ===${C.reset}`,
@@ -492,10 +622,9 @@ async function runStagingSetup(rootDir) {
     `${C.dim}Runs locally in your terminal. Passwords & tokens are masked and never printed.${C.reset}\n`,
   )
 
-  const rl = createRl()
+  const prompter = createPrompter()
   try {
-    const modeChoice = await promptText(
-      rl,
+    const modeChoice = await prompter.text(
       'Select local dev mode [1 = Local + Remote Staging (recommended), 2 = Local + Docker]',
       '1',
     )
@@ -514,10 +643,9 @@ async function runStagingSetup(rootDir) {
               publishableKey: '',
             }
 
-      const apiUrl = await promptText(rl, 'Local Supabase API URL', parsed.apiUrl)
-      const dbUrl = await promptText(rl, 'Local Supabase DB URL', parsed.dbUrl)
-      const pubKey = await promptText(
-        rl,
+      const apiUrl = await prompter.text('Local Supabase API URL', parsed.apiUrl)
+      const dbUrl = await prompter.text('Local Supabase DB URL', parsed.dbUrl)
+      const pubKey = await prompter.text(
         'Local Supabase Publishable Key (from `supabase status`)',
         parsed.publishableKey,
       )
@@ -566,8 +694,7 @@ async function runStagingSetup(rootDir) {
           ? existingApiExample.SUPABASE_URL
           : ''
 
-    const supabaseUrl = await promptText(
-      rl,
+    const supabaseUrl = await prompter.text(
       'Supabase Staging Project URL (https://<ref>.supabase.co)',
       defaultSupaUrl,
     )
@@ -576,25 +703,24 @@ async function runStagingSetup(rootDir) {
       !PLACEHOLDER_PATTERN.test(existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY)
         ? existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY
         : ''
-    const publishableKey = await promptText(
-      rl,
+    const publishableKey = await prompter.text(
       'Supabase Staging Publishable Key (sb_publishable_...)',
       defaultPubKey,
     )
 
     console.log(
-      `\n${C.dim}Tip: In Supabase Dashboard -> Connect -> Session pooler (:5432), copy the full URI (you can keep [YOUR-PASSWORD] as-is; the password prompt below will auto URL-encode it).${C.reset}`,
+      `\n${C.dim}Tip: In Supabase Dashboard -> Connect -> Session pooler (:5432), copy the full URI (you can keep [YOUR-PASSWORD] or [YOUR-DATABASE-PASSWORD] as-is; enter your raw password below without URL-encoding it).${C.reset}`,
     )
-    const rawPoolerUri = await promptText(rl, 'Supabase Staging Session Pooler URI (:5432)')
-    rl.pause()
-    const dbPassword = await promptSecret(
-      'Supabase Staging DB Password (masked; leave empty if already embedded in URI)',
+    let rawPoolerUri = await prompter.text('Supabase Staging Session Pooler URI (:5432)')
+    let dbPassword = await prompter.secret(
+      'Supabase Staging DB Password (masked; raw password, leave empty if embedded in URI)',
     )
-    rl.resume()
+    let alreadyEncoded = await resolvePasswordEncoding(prompter, dbPassword)
 
-    const { uri: dbUri, portWarning } = buildPostgresPoolerUri({
+    let { uri: dbUri, portWarning } = buildPostgresPoolerUri({
       rawUri: rawPoolerUri,
       password: dbPassword,
+      alreadyEncoded,
     })
     if (portWarning) {
       console.log(`${C.yellow}Warning:${C.reset} ${portWarning}`)
@@ -610,19 +736,7 @@ async function runStagingSetup(rootDir) {
       'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
     )
 
-    for (const apiEnvRel of ['apps/api/.dev.vars', 'apps/api/.env.local']) {
-      writeEnvFile(
-        join(rootDir, apiEnvRel),
-        {
-          ENVIRONMENT: 'staging',
-          SUPABASE_URL: supabaseUrl,
-          DATABASE_URL: dbUri,
-          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUri,
-          WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
-        },
-        'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
-      )
-    }
+    writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
     console.log(
       `${C.green}Updated apps/web/.env.local, apps/api/.dev.vars, and apps/api/.env.local.${C.reset}`,
     )
@@ -633,8 +747,7 @@ async function runStagingSetup(rootDir) {
     const meta = extractWranglerConfigMeta(wranglerContent)
     const defaultHyperdriveName = meta.workerName.replace(/-api$/, '-db')
 
-    const setupHyperdrive = await promptConfirm(
-      rl,
+    const setupHyperdrive = await prompter.confirm(
       `\nConfigure Cloudflare Hyperdrive (${defaultHyperdriveName}) and update apps/api/wrangler.jsonc now?`,
       true,
     )
@@ -643,21 +756,15 @@ async function runStagingSetup(rootDir) {
     let wranglerProfile = ''
 
     if (setupHyperdrive) {
-      accountId = await promptText(
-        rl,
+      accountId = await prompter.text(
         'Cloudflare Account ID (leave blank to use default wrangler account)',
         accountId,
       )
-      wranglerProfile = await promptText(
-        rl,
+      wranglerProfile = await prompter.text(
         'Wrangler --profile name (optional, leave blank if unused)',
         '',
       )
-      const configName = await promptText(
-        rl,
-        'Hyperdrive configuration name',
-        defaultHyperdriveName,
-      )
+      const configName = await prompter.text('Hyperdrive configuration name', defaultHyperdriveName)
 
       console.log(`${C.dim}Checking existing Hyperdrive configurations...${C.reset}`)
       const listRes = runWrangler(rootDir, ['hyperdrive', 'list'], {
@@ -667,24 +774,76 @@ async function runStagingSetup(rootDir) {
 
       let hyperdriveId =
         listRes.status === 0 ? findExistingHyperdriveId(listRes.stdout, configName) : null
+      let createAttempted = false
+      let createSucceeded = false
 
       if (hyperdriveId) {
         console.log(
           `${C.green}Found existing Hyperdrive config "${configName}" (${hyperdriveId.slice(0, 8)}...). Reusing it.${C.reset}`,
         )
       } else {
-        console.log(`${C.dim}Creating Hyperdrive configuration "${configName}"...${C.reset}`)
-        const createRes = runWrangler(
-          rootDir,
-          ['hyperdrive', 'create', configName, `--connection-string=${dbUri}`],
-          { accountId, profile: wranglerProfile },
-        )
-        if (createRes.status !== 0) {
-          console.error(
-            `${C.red}Failed to create Hyperdrive configuration.${C.reset}\n${createRes.stderr || createRes.stdout}`,
+        while (true) {
+          createAttempted = true
+          console.log(
+            `${C.dim}Creating Hyperdrive configuration "${configName}" (--caching-disabled)...${C.reset}`,
           )
-        } else {
-          hyperdriveId = extractHyperdriveId(`${createRes.stdout}\n${createRes.stderr}`)
+          const createRes = runWrangler(rootDir, buildHyperdriveCreateArgs(configName, dbUri), {
+            accountId,
+            profile: wranglerProfile,
+          })
+
+          if (createRes.status === 0) {
+            createSucceeded = true
+            hyperdriveId = extractHyperdriveId(`${createRes.stdout}\n${createRes.stderr}`)
+            break
+          }
+
+          const errOutput = createRes.stderr || createRes.stdout
+          console.error(
+            `${C.red}Failed to create Hyperdrive configuration.${C.reset}\n${errOutput}`,
+          )
+
+          if (classifyHyperdriveError(errOutput) === 'invalid_credentials') {
+            console.log(
+              `${C.yellow}Diagnosis:${C.reset} Hyperdrive rejected the PostgreSQL credentials (code 2013). Common causes: wrong DB password, double URL-encoding (e.g. %40 encoded again), or mismatched Supabase pooler host/user.`,
+            )
+            const retryCreds = await prompter.confirm(
+              'Re-enter Staging DB URI/password, update local env files, and retry Hyperdrive creation?',
+              true,
+            )
+            if (retryCreds) {
+              rawPoolerUri = await prompter.text(
+                'Supabase Staging Session Pooler URI (:5432)',
+                rawPoolerUri,
+              )
+              dbPassword = await prompter.secret(
+                'Supabase Staging DB Password (masked; raw password, leave empty if embedded in URI)',
+              )
+              alreadyEncoded = await resolvePasswordEncoding(prompter, dbPassword)
+              const rebuilt = buildPostgresPoolerUri({
+                rawUri: rawPoolerUri,
+                password: dbPassword,
+                alreadyEncoded,
+              })
+              dbUri = rebuilt.uri
+              if (rebuilt.portWarning) {
+                console.log(`${C.yellow}Warning:${C.reset} ${rebuilt.portWarning}`)
+              }
+              writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
+              console.log(
+                `${C.green}Updated apps/api/.dev.vars and apps/api/.env.local with new credentials.${C.reset}`,
+              )
+              continue
+            }
+            console.log(
+              `${C.yellow}Warning:${C.reset} apps/api/.dev.vars and apps/api/.env.local still hold the credentials that failed Hyperdrive validation.`,
+            )
+          } else {
+            console.log(
+              `${C.yellow}Hyperdrive was not created; apps/api/wrangler.jsonc was left unchanged.${C.reset}`,
+            )
+          }
+          break
         }
       }
 
@@ -694,7 +853,7 @@ async function runStagingSetup(rootDir) {
         console.log(
           `${C.green}Updated apps/api/wrangler.jsonc with Hyperdrive ID ${hyperdriveId.slice(0, 8)}...${C.reset}`,
         )
-      } else {
+      } else if (!createAttempted || createSucceeded) {
         console.log(
           `${C.yellow}Could not auto-detect Hyperdrive ID. You can paste it manually into apps/api/wrangler.jsonc.${C.reset}`,
         )
@@ -702,15 +861,13 @@ async function runStagingSetup(rootDir) {
     }
 
     if (meta.buckets.length > 0) {
-      const setupR2 = await promptConfirm(
-        rl,
+      const setupR2 = await prompter.confirm(
         `Ensure Cloudflare R2 bucket(s) exist (${meta.buckets.join(', ')})?`,
         false,
       )
       if (setupR2) {
         if (!accountId) {
-          accountId = await promptText(
-            rl,
+          accountId = await prompter.text(
             'Cloudflare Account ID (leave blank for default)',
             process.env.CLOUDFLARE_ACCOUNT_ID || '',
           )
@@ -744,7 +901,7 @@ async function runStagingSetup(rootDir) {
       )
     }
   } finally {
-    rl.close()
+    prompter.close()
   }
 }
 
@@ -756,45 +913,40 @@ async function runProdSetup(rootDir) {
     `${C.dim}Pushes Cloudflare Worker secrets and GitHub Actions secrets via stdin (never printed or logged).${C.reset}\n`,
   )
 
-  const rl = createRl()
+  const prompter = createPrompter()
   try {
-    const prodSupabaseUrl = await promptText(
-      rl,
+    const prodSupabaseUrl = await prompter.text(
       'Production Supabase URL (https://<prod-ref>.supabase.co)',
     )
-    const prodPublishableKey = await promptText(
-      rl,
+    const prodPublishableKey = await prompter.text(
       'Production Supabase Publishable Key (sb_publishable_...)',
     )
-    const rawProdPoolerUri = await promptText(rl, 'Production Supabase Session Pooler URI (:5432)')
-    rl.pause()
-    const prodDbPassword = await promptSecret(
-      'Production Supabase DB Password (masked; leave empty if already embedded in URI)',
+    const rawProdPoolerUri = await prompter.text('Production Supabase Session Pooler URI (:5432)')
+    const prodDbPassword = await prompter.secret(
+      'Production Supabase DB Password (masked; raw password, leave empty if embedded in URI)',
     )
-    rl.resume()
+    const alreadyEncoded = await resolvePasswordEncoding(prompter, prodDbPassword)
 
     const { uri: prodDbUri, portWarning } = buildPostgresPoolerUri({
       rawUri: rawProdPoolerUri,
       password: prodDbPassword,
+      alreadyEncoded,
     })
     if (portWarning) {
       console.log(`${C.yellow}Warning:${C.reset} ${portWarning}`)
     }
 
-    const accountId = await promptText(
-      rl,
+    const accountId = await prompter.text(
       'Cloudflare Account ID',
       process.env.CLOUDFLARE_ACCOUNT_ID || '',
     )
-    const wranglerProfile = await promptText(
-      rl,
+    const wranglerProfile = await prompter.text(
       'Wrangler --profile name (optional, leave blank if unused)',
       '',
     )
 
     // 1. Cloudflare Worker runtime secrets
-    const pushWorkerSecrets = await promptConfirm(
-      rl,
+    const pushWorkerSecrets = await prompter.confirm(
       '\nPush SUPABASE_URL and DATABASE_URL to Cloudflare API Worker runtime secrets?',
       true,
     )
@@ -828,17 +980,14 @@ async function runProdSetup(rootDir) {
       return
     }
 
-    const pushGhSecrets = await promptConfirm(
-      rl,
+    const pushGhSecrets = await prompter.confirm(
       '\nPush Production Repository Secrets to GitHub Actions via `gh secret set`?',
       true,
     )
     if (pushGhSecrets) {
-      rl.pause()
-      const cfApiToken = await promptSecret(
+      const cfApiToken = await prompter.secret(
         'CLOUDFLARE_API_TOKEN (masked; leave empty to skip updating token)',
       )
-      rl.resume()
 
       const ghSecrets = [
         ['CLOUDFLARE_ACCOUNT_ID', accountId],
@@ -860,8 +1009,7 @@ async function runProdSetup(rootDir) {
         }
       }
 
-      const pushPreview = await promptConfirm(
-        rl,
+      const pushPreview = await prompter.confirm(
         'Also push Staging/Preview GitHub Secret & Variable from local apps/web/.env.local?',
         false,
       )
@@ -894,7 +1042,7 @@ async function runProdSetup(rootDir) {
       `\n${C.green}${C.bold}Production secrets setup finished.${C.reset} Remember to verify the initial production owner user in Supabase Auth Dashboard.\n`,
     )
   } finally {
-    rl.close()
+    prompter.close()
   }
 }
 
