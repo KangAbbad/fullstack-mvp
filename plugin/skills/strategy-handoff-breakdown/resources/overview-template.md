@@ -7,6 +7,14 @@
 
 {Key decisions, conventions, or shared interfaces that all tasks must follow.}
 
+## ADR Impact Assessment
+
+{Check `docs/adr/` or `template/docs/adr/` first. Either name the new ADR scheduled in Wave 1 (for example `template/docs/adr/NNNN-{slug}.md` in Task NN), or write `No ADR required: {reason}`.}
+
+## Official Docs Verified
+
+{List each official documentation URL checked with its verification date (YYYY-MM-DD), or write `N/A` for a purely internal refactor.}
+
 ## Parallel Execution Plan
 
 ### Wave 1 (Start Immediately in Parallel)
