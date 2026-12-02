@@ -761,7 +761,7 @@ async function runStagingSetup(rootDir) {
         accountId,
       )
       wranglerProfile = await prompter.text(
-        'Wrangler --profile name (optional, leave blank if unused)',
+        'Wrangler auth profile name (optional; press Enter to use default/active profile)',
         '',
       )
       const configName = await prompter.text('Hyperdrive configuration name', defaultHyperdriveName)
@@ -862,7 +862,7 @@ async function runStagingSetup(rootDir) {
 
     if (meta.buckets.length > 0) {
       const setupR2 = await prompter.confirm(
-        `Ensure Cloudflare R2 bucket(s) exist (${meta.buckets.join(', ')})?`,
+        `Create missing Cloudflare R2 bucket(s) now (${meta.buckets.join(', ')})?`,
         false,
       )
       if (setupR2) {
@@ -941,7 +941,7 @@ async function runProdSetup(rootDir) {
       process.env.CLOUDFLARE_ACCOUNT_ID || '',
     )
     const wranglerProfile = await prompter.text(
-      'Wrangler --profile name (optional, leave blank if unused)',
+      'Wrangler auth profile name (optional; press Enter to use default/active profile)',
       '',
     )
 
