@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN")
+          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN (gunakan Account API Token: Manage Account -> Account API Tokens, template Edit Cloudflare Workers)")
           [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && missing+=("Secret: CLOUDFLARE_ACCOUNT_ID")
           [ -z "${PROD_SUPABASE_URL:-}" ] && missing+=("Secret: PROD_SUPABASE_URL")
           [ -z "${PROD_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: PROD_SUPABASE_PUBLISHABLE_KEY")
