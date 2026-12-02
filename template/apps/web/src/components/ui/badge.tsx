@@ -9,9 +9,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         income: 'bg-income-soft text-income',
-        expense: 'bg-expense-soft text-expense',
+        expense: 'bg-destructive-soft text-destructive',
         capital: 'bg-capital-soft text-capital',
-        due: 'bg-due-soft text-due',
+        due: 'bg-warning-soft text-warning',
         muted: 'bg-muted text-muted-foreground',
       },
     },

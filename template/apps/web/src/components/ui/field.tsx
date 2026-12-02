@@ -59,7 +59,7 @@ export function FormField({
     </p>
   ) : null
   const errorNode = error ? (
-    <p id={errorId} className="text-sm font-medium text-expense" role="alert">
+    <p id={errorId} className="text-sm font-medium text-destructive" role="alert">
       {error}
     </p>
   ) : null
@@ -91,7 +91,7 @@ export function FormErrorAlert({ message, className }: FormErrorAlertProps) {
     <div
       role="alert"
       className={cn(
-        'rounded-xl border border-expense/30 bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense',
+        'rounded-xl border border-destructive/30 bg-destructive-soft px-3.5 py-2.5 text-sm font-medium text-destructive',
         className,
       )}
     >

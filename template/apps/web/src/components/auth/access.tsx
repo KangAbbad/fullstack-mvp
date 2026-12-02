@@ -54,7 +54,7 @@ export function NoOrganizationAccess() {
   return (
     <div className="mx-auto max-w-lg py-10 sm:py-14">
       <Card className="p-6 sm:p-8">
-        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-due-soft text-due">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-warning-soft text-warning">
           <Building2Icon aria-hidden="true" className="size-6" />
         </div>
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
@@ -77,7 +77,7 @@ export function Forbidden() {
   return (
     <div className="mx-auto max-w-lg py-10 sm:py-14">
       <Card className="p-6 sm:p-8">
-        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-expense-soft text-expense">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
           <ShieldAlertIcon aria-hidden="true" className="size-6" />
         </div>
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">

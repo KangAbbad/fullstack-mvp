@@ -294,7 +294,7 @@ export function ConfirmDeleteDialog({
           <span className="sr-only">Ringkasan penghapusan</span>
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-expense-soft text-expense">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive-soft text-destructive">
                 <TriangleAlertIcon className="size-4" aria-hidden="true" />
               </div>
               <p className="min-w-0 text-sm leading-snug font-semibold break-words text-foreground">

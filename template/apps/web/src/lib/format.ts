@@ -1,3 +1,5 @@
+import { getAppTimezone } from '@starter/shared/locale'
+
 const SHORT_MONTHS = [
   'Jan',
   'Feb',
@@ -91,7 +93,7 @@ export function formatShortDate(dateStr: string): string {
   if (Number.isNaN(parsed.getTime())) return dateStr
 
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jakarta',
+    timeZone: getAppTimezone(),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

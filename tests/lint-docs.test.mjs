@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { after, describe, it } from 'node:test'
+import { lintDocs, lintFileContent } from '../scripts/lint-docs.mjs'
+
+const ROOT = resolve(import.meta.dirname, '..')
+const SCRIPT_PATH = join(ROOT, 'scripts', 'lint-docs.mjs')
+const tempDirs = []
+
+function makeTempDir(prefix) {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
+
+describe('scripts/lint-docs.mjs', () => {
+  after(() => {
+    for (const dir of tempDirs) {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('passes on clean prose, valid relative links, and template placeholders', () => {
+    const dir = makeTempDir('lint-docs-pass-')
+    mkdirSync(join(dir, 'docs'), { recursive: true })
+    writeFileSync(join(dir, 'docs', 'guide.md'), '# Guide\n')
+
+    const readmePath = join(dir, 'README.md')
+    const content = [
+      '# Starter',
+      '',
+      'Read the [guide](./docs/guide.md#intro) or visit [example](https://example.com).',
+      'See [ADR template](./NNNN-judul.md) and [task](./01-{task-slug}.md).',
+      'Avoid canned transitions such as "furthermore" or “in addition” in prose.',
+      'Do not use `--expense-soft` in new components.',
+      '',
+      '```css',
+      '.legacy { color: var(--expense-soft); }',
+      '/* Furthermore, this is not only old, but also inside a code block. */',
+      '```',
+      '',
+      '~~~md',
+      '[broken-in-fence](./missing-in-fence.md)',
+      '~~~',
+    ].join('\n')
+
+    const issues = lintFileContent(readmePath, content, { rootDir: dir })
+    assert.deepEqual(issues, [])
+  })
+
+  it('detects broken local relative links with file and line number', () => {
+    const dir = makeTempDir('lint-docs-link-')
+    const filePath = join(dir, 'README.md')
+    const content = [
+      '# Docs',
+      '',
+      'Broken link: [missing](./docs/missing.md)',
+      'Parent broken link: [also missing](../nope.md#sec)',
+    ].join('\n')
+
+    const issues = lintFileContent(filePath, content, { rootDir: dir })
+    assert.equal(issues.length, 2)
+    assert.equal(issues[0].rule, 'broken-link')
+    assert.equal(issues[0].file, 'README.md')
+    assert.equal(issues[0].line, 3)
+    assert.equal(issues[1].rule, 'broken-link')
+    assert.equal(issues[1].line, 4)
+  })
+
+  it('detects old domain leaks outside code blocks and quotes', () => {
+    const dir = makeTempDir('lint-docs-domain-')
+    const filePath = join(dir, 'README.md')
+    const content = [
+      '# Tokens',
+      'Use bg-expense-soft for warnings.',
+      'This starter is built for a laundry business.',
+    ].join('\n')
+
+    const issues = lintFileContent(filePath, content, { rootDir: dir })
+    assert.equal(issues.length, 2)
+    assert.equal(issues[0].rule, 'domain-leak')
+    assert.equal(issues[0].line, 2)
+    assert.equal(issues[1].rule, 'domain-leak')
+    assert.equal(issues[1].line, 3)
+  })
+
+  it('detects formulaic and AI-slop phrasing outside code blocks and quotes', () => {
+    const dir = makeTempDir('lint-docs-slop-')
+    const filePath = join(dir, 'README.md')
+    const content = [
+      '# Overview',
+      'This tool is not only fast, but also reliable.',
+      'Furthermore, it scales well.',
+      'Let us delve into the architecture.',
+      'Feel free to reach out if you need help.',
+    ].join('\n')
+
+    const issues = lintFileContent(filePath, content, { rootDir: dir })
+    assert.equal(issues.length, 4)
+    assert.ok(issues.every((issue) => issue.rule === 'ai-slop'))
+    assert.deepEqual(
+      issues.map((issue) => issue.line),
+      [2, 3, 4, 5],
+    )
+  })
+
+  it('checks only links for docs/handoff historical archives', () => {
+    const dir = makeTempDir('lint-docs-handoff-')
+    mkdirSync(join(dir, 'docs', 'handoff'), { recursive: true })
+    writeFileSync(
+      join(dir, 'docs', 'handoff', '01-legacy.md'),
+      'Replace --expense-soft and furthermore check [broken](./nope.md).\n',
+    )
+
+    const { issues } = lintDocs(dir)
+    assert.equal(issues.length, 1)
+    assert.equal(issues[0].rule, 'broken-link')
+    assert.equal(issues[0].file, 'docs/handoff/01-legacy.md')
+  })
+
+  it('passes when executed against the current repository', () => {
+    const res = spawnSync(process.execPath, [SCRIPT_PATH], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stdout, /lint:docs passed/)
+  })
+})
