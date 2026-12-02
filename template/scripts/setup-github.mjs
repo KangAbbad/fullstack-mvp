@@ -558,7 +558,9 @@ function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, paylo
   }
 
   const status = existing ? 'updated' : 'created'
-  console.log(`${C.green}Ruleset ${status}:${C.reset} "${payload.name}" on ${owner}/${repo}${detail}`)
+  console.log(
+    `${C.green}Ruleset ${status}:${C.reset} "${payload.name}" on ${owner}/${repo}${detail}`,
+  )
   return { status, message: '' }
 }
 
