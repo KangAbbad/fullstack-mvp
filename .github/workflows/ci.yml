@@ -12,14 +12,63 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      plugin: ${{ steps.filter.outputs.plugin }}
+      starter: ${{ steps.filter.outputs.starter }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Check changed paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            plugin:
+              - 'plugin/**'
+            starter:
+              - 'bin/**'
+              - 'template/**'
+              - 'tests/**'
+              - 'package.json'
+
+  plugin-tests:
+    name: Plugin Tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.plugin == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Run plugin tests
+        run: node --test plugin/tests/*.test.mjs
+
   cli-smoke:
     name: CLI Smoke Tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.starter == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,6 +84,11 @@ jobs:
 
   template-quality-gate:
     name: Template Lint, Typecheck, Test, Build
+    needs: changes
+    if: >-
+      needs.changes.outputs.starter == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

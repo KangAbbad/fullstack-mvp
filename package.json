@@ -1,10 +1,10 @@
 {
-  "name": "fullstack-mvp-starter",
+  "name": "fullstack-mvp",
   "version": "0.1.5-beta.2",
   "description": "Fullstack web application MVP starter (React 19, TanStack Start, Hono, Drizzle, Cloudflare Workers + Hyperdrive + R2, Supabase Auth/Postgres, shadcn/ui, and bundled Antigravity rules/skills).",
   "type": "module",
   "bin": {
-    "fullstack-mvp-starter": "./bin/cli.mjs"
+    "fullstack-mvp": "./bin/cli.mjs"
   },
   "files": [
     "bin",
@@ -16,6 +16,7 @@
   },
   "scripts": {
     "test:cli": "node --test tests/*.test.mjs",
+    "test:plugin": "node --test plugin/tests/*.test.mjs",
     "test:template": "cd template && bun run format:check && bun run lint && bun run lint:tw && bun run typecheck && bun run test && bun run build"
   }
 }
