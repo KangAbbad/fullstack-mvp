@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.6-beta.2...v0.1.7-beta.2) (2026-12-02)
+
+
+### Features
+
+* **cli:** auto-install required tactile-design and antislop plugins ([eb59b80](https://github.com/KangAbbad/fullstack-mvp/commit/eb59b802889901c3fab29e9fb3dfd3d719ebbbc3))
+* **cli:** auto-install required tactile-design and antislop plugins ([acfc4bc](https://github.com/KangAbbad/fullstack-mvp/commit/acfc4bc23e1bf308aadbce34e42b37cae88fb505)), closes [#52](https://github.com/KangAbbad/fullstack-mvp/issues/52)
+
 ## [0.1.6-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.5-beta.2...v0.1.6-beta.2) (2026-12-02)
 
 
