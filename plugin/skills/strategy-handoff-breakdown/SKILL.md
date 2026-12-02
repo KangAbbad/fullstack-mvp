@@ -75,11 +75,18 @@ Organize tasks into waves:
 
 ### 5. Verify Before Reporting
 
-Check the generated handoff folder before finishing:
+Run a **Cross-Task Conflict & Semantic Audit** over the generated handoff folder before committing, pushing, or creating GitHub Issues:
+
+1. **File Ownership Matrix:** Confirm zero overlapping `Owned Files` within the same wave and zero circular dependencies between tasks.
+2. **Semantic & Shared-Contract Impact:** Check whether any config, schema, placeholder, or environment change in one task affects scripts, helpers, or tests outside its `Owned Files`; if so, include those targets in the owning task or sequence them across waves.
+3. **Validator, Guard & Intermediate-CI Safety:** Verify that new rules or checks are not bypassed by existing guards and do not break test suites or CI between waves.
+4. **Downstream Audit/Integration Coverage:** Confirm that late-wave audit or integration tasks cover every new module, skill, or file introduced in earlier waves.
+
+If any potential conflict or gap is found, fix `Owned Files`, wave ordering, or task steps before committing, pushing, or creating GitHub Issues.
+
+Also confirm the baseline handoff checks:
 
 - Every task from the strategy is accounted for in `00-overview.md`.
-- No circular dependencies exist between tasks.
-- Parallel tasks in the same wave have non-overlapping target files.
 - Every task includes concrete verification or acceptance criteria.
 - `00-overview.md` contains complete, non-empty `ADR Impact Assessment` and
   `Official Docs Verified` sections (`node scripts/lint-docs.mjs` enforces this

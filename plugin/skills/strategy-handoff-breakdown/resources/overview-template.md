@@ -25,3 +25,10 @@
 ### Wave 2 (After Wave 1)
 
 - [ ] [03-{task-slug}.md](./03-{task-slug}.md) - {Brief scope} (Depends on: `01`, `02`)
+
+## Cross-Task Conflict & Semantic Audit
+
+- **File Ownership:** {Confirm zero overlapping `Owned Files` within the same wave and zero circular dependencies.}
+- **Semantic & Shared-Contract Impact:** {Confirm config, schema, placeholder, or environment changes are aligned with dependent scripts, helpers, and tests.}
+- **Validator & Intermediate-CI Safety:** {Confirm new checks are not bypassed by existing guards and wave transitions keep CI green.}
+- **Downstream Coverage:** {Confirm late-wave audit or integration tasks include all new modules, skills, or files from earlier waves.}
