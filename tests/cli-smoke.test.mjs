@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { execSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execSync, spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -191,14 +192,20 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       [
         '#!/bin/sh',
         'echo "$*" >> "$AGY_LOG_FILE"',
+        'if [ "$1" = "plugin" ] && [ "$2" = "uninstall" ]; then',
+        '  rm -rf "$HOME/.gemini/config/plugins/$3"',
+        '  exit 0',
+        'fi',
         'if [ "$1" = "plugin" ] && [ "$2" = "install" ]; then',
         '  mkdir -p "$HOME/.gemini/config/plugins"',
         '  case "$3" in',
         '    */plugin)',
         '      mkdir -p "$HOME/.gemini/config/plugins/fullstack-mvp-kit"',
+        '      printf \'{"name":"fullstack-mvp-kit","version":"%s"}\\n\' "${AGY_STUB_KIT_VERSION:-0.1.10-beta.2}" > "$HOME/.gemini/config/plugins/fullstack-mvp-kit/plugin.json"',
         '      ;;',
         '    https://github.com/miqdadbadjuber/anti-slop)',
-        '      mkdir -p "$HOME/.gemini/config/plugins/antislop"',
+        '      mkdir -p "$HOME/.gemini/config/plugins/antislop/.claude-plugin"',
+        '      printf \'{"name":"antislop","version":"%s"}\\n\' "${AGY_STUB_ANTISLOP_VERSION:-3.2.32}" > "$HOME/.gemini/config/plugins/antislop/.claude-plugin/plugin.json"',
         '      ;;',
         '  esac',
         'fi',
@@ -319,6 +326,200 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       res.stdout.includes('agy plugin install https://github.com/miqdadbadjuber/anti-slop'),
       `Expected antislop install URL in stdout:\n${res.stdout}`
     )
+  })
+
+  it('auto-upgrades outdated fullstack-mvp-kit during scaffold and preserves local symlinks', () => {
+    const work = makeTempDir('fms-plugin-upgrade-')
+    const tempHome = makeTempDir('fms-home-')
+    const stubBin = makeTempDir('fms-bin-')
+    const logFile = join(work, 'agy.log')
+    const targetDir = join(work, 'demo-upgrade')
+
+    const kitDir = join(tempHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit')
+    const antislopDir = join(tempHome, '.gemini', 'config', 'plugins', 'antislop', '.claude-plugin')
+    mkdirSync(kitDir, { recursive: true })
+    mkdirSync(antislopDir, { recursive: true })
+    writeFileSync(join(kitDir, 'plugin.json'), JSON.stringify({ name: 'fullstack-mvp-kit', version: '0.0.1' }))
+    writeFileSync(join(antislopDir, 'plugin.json'), JSON.stringify({ name: 'antislop', version: '3.2.32' }))
+    createStubAgyBin(stubBin)
+
+    const res = spawnSync(
+      process.execPath,
+      [CLI_PATH, targetDir, '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: {
+          ...process.env,
+          HOME: tempHome,
+          PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+          AGY_LOG_FILE: logFile,
+          STARTER_SKIP_INSTALL: '1',
+          STARTER_FORCE_PLUGIN_INSTALL: '1',
+        },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    const invocations = readFileSync(logFile, 'utf8').trim().split('\n')
+    assert.deepEqual(invocations, [
+      'plugin uninstall fullstack-mvp-kit',
+      `plugin install ${join(ROOT, 'plugin')}`,
+    ])
+    assert.match(res.stdout, /Antigravity plugin updated/)
+
+    // Now test symlink preservation
+    const symlinkHome = makeTempDir('fms-symlink-home-')
+    const symlinkLog = join(work, 'agy-symlink.log')
+    mkdirSync(join(symlinkHome, '.gemini', 'config', 'plugins'), { recursive: true })
+    symlinkSync(join(ROOT, 'plugin'), join(symlinkHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit'))
+    mkdirSync(join(symlinkHome, '.gemini', 'config', 'plugins', 'antislop'), { recursive: true })
+
+    const symlinkRes = spawnSync(
+      process.execPath,
+      [CLI_PATH, join(work, 'demo-symlink'), '--yes', '--no-global-mcp', '--pm', 'bun'],
+      {
+        cwd: work,
+        env: {
+          ...process.env,
+          HOME: symlinkHome,
+          PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+          AGY_LOG_FILE: symlinkLog,
+          STARTER_SKIP_INSTALL: '1',
+          STARTER_FORCE_PLUGIN_INSTALL: '1',
+        },
+        encoding: 'utf8',
+      }
+    )
+
+    assert.equal(symlinkRes.status, 0, symlinkRes.stderr)
+    assert.equal(existsSync(symlinkLog), false, 'agy must not run when plugin is a symlink')
+    assert.match(symlinkRes.stdout, /Antigravity plugin linked locally.*symlink/)
+  })
+
+  function runCliAsync(args, { cwd, env }) {
+    return new Promise((resolveSpawn, rejectSpawn) => {
+      const child = spawn(process.execPath, [CLI_PATH, ...args], { cwd, env })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk.toString('utf8')
+      })
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString('utf8')
+      })
+      child.on('error', rejectSpawn)
+      child.on('close', (status) => {
+        resolveSpawn({ status, stdout, stderr })
+      })
+    })
+  }
+
+  it('supports update-plugin (--check, update, plugin update alias, --ref, --all, symlink skip)', async () => {
+    let kitRemoteVersion = '9.9.9'
+    let antislopRemoteVersion = '9.9.9'
+    const server = createServer((req, res) => {
+      res.setHeader('Content-Type', 'application/json')
+      if (req.url === '/antislop.json') {
+        res.end(JSON.stringify({ name: 'antislop', version: antislopRemoteVersion }))
+      } else {
+        res.end(JSON.stringify({ name: 'fullstack-mvp-kit', version: kitRemoteVersion }))
+      }
+    })
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const port = server.address().port
+    const kitManifestUrl = `http://127.0.0.1:${port}/plugin.json`
+    const antislopManifestUrl = `http://127.0.0.1:${port}/antislop.json`
+
+    try {
+      const work = makeTempDir('fms-update-cmd-')
+      const tempHome = makeTempDir('fms-update-home-')
+      const stubBin = makeTempDir('fms-update-bin-')
+      const logFile = join(work, 'agy-update.log')
+      createStubAgyBin(stubBin)
+
+      const kitDir = join(tempHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit')
+      const antislopDir = join(tempHome, '.gemini', 'config', 'plugins', 'antislop', '.claude-plugin')
+      mkdirSync(kitDir, { recursive: true })
+      mkdirSync(antislopDir, { recursive: true })
+      writeFileSync(join(kitDir, 'plugin.json'), JSON.stringify({ name: 'fullstack-mvp-kit', version: '0.1.0' }))
+      writeFileSync(join(antislopDir, 'plugin.json'), JSON.stringify({ name: 'antislop', version: '3.2.0' }))
+
+      const baseEnv = {
+        ...process.env,
+        HOME: tempHome,
+        PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+        AGY_LOG_FILE: logFile,
+        STARTER_PLUGIN_MANIFEST_URL: kitManifestUrl,
+        STARTER_ANTISLOP_MANIFEST_URL: antislopManifestUrl,
+        AGY_STUB_KIT_VERSION: '9.9.9',
+        AGY_STUB_ANTISLOP_VERSION: '9.9.9',
+      }
+
+      // 1. --check does not invoke agy
+      const checkRes = await runCliAsync(['update-plugin', '--check'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(checkRes.status, 0, checkRes.stderr)
+      assert.match(checkRes.stdout, /update available: v0\.1\.0 → v9\.9\.9/)
+      assert.equal(existsSync(logFile), false)
+
+      // 2. update-plugin --all updates both, preferring remoteUrl first
+      const updateAllRes = await runCliAsync(['update-plugin', '--all'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(updateAllRes.status, 0, `${updateAllRes.stdout}\n${updateAllRes.stderr}`)
+      assert.deepEqual(readFileSync(logFile, 'utf8').trim().split('\n'), [
+        'plugin uninstall fullstack-mvp-kit',
+        'plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin',
+        'plugin uninstall antislop',
+        'plugin install https://github.com/miqdadbadjuber/anti-slop',
+      ])
+
+      // 3. Re-running when up to date skips agy
+      rmSync(logFile, { force: true })
+      const upToDateRes = await runCliAsync(['plugin', 'update'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(upToDateRes.status, 0, upToDateRes.stderr)
+      assert.match(upToDateRes.stdout, /already up to date \(v9\.9\.9\)/)
+      assert.equal(existsSync(logFile), false)
+
+      // 4. --ref installs from tag URL and invalid --ref exits 1
+      const refRes = await runCliAsync(['update-plugin', '--force', '--ref', 'v0.1.10'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(refRes.status, 0, refRes.stderr)
+      assert.deepEqual(readFileSync(logFile, 'utf8').trim().split('\n'), [
+        'plugin uninstall fullstack-mvp-kit',
+        'plugin install https://github.com/KangAbbad/fullstack-mvp/tree/v0.1.10/plugin',
+      ])
+
+      const badRefRes = await runCliAsync(['update-plugin', '--ref', '../bad'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(badRefRes.status, 1)
+      assert.match(badRefRes.stderr, /Invalid Git ref/)
+
+      // 5. Symlinked plugin is skipped by update-plugin
+      rmSync(kitDir, { recursive: true, force: true })
+      rmSync(logFile, { force: true })
+      symlinkSync(join(ROOT, 'plugin'), kitDir)
+      const symUpdateRes = await runCliAsync(['update-plugin'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(symUpdateRes.status, 0, symUpdateRes.stderr)
+      assert.match(symUpdateRes.stdout, /symlinked locally/)
+      assert.equal(existsSync(logFile), false)
+    } finally {
+      await new Promise((resolveClose) => server.close(resolveClose))
+    }
   })
 
   it('defaults to locale=id and type=dashboard when preset flags are omitted', () => {
