@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.9-beta.2...v0.1.10-beta.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **setup-infra:** mask secrets cleanly, prevent DB password double-encoding, and preserve CLI setup scripts ([#81](https://github.com/KangAbbad/fullstack-mvp/issues/81)) ([16cf6e4](https://github.com/KangAbbad/fullstack-mvp/commit/16cf6e4eecaef9fb96aa25b46fa353f4f40483e2)), closes [#80](https://github.com/KangAbbad/fullstack-mvp/issues/80)
+
 ## [0.1.9-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.8-beta.2...v0.1.9-beta.2) (2026-12-02)
 
 
