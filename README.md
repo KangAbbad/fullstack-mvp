@@ -4,6 +4,8 @@ App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono +
 
 Suitable for any fullstack web application: SaaS products, marketplaces, public portals, internal tools, or admin dashboards.
 
+> **Note:** The `fullstack-mvp-kit` Antigravity plugin is now developed in [`plugin/`](./plugin) inside this monorepo (see [`plugin/README.md`](./plugin/README.md)).
+
 ## Quick Start
 
 ### Step 0 (One-Time): Install the `fullstack-mvp-kit` Antigravity Plugin

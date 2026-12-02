@@ -16,6 +16,7 @@
   },
   "scripts": {
     "test:cli": "node --test tests/*.test.mjs",
+    "test:plugin": "node --test plugin/tests/*.test.mjs",
     "test:template": "cd template && bun run format:check && bun run lint && bun run lint:tw && bun run typecheck && bun run test && bun run build"
   }
 }
