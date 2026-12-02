@@ -182,3 +182,15 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 | `PREVIEW_VITE_SUPABASE_URL`        | Variable | URL Supabase Staging                                    |
 | `PREVIEW_VITE_API_URL`             | Variable | URL API Preview/Staging                                 |
 | `PROD_VITE_API_URL`                | Variable | URL API Production (default `/api` via Service Binding) |
+
+---
+
+## 6. Integrasi Pihak Ketiga (Third-Party APIs)
+
+`setup:staging` hanya mengurus konfigurasi Supabase, Cloudflare Hyperdrive, dan R2. Jika aplikasi Anda menambahkan layanan pihak ketiga (email, messaging, pembayaran, atau webhook), ikuti pola berikut:
+
+- **Lokal / Staging (`apps/api/.dev.vars`):** Jalankan `__PACKAGE_MANAGER__ run setup:staging` terlebih dahulu agar `apps/api/.dev.vars` terbentuk, lalu tambahkan secret pihak ketiga secara manual di bagian bawah file tersebut. File `apps/api/.env.local` hanya dipakai Drizzle CLI sehingga tidak perlu diisi token pihak ketiga kecuali dibutuhkan saat migrasi/seed.
+- **Konvensi `.env.example` & `setup:check`:**
+  - Baris aktif (`NAMA_VAR=`) berarti **wajib** dan otomatis diperiksa oleh `__PACKAGE_MANAGER__ run setup:check` (tanpa mencetak nilainya).
+  - Baris komentar (`# NAMA_VAR=`) berarti **opsional** karena layanan memakai fallback aman (misalnya console/dry-run pada `RESEND_API_KEY` bawaan).
+- **Production Worker:** Pasang setiap secret pihak ketiga langsung ke Cloudflare Worker melalui `wrangler --profile <profile> secret put <NAMA_VAR> --cwd apps/api`. Ikuti dokumentasi resmi masing-masing provider untuk pemisahan kunci sandbox/live, verifikasi domain, atau validasi signature webhook.
