@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.4-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.3-beta.2...v0.1.4-beta.2) (2026-12-02)
+
+
+### Features
+
+* add self-service setup-cloudflare CLI for Wrangler auth profiles ([#39](https://github.com/KangAbbad/fullstack-mvp-starter/issues/39)) ([7f1d9db](https://github.com/KangAbbad/fullstack-mvp-starter/commit/7f1d9dbffdf68238fd1a951a73ad1242edb67252)), closes [#38](https://github.com/KangAbbad/fullstack-mvp-starter/issues/38)
+* add self-service setup-github CLI for SSH and full-access gh auth ([#35](https://github.com/KangAbbad/fullstack-mvp-starter/issues/35)) ([c7ae7f4](https://github.com/KangAbbad/fullstack-mvp-starter/commit/c7ae7f4863e3bf8c19f801ffc2a31be14a27bd21)), closes [#34](https://github.com/KangAbbad/fullstack-mvp-starter/issues/34)
+* release self-service setup-cloudflare CLI to main ([be11318](https://github.com/KangAbbad/fullstack-mvp-starter/commit/be1131872c810f33f9268e89502c66aa0a937701))
+* release self-service setup-github CLI to main ([546c77d](https://github.com/KangAbbad/fullstack-mvp-starter/commit/546c77d7346c3688111811ec48b3d02585761cc0))
+
 ## [0.1.3-beta.2](https://github.com/KangAbbad/fullstack-mvp-starter/compare/v0.1.2-beta.2...v0.1.3-beta.2) (2026-12-01)
 
 
