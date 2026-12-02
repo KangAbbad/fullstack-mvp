@@ -252,3 +252,77 @@ export async function updateAuthPassword(password: string): Promise<void> {
     throw new Error(error.message || 'Gagal memperbarui kata sandi.')
   }
 }
+
+async function requireSupabase() {
+  if (!hasSupabaseConfig()) throw new LoginError('config')
+  const supabase = await getSupabase()
+  if (!supabase) throw new LoginError('config')
+  return supabase
+}
+
+function authRedirectUrl(path: string) {
+  if (typeof window === 'undefined') return undefined
+  return `${window.location.origin}${path}`
+}
+
+/**
+ * Registers a new account. Returns `requiresConfirmation: true` when Supabase
+ * requires email confirmation before a session is issued.
+ */
+export async function signUp(
+  email: string,
+  password: string,
+): Promise<{ requiresConfirmation: boolean }> {
+  const normalized = email.trim().toLowerCase()
+  try {
+    const supabase = await requireSupabase()
+    const redirectTo = authRedirectUrl('/login')
+    const { data, error } = await supabase.auth.signUp({
+      email: normalized,
+      password,
+      ...(redirectTo ? { options: { emailRedirectTo: redirectTo } } : {}),
+    })
+    if (error) throw new LoginError(classifyLoginError(error))
+    if (data.session) {
+      applySupabaseSession(data.session)
+      return { requiresConfirmation: false }
+    }
+    return { requiresConfirmation: true }
+  } catch (error) {
+    if (error instanceof LoginError) throw error
+    throw new LoginError(classifyThrown(error))
+  }
+}
+
+/**
+ * Sends a password reset email. Never reveals whether the email is registered:
+ * only config/network failures are surfaced.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  const normalized = email.trim().toLowerCase()
+  try {
+    const supabase = await requireSupabase()
+    const redirectTo = authRedirectUrl('/reset-password')
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      normalized,
+      redirectTo ? { redirectTo } : undefined,
+    )
+    if (error && classifyLoginError(error) === 'network') throw new LoginError('network')
+  } catch (error) {
+    if (error instanceof LoginError) throw error
+    const kind = classifyThrown(error)
+    if (kind === 'network') throw new LoginError('network')
+  }
+}
+
+/** Sets a new password for the user in the current (recovery) session. */
+export async function updatePassword(password: string): Promise<void> {
+  try {
+    const supabase = await requireSupabase()
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new LoginError(classifyLoginError(error))
+  } catch (error) {
+    if (error instanceof LoginError) throw error
+    throw new LoginError(classifyThrown(error))
+  }
+}

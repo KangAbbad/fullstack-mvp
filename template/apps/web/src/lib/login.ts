@@ -94,3 +94,58 @@ export function loginFieldErrors(error: z.core.$ZodError) {
   }
   return fields
 }
+
+const emailField = z.string().check(z.trim(), z.email('Masukkan email yang valid'))
+const newPasswordField = z.string().check(z.minLength(8, 'Kata sandi minimal 8 karakter'))
+
+export const signupSchema = z
+  .object({
+    email: emailField,
+    password: newPasswordField,
+    confirmPassword: z.string(),
+  })
+  .check(
+    z.refine((value) => value.password === value.confirmPassword, {
+      message: 'Konfirmasi kata sandi tidak cocok',
+      path: ['confirmPassword'],
+    }),
+  )
+
+export const forgotPasswordSchema = z.object({ email: emailField })
+
+export const resetPasswordSchema = z
+  .object({
+    password: newPasswordField,
+    confirmPassword: z.string(),
+  })
+  .check(
+    z.refine((value) => value.password === value.confirmPassword, {
+      message: 'Konfirmasi kata sandi tidak cocok',
+      path: ['confirmPassword'],
+    }),
+  )
+
+export type AuthFieldErrors = {
+  email?: string
+  password?: string
+  confirmPassword?: string
+}
+
+export function authFieldErrors(error: z.core.$ZodError): AuthFieldErrors {
+  const fields: AuthFieldErrors = {}
+  for (const issue of error.issues) {
+    const key = issue.path[0]
+    if ((key === 'email' || key === 'password' || key === 'confirmPassword') && !fields[key]) {
+      fields[key] = issue.message
+    }
+  }
+  return fields
+}
+
+export const authFlowCopy = {
+  signupSuccess: 'Akun dibuat. Periksa email Anda untuk konfirmasi sebelum masuk.',
+  forgotSent:
+    'Jika email tersebut terdaftar, kami telah mengirim tautan untuk mengatur ulang kata sandi.',
+  resetSuccess: 'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
+  resetInvalid: 'Tautan atur ulang tidak valid atau sudah kedaluwarsa. Minta tautan baru.',
+} as const

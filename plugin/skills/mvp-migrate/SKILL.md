@@ -9,14 +9,15 @@ Use this skill when migrating an existing project repository to the `fullstack-m
 
 ## Phase 1: Audit & Gap Matrix (Read-Only — No Code Edits)
 
-1. Inspect the existing repository thoroughly:
+1. Inspect the existing repository thoroughly (including any existing `docs/adr/` records):
    - Runtime, package manager, workspace layout (single-app vs monorepo), and build/lint/test tooling.
    - Database schema, existing migrations, RLS coverage, auth mechanism, and file storage.
    - API layer, data-fetching patterns (flag bulk/client-side pagination), and shared validation contracts.
-   - Frontend routing, UI library/design system, skeleton/CLS behavior, and CI/CD workflows.
-2. Produce a structured **Gap & Risk Matrix** comparing the current repository against the target `fullstack-mvp` architecture, including:
+   - Frontend routing, UI library/design system, role ergonomics across viewports, skeleton/CLS behavior, and CI/CD workflows.
+2. Produce a structured **Gap & Risk Matrix** comparing the current repository against the target `fullstack-mvp` invariants, including:
    - **Data Preservation Plan:** confirm all database migrations will be additive and non-destructive so existing production data and active sessions are never lost.
    - **Feature Inventory:** list every existing route, role permission, and business workflow that must retain 100% parity after migration.
+   - **Initial ADRs (`docs/adr/`):** record any cross-cutting or hard-to-reverse migration decisions (such as auth/session cutover, persistence/RLS changes, or shell/layout adaptation) so target invariants stay explicit without locking the repository to a single app archetype.
 3. Confirm key migration decisions with the user before writing code:
    - **Migration strategy:** in-place on a feature branch (e.g., `refactor/mvp-architecture` from `staging`) vs side-by-side fresh scaffold with module-by-module porting.
    - **Visual theme:** preserve the existing brand/design system or apply a `shadcn/ui` preset (default `b3Z4MR346a` or custom from `https://ui.shadcn.com/create`).
@@ -48,7 +49,7 @@ Break the approved migration plan into atomic, wave-ordered task files with disj
 ## Phase 4: Parallel Execution & Parity Verification (`/swarm`)
 
 1. Execute waves in parallel inside an **isolated git worktree + migration feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
-2. Run the full quality gate after each major wave and at completion: `format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`.
+2. Run the full quality gate after each major wave and at completion: `format:check`, `lint`, `lint:tw`, `lint:docs`, `typecheck`, `test`, `build`.
 3. Verify in a live browser against staging across Desktop, Tablet, and Mobile viewports:
    - **Pre-flight API/DB readiness first:** Verify API health and DB connectivity from the terminal before opening a browser so the browser never sits idle while debugging env/DB issues.
    - **Feature Parity Checklist (built-in `browser` subagent by default):** Confirm every existing route, RBAC rule, and CRUD flow through real UI interactions (clicks/forms, not `evaluate_script(fetch)` substitutes) across viewports, verifying fresh post-mutation UI state with zero stale cache fallbacks, then clean up test records.

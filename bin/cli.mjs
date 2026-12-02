@@ -82,10 +82,18 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 
 const VALID_PMS = new Set(['bun', 'pnpm', 'npm']);
+const VALID_LOCALES = new Set(['id', 'en']);
+const VALID_TYPES = new Set(['dashboard', 'saas', 'minimal']);
+const LOCALE_PRESETS = {
+  id: { appLocale: 'id-ID', appTimezone: 'Asia/Jakarta' },
+  en: { appLocale: 'en-US', appTimezone: 'UTC' },
+};
 
 function parseCliArgs(argv) {
   let argDir = '';
   let pmFlag = '';
+  let localeFlag = '';
+  let typeFlag = '';
   let nonInteractiveFlag = false;
   let noGlobalMcp = false;
 
@@ -99,12 +107,44 @@ function parseCliArgs(argv) {
       pmFlag = (argv[++i] ?? '').trim().toLowerCase();
     } else if (arg.startsWith('--pm=')) {
       pmFlag = arg.slice('--pm='.length).trim().toLowerCase();
+    } else if (arg === '--locale') {
+      const next = argv[++i];
+      if (!next || next.startsWith('-')) {
+        console.error(c.red('Error: Missing value for --locale. Use id or en.'));
+        process.exit(1);
+      }
+      localeFlag = next.trim().toLowerCase();
+    } else if (arg.startsWith('--locale=')) {
+      localeFlag = arg.slice('--locale='.length).trim().toLowerCase();
+    } else if (arg === '--type') {
+      const next = argv[++i];
+      if (!next || next.startsWith('-')) {
+        console.error(c.red('Error: Missing value for --type. Use dashboard, saas, or minimal.'));
+        process.exit(1);
+      }
+      typeFlag = next.trim().toLowerCase();
+    } else if (arg.startsWith('--type=')) {
+      typeFlag = arg.slice('--type='.length).trim().toLowerCase();
     } else if (!arg.startsWith('-') && !argDir) {
       argDir = arg.trim();
     }
   }
 
-  return { argDir, pmFlag, nonInteractiveFlag, noGlobalMcp };
+  const locale = localeFlag || 'id';
+  if (!VALID_LOCALES.has(locale)) {
+    console.error(c.red(`Error: Unsupported locale "${locale}". Use id or en.`));
+    process.exit(1);
+  }
+
+  const starterType = typeFlag || 'dashboard';
+  if (!VALID_TYPES.has(starterType)) {
+    console.error(
+      c.red(`Error: Unsupported starter type "${starterType}". Use dashboard, saas, or minimal.`),
+    );
+    process.exit(1);
+  }
+
+  return { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp };
 }
 
 function detectPackageManager(pmFlag) {
@@ -314,6 +354,56 @@ function configurePackageManager(targetDir, slug, pm) {
   }
 }
 
+function appendEnvBlock(filePath, block) {
+  if (!existsSync(filePath)) return;
+  const current = readFileSync(filePath, 'utf8');
+  const separator = current.endsWith('\n') ? '\n' : '\n\n';
+  writeFileSync(filePath, `${current}${separator}${block.trim()}\n`, 'utf8');
+}
+
+function configureStarterPreset(targetDir, locale, starterType) {
+  const { appLocale, appTimezone } = LOCALE_PRESETS[locale];
+
+  appendEnvBlock(
+    join(targetDir, '.env.example'),
+    [
+      `# Locale & Timezone (preset: ${locale})`,
+      `VITE_APP_LOCALE=${appLocale}`,
+      `VITE_APP_TIMEZONE=${appTimezone}`,
+      `APP_LOCALE=${appLocale}`,
+      `APP_TIMEZONE=${appTimezone}`,
+    ].join('\n'),
+  );
+
+  appendEnvBlock(
+    join(targetDir, 'apps/web/.env.example'),
+    [
+      `# Locale & Timezone (preset: ${locale})`,
+      `VITE_APP_LOCALE=${appLocale}`,
+      `VITE_APP_TIMEZONE=${appTimezone}`,
+    ].join('\n'),
+  );
+
+  appendEnvBlock(
+    join(targetDir, 'apps/api/.env.example'),
+    [
+      `# Locale & Timezone (preset: ${locale})`,
+      `APP_LOCALE=${appLocale}`,
+      `APP_TIMEZONE=${appTimezone}`,
+    ].join('\n'),
+  );
+
+  const projectContextPath = join(targetDir, '.agents/rules/project-context.md');
+  if (existsSync(projectContextPath)) {
+    const content = readFileSync(projectContextPath, 'utf8');
+    const presetLine = `- **Starter preset:** \`type=${starterType}\`, \`locale=${locale}\` (\`${appLocale}\`, \`${appTimezone}\`)`;
+    const next = content.endsWith('\n') ? `${content}${presetLine}\n` : `${content}\n${presetLine}\n`;
+    writeFileSync(projectContextPath, next, 'utf8');
+  }
+
+  return { appLocale, appTimezone };
+}
+
 function buildMcpServers(slug, stgRef, prodRef) {
   const mcpServers = {
     [`cloudflare-${slug}`]: {
@@ -448,7 +538,9 @@ function ensureRequiredAntigravityPlugins() {
 }
 
 async function main() {
-  const { argDir, pmFlag, nonInteractiveFlag, noGlobalMcp } = parseCliArgs(process.argv.slice(2));
+  const { argDir, pmFlag, locale, starterType, nonInteractiveFlag, noGlobalMcp } = parseCliArgs(
+    process.argv.slice(2),
+  );
   const nonInteractive =
     nonInteractiveFlag ||
     process.env.CI === 'true' ||
@@ -571,6 +663,7 @@ async function main() {
     ]);
 
     configurePackageManager(targetDir, slug, pm);
+    const { appLocale, appTimezone } = configureStarterPreset(targetDir, locale, starterType);
     const mcpServers = buildMcpServers(slug, stgRef, prodRef);
     const mcpNames = Object.keys(mcpServers);
     writeRepoMcpTemplate(targetDir, mcpServers);
@@ -591,6 +684,9 @@ async function main() {
     );
 
     console.log(`${ok} Shadcn preset configured ${c.dim(`(${preset})`)}`);
+    console.log(
+      `${ok} Starter preset configured ${c.dim(`(type: ${starterType}, locale: ${locale} → ${appLocale} / ${appTimezone})`)}`,
+    );
     console.log(
       `${ok} Generated project context rule ${c.dim('(.agents/rules/project-context.md)')}`,
     );
@@ -727,6 +823,7 @@ async function main() {
     printBox([
       'Ide aplikasi:',
       '<Tulis deskripsi singkat masalah, pengguna utama, dan fitur inti>',
+      `Tipe starter: ${starterType} | Locale: ${locale} (${appLocale}, ${appTimezone})`,
     ]);
     console.log('');
   } finally {

@@ -7,6 +7,11 @@ import {
   loginFieldErrors,
   loginSchema,
   LoginError,
+  authFieldErrors,
+  authFlowCopy,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signupSchema,
 } from './login'
 
 describe('loginSchema', () => {
@@ -42,5 +47,68 @@ describe('login messages and classification', () => {
     expect(classifyLoginError({ message: 'Email not confirmed', status: 400 })).toBe('unknown')
     expect(classifyThrown(new TypeError('Failed to fetch'))).toBe('network')
     expect(classifyThrown(new LoginError('config'))).toBe('config')
+  })
+})
+
+describe('auth flow schemas', () => {
+  it('validates signup with matching passwords', () => {
+    expect(
+      signupSchema.safeParse({
+        email: 'sari@example.com',
+        password: 'password12',
+        confirmPassword: 'password12',
+      }).success,
+    ).toBe(true)
+
+    const invalid = signupSchema.safeParse({
+      email: 'bad',
+      password: 'short',
+      confirmPassword: 'other',
+    })
+    expect(invalid.success).toBe(false)
+    if (!invalid.success) {
+      const errors = authFieldErrors(invalid.error)
+      expect(errors.email).toBe('Masukkan email yang valid')
+      expect(errors.password).toBe('Kata sandi minimal 8 karakter')
+    }
+
+    const mismatch = signupSchema.safeParse({
+      email: 'sari@example.com',
+      password: 'password12',
+      confirmPassword: 'password13',
+    })
+    expect(mismatch.success).toBe(false)
+    if (!mismatch.success) {
+      expect(authFieldErrors(mismatch.error)).toEqual({
+        confirmPassword: 'Konfirmasi kata sandi tidak cocok',
+      })
+    }
+  })
+
+  it('validates forgot password email', () => {
+    expect(forgotPasswordSchema.safeParse({ email: ' sari@example.com ' }).success).toBe(true)
+    const invalid = forgotPasswordSchema.safeParse({ email: 'nope' })
+    expect(invalid.success).toBe(false)
+    if (!invalid.success) {
+      expect(authFieldErrors(invalid.error)).toEqual({ email: 'Masukkan email yang valid' })
+    }
+  })
+
+  it('validates reset password', () => {
+    expect(
+      resetPasswordSchema.safeParse({ password: 'password12', confirmPassword: 'password12' })
+        .success,
+    ).toBe(true)
+    const invalid = resetPasswordSchema.safeParse({ password: 'password12', confirmPassword: 'x' })
+    expect(invalid.success).toBe(false)
+    if (!invalid.success) {
+      expect(authFieldErrors(invalid.error)).toEqual({
+        confirmPassword: 'Konfirmasi kata sandi tidak cocok',
+      })
+    }
+  })
+
+  it('forgot password copy does not reveal account existence', () => {
+    expect(authFlowCopy.forgotSent).toContain('Jika email tersebut terdaftar')
   })
 })
