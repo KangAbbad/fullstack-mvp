@@ -22,8 +22,10 @@ __PACKAGE_MANAGER__ run setup:prod
 # Verifikasi kesiapan lokal (read-only, tidak mencetak nilai secret)
 __PACKAGE_MANAGER__ run setup:check
 
-# Setup GitHub SSH key (default / multi-akun), full-access `gh auth`, dan remote `origin`
+# Setup GitHub SSH key (default / multi-akun), full-access `gh auth`, remote `origin`, dan proteksi branch `main` & `staging`
 __PACKAGE_MANAGER__ run setup:github
+# (atau khusus menerapkan/update proteksi branch saja:)
+__PACKAGE_MANAGER__ run setup:github protect
 
 # Setup Cloudflare Wrangler auth profile (multi-akun), bind ke direktori proyek, dan cek Account ID
 __PACKAGE_MANAGER__ run setup:cloudflare
