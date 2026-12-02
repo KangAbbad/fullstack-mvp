@@ -94,7 +94,15 @@ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres._
 WEB_ORIGIN=http://localhost:3760,http://127.0.0.1:3760
 ```
 
-### Langkah 4: Jalankan lokal
+### Langkah 4: Atur Supabase Auth URL Configuration (Staging)
+
+- **Jalur Dashboard:** Buka proyek Staging di Supabase → **Authentication → URL Configuration**, lalu atur sesuai port web lokal di `apps/web/vite.config.ts` (`3760`, bukan `:5173`):
+  - **Site URL:** `http://localhost:3760`
+  - **Redirect URLs:** `http://localhost:3760/**` (tambahkan `http://127.0.0.1:3760/**` atau URL Cloudflare Preview bila dipakai)
+- Pastikan provider **Email** aktif di **Authentication → Sign In / Providers**.
+- **Docs resmi:** [Supabase Auth Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+
+### Langkah 5: Jalankan lokal
 
 ```bash
 __PACKAGE_MANAGER__ run dev
