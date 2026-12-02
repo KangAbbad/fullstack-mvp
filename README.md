@@ -8,13 +8,16 @@ Suitable for any fullstack web application: SaaS products, marketplaces, public 
 
 ## Quick Start
 
-### Step 0 (One-Time): Install the `fullstack-mvp-kit` Antigravity Plugin
+### Step 0 (Automatic): Required Antigravity Plugins
+
+Both required Antigravity plugins — **`fullstack-mvp-kit`** (including `tactile-design`) and **`antislop`** — are installed automatically by the `fullstack-mvp` CLI without user confirmation.
+
+If you need to install them manually (one-time fallback):
 
 ```bash
 agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
+agy plugin install https://github.com/miqdadbadjuber/anti-slop
 ```
-
-*(Recommended companion plugin: `antislop` installed separately in Antigravity.)*
 
 ### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
 
