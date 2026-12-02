@@ -3,8 +3,9 @@
  * Self-service interactive GitHub SSH & full-access `gh auth` setup CLI.
  *
  * Run directly in your own terminal so credentials & SSH keys stay local:
- *   - `setup:github`       : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin
- *   - `setup:github check` : read-only readiness check (never prints tokens or private keys)
+ *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset
+ *   - `setup:github protect` : apply/update best-practice GitHub Ruleset on `main` & `staging`
+ *   - `setup:github check`   : read-only readiness check (never prints tokens or private keys)
  */
 
 import { spawnSync } from 'node:child_process'
@@ -23,6 +24,8 @@ export const FULL_ACCESS_SCOPES = [
   'admin:public_key',
   'delete_repo',
 ]
+
+export const DEFAULT_RULESET_NAME = 'Protect main & staging'
 
 const C = {
   reset: '\x1b[0m',
@@ -291,6 +294,108 @@ export function inspectGithubSetupState({ ghStatusOutput, remoteUrl }) {
   return items
 }
 
+/**
+ * Extract job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ */
+export function detectCiCheckContexts(workflowYaml) {
+  if (!workflowYaml) return []
+  const contexts = []
+  const seen = new Set()
+  let inJobs = false
+
+  for (const rawLine of workflowYaml.split(/\r?\n/)) {
+    if (/^jobs\s*:\s*$/.test(rawLine)) {
+      inJobs = true
+      continue
+    }
+    if (inJobs && /^\S/.test(rawLine) && !rawLine.trim().startsWith('#')) {
+      inJobs = false
+      continue
+    }
+    if (!inJobs) continue
+
+    const jobNameMatch = rawLine.match(/^ {4}name:\s*(.+)$/)
+    if (!jobNameMatch) continue
+    const cleaned = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned)
+      contexts.push(cleaned)
+    }
+  }
+
+  return contexts
+}
+
+/**
+ * Build best-practice GitHub Repository Ruleset payload for `main` & `staging`.
+ */
+export function buildBranchProtectionRulesetPayload({
+  name = DEFAULT_RULESET_NAME,
+  branches = ['main', 'staging'],
+  requiredApprovals = 1,
+  ciCheckContexts = [],
+} = {}) {
+  const rules = [
+    { type: 'deletion' },
+    { type: 'non_fast_forward' },
+    {
+      type: 'pull_request',
+      parameters: {
+        required_approving_review_count: requiredApprovals,
+        dismiss_stale_reviews_on_push: true,
+        require_code_owner_review: false,
+        require_last_push_approval: false,
+        required_review_thread_resolution: true,
+      },
+    },
+  ]
+
+  if (ciCheckContexts.length > 0) {
+    rules.push({
+      type: 'required_status_checks',
+      parameters: {
+        strict_required_status_checks_policy: true,
+        do_not_enforce_on_create: false,
+        required_status_checks: ciCheckContexts.map((context) => ({ context })),
+      },
+    })
+  }
+
+  return {
+    name,
+    target: 'branch',
+    enforcement: 'active',
+    conditions: {
+      ref_name: {
+        include: branches.map((b) => (b.startsWith('refs/heads/') ? b : `refs/heads/${b}`)),
+        exclude: [],
+      },
+    },
+    bypass_actors: [
+      {
+        actor_id: 5,
+        actor_type: 'RepositoryRole',
+        bypass_mode: 'always',
+      },
+    ],
+    rules,
+  }
+}
+
+/**
+ * Classify GitHub Ruleset API errors into plan restrictions vs hard API errors.
+ */
+export function classifyRulesetApiError(errorOutput) {
+  if (
+    /upgrade to github pro|403|not available on your plan|make this repository public/i.test(
+      errorOutput || '',
+    )
+  ) {
+    return 'plan_restricted'
+  }
+  return 'api_error'
+}
+
 // ---------------------------------------------------------------------------
 // Interactive Terminal & Tooling Helpers
 // ---------------------------------------------------------------------------
@@ -319,12 +424,94 @@ function promptConfirm(rl, question, defaultYes = true) {
   })
 }
 
-function runCmd(cmd, args, { cwd = process.cwd(), inherit = false } = {}) {
+function runCmd(cmd, args, { cwd = process.cwd(), inherit = false, input } = {}) {
   return spawnSync(cmd, args, {
     cwd,
+    input,
     encoding: 'utf8',
     stdio: inherit ? 'inherit' : 'pipe',
   })
+}
+
+function readCiCheckContexts(rootDir) {
+  const ciPath = join(rootDir, '.github/workflows/ci.yml')
+  if (!existsSync(ciPath)) return []
+  return detectCiCheckContexts(readFileSync(ciPath, 'utf8'))
+}
+
+function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
+  const listRes = runCmd(
+    'gh',
+    [
+      'api',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      `/repos/${owner}/${repo}/rulesets`,
+    ],
+    { cwd: rootDir },
+  )
+
+  if (listRes.status !== 0) {
+    const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
+    if (classifyRulesetApiError(errText) === 'plan_restricted') {
+      console.log(
+        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+      )
+      return { status: 'skipped_plan', message: errText }
+    }
+    return { status: 'error', message: errText }
+  }
+
+  let existingRulesets = []
+  try {
+    const parsed = JSON.parse(listRes.stdout || '[]')
+    if (Array.isArray(parsed)) existingRulesets = parsed
+  } catch {
+    existingRulesets = []
+  }
+
+  const existing = existingRulesets.find((r) => r?.name === DEFAULT_RULESET_NAME)
+  const payload = buildBranchProtectionRulesetPayload({ ciCheckContexts })
+  const method = existing ? 'PUT' : 'POST'
+  const endpoint = existing
+    ? `/repos/${owner}/${repo}/rulesets/${existing.id}`
+    : `/repos/${owner}/${repo}/rulesets`
+
+  const saveRes = runCmd(
+    'gh',
+    [
+      'api',
+      '--method',
+      method,
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      endpoint,
+      '--input',
+      '-',
+    ],
+    { cwd: rootDir, input: JSON.stringify(payload) },
+  )
+
+  if (saveRes.status !== 0) {
+    const errText = `${saveRes.stderr || ''}\n${saveRes.stdout || ''}`.trim()
+    if (classifyRulesetApiError(errText) === 'plan_restricted') {
+      console.log(
+        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+      )
+      return { status: 'skipped_plan', message: errText }
+    }
+    return { status: 'error', message: errText }
+  }
+
+  const status = existing ? 'updated' : 'created'
+  console.log(
+    `${C.green}Ruleset ${status}:${C.reset} "${DEFAULT_RULESET_NAME}" on ${owner}/${repo} (CI checks: ${ciCheckContexts.length > 0 ? ciCheckContexts.join(', ') : 'none'})`,
+  )
+  return { status, message: '' }
 }
 
 function getGhStatusOutput() {
@@ -673,6 +860,26 @@ async function runInteractiveSetup(rootDir) {
         runCmd('git', ['config', '--local', 'user.email', gitEmail], { cwd: rootDir })
         console.log(`${C.green}Updated repo-local git identity.${C.reset}`)
       }
+
+      const finalOrigin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
+      if (finalOrigin) {
+        const protectBranches = await promptConfirm(
+          rl,
+          '\nApply best-practice GitHub Ruleset to protect `main` & `staging` (owner/admin bypass only)?',
+          true,
+        )
+        if (protectBranches) {
+          const ciCheckContexts = readCiCheckContexts(rootDir)
+          const res = applyBranchProtectionRuleset(rootDir, {
+            owner: finalOrigin.owner,
+            repo: finalOrigin.repo,
+            ciCheckContexts,
+          })
+          if (res.status === 'error') {
+            console.log(`${C.yellow}Ruleset warning:${C.reset} ${res.message}`)
+          }
+        }
+      }
     }
 
     // Step G: Final non-secret readiness summary
@@ -687,6 +894,27 @@ async function runInteractiveSetup(rootDir) {
   }
 }
 
+async function runProtectCommand(rootDir) {
+  const origin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
+  if (!origin) {
+    console.error(
+      `${C.red}No GitHub \`origin\` remote found in ${rootDir}.${C.reset} Run \`setup:github\` first.`,
+    )
+    return false
+  }
+  const ciCheckContexts = readCiCheckContexts(rootDir)
+  const res = applyBranchProtectionRuleset(rootDir, {
+    owner: origin.owner,
+    repo: origin.repo,
+    ciCheckContexts,
+  })
+  if (res.status === 'error') {
+    console.error(`${C.red}Failed to apply branch protection ruleset:${C.reset} ${res.message}`)
+    return false
+  }
+  return true
+}
+
 async function main() {
   const rootDir = resolve(process.cwd())
   const command = (process.argv[2] || '').toLowerCase()
@@ -697,12 +925,18 @@ async function main() {
     return
   }
 
+  if (command === 'protect') {
+    const ok = await runProtectCommand(rootDir)
+    process.exitCode = ok ? 0 : 1
+    return
+  }
+
   if (!command || command === 'setup') {
     await runInteractiveSetup(rootDir)
     return
   }
 
-  console.log('Usage: node scripts/setup-github.mjs [setup|check]')
+  console.log('Usage: node scripts/setup-github.mjs [setup|protect|check]')
   process.exitCode = 1
 }
 

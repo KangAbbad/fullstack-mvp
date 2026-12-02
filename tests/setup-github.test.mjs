@@ -4,9 +4,13 @@ import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
+  buildBranchProtectionRulesetPayload,
   buildSshHostAlias,
   buildSshKeyPath,
   buildSshRemoteUrl,
+  classifyRulesetApiError,
+  DEFAULT_RULESET_NAME,
+  detectCiCheckContexts,
   FULL_ACCESS_SCOPES,
   getMissingScopes,
   inspectGithubSetupState,
@@ -144,5 +148,63 @@ describe('template/scripts/setup-github.mjs', () => {
     assert.equal(warned.find((i) => i.area === 'gh scopes')?.status, 'warn')
     assert.equal(warned.find((i) => i.area === 'git origin')?.status, 'warn')
     assert.equal(warned.find((i) => i.area === 'account/owner match')?.status, 'warn')
+  })
+
+  it('detectCiCheckContexts extracts job names under jobs: and ignores workflow/step names', () => {
+    const sampleCi = `name: CI
+
+on:
+  pull_request:
+
+jobs:
+  check:
+    name: lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+`
+    assert.deepEqual(detectCiCheckContexts(sampleCi), ['lint, typecheck, test, build'])
+    assert.deepEqual(detectCiCheckContexts(''), [])
+  })
+
+  it('buildBranchProtectionRulesetPayload configures owner bypass, PR rules, and CI checks', () => {
+    const withChecks = buildBranchProtectionRulesetPayload({
+      ciCheckContexts: ['lint, typecheck, test, build'],
+    })
+    assert.equal(withChecks.name, DEFAULT_RULESET_NAME)
+    assert.equal(withChecks.target, 'branch')
+    assert.equal(withChecks.enforcement, 'active')
+    assert.deepEqual(withChecks.conditions.ref_name.include, [
+      'refs/heads/main',
+      'refs/heads/staging',
+    ])
+    assert.deepEqual(withChecks.bypass_actors, [
+      { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' },
+    ])
+    assert.ok(withChecks.rules.some((r) => r.type === 'deletion'))
+    assert.ok(withChecks.rules.some((r) => r.type === 'non_fast_forward'))
+    const prRule = withChecks.rules.find((r) => r.type === 'pull_request')
+    assert.equal(prRule?.parameters.required_approving_review_count, 1)
+    assert.equal(prRule?.parameters.dismiss_stale_reviews_on_push, true)
+    assert.equal(prRule?.parameters.required_review_thread_resolution, true)
+    const checksRule = withChecks.rules.find((r) => r.type === 'required_status_checks')
+    assert.deepEqual(checksRule?.parameters.required_status_checks, [
+      { context: 'lint, typecheck, test, build' },
+    ])
+
+    const withoutChecks = buildBranchProtectionRulesetPayload()
+    assert.equal(
+      withoutChecks.rules.some((r) => r.type === 'required_status_checks'),
+      false
+    )
+  })
+
+  it('classifyRulesetApiError distinguishes plan restrictions from generic API errors', () => {
+    assert.equal(
+      classifyRulesetApiError('gh: Upgrade to GitHub Pro or make this repository public to enable this feature (HTTP 403)'),
+      'plan_restricted'
+    )
+    assert.equal(classifyRulesetApiError('HTTP 422: Validation Failed'), 'api_error')
   })
 })
