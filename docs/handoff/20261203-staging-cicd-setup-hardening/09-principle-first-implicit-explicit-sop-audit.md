@@ -1,7 +1,7 @@
 # Task 09: Principle-First, Explicit Invariants, and Labeled Examples Audit
 
 - **Wave**: 2
-- **Depends On**: Task 04, Task 05, Task 08
+- **Depends On**: Task 04, Task 05, Task 08, Task 10
 - **Status**: Todo
 
 ## Objective
@@ -29,6 +29,8 @@ Only create or modify files listed here to keep parallel execution conflict-free
 - `plugin/skills/strategy-handoff-breakdown/resources/overview-template.md`
 - `plugin/skills/mvp-bootstrap/SKILL.md`
 - `plugin/skills/mvp-migrate/SKILL.md`
+- `plugin/skills/session-handoff/SKILL.md`
+- `plugin/skills/session-handoff/resources/prompt-template.md`
 
 ## Implementation Steps
 
@@ -37,13 +39,13 @@ Only create or modify files listed here to keep parallel execution conflict-free
    - **Adaptive Principles:** tujuan dan alasan di balik keputusan untuk situasi kontekstual.
    - **Labeled Illustrative Examples:** contoh wajib ditandai sebagai ilustrasi yang harus diadaptasi ke proyek aktif untuk mencegah *template overfitting*.
 2. Audit `plugin/skills/strategy-handoff-breakdown/SKILL.md` dan `plugin/skills/strategy-handoff-breakdown/resources/overview-template.md` (hasil Task 08) agar section `ADR Impact Assessment` dan `Official Docs Verified` dinyatakan sebagai prinsip dan invariant lintas proyek, dengan setiap contoh format diberi label ilustratif secara eksplisit.
-3. Audit `plugin/skills/mvp-bootstrap/SKILL.md` dan `plugin/skills/mvp-migrate/SKILL.md` (hasil Task 04) untuk memastikan aturan wajib dinyatakan secara eksplisit (tanpa asumsi tersembunyi), sedangkan contoh domain, perintah, atau teks diberi label ilustratif dan tidak mengikat ke satu aplikasi saja.
+3. Audit `plugin/skills/mvp-bootstrap/SKILL.md`, `plugin/skills/mvp-migrate/SKILL.md` (hasil Task 04), serta `plugin/skills/session-handoff/SKILL.md` dan `plugin/skills/session-handoff/resources/prompt-template.md` (hasil Task 10) untuk memastikan aturan wajib dinyatakan secara eksplisit (tanpa asumsi tersembunyi), sedangkan contoh domain, perintah, atau teks diberi label ilustratif dan tidak mengikat ke satu aplikasi saja.
 4. Terapkan *No-Op Test* untuk memangkas pengulangan kalimat agar file tetap ringkas, lalu verifikasi dengan `node scripts/lint-docs.mjs` dan `npm run test:plugin`.
 
 ## Acceptance Criteria
 
 - [ ] `plugin/rules/AGENTS.md` mendefinisikan pemisahan tegas antara Explicit Invariants, Adaptive Principles, dan Labeled Illustrative Examples.
-- [ ] `strategy-handoff-breakdown` (`SKILL.md` dan `overview-template.md`), `mvp-bootstrap/SKILL.md`, dan `mvp-migrate/SKILL.md` bebas dari contoh kaku tanpa label dan bebas dari aturan keamanan atau kontrak yang implisit.
+- [ ] `strategy-handoff-breakdown` (`SKILL.md` dan `overview-template.md`), `mvp-bootstrap/SKILL.md`, `mvp-migrate/SKILL.md`, dan `session-handoff` (`SKILL.md` dan `prompt-template.md`) bebas dari contoh kaku tanpa label dan bebas dari aturan keamanan atau kontrak yang implisit.
 - [ ] `node scripts/lint-docs.mjs`, `npm run test:docs`, dan `npm run test:plugin` lulus seluruhnya.
 
 ## Verification

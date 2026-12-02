@@ -21,7 +21,9 @@ Memperbarui `template/scripts/setup-infra.mjs` dan `tests/setup-infra.test.mjs` 
 Only create or modify files listed here to keep parallel execution conflict-free:
 
 - `template/scripts/setup-infra.mjs`
+- `template/scripts/setup-cloudflare.mjs`
 - `tests/setup-infra.test.mjs`
+- `tests/setup-cloudflare.test.mjs`
 
 ## Implementation Steps
 
@@ -29,7 +31,8 @@ Only create or modify files listed here to keep parallel execution conflict-free
    - Tambahkan dukungan target environment (`{ env: 'staging' | 'production' }`, default menyesuaikan kebutuhan agar backward-compatible).
    - Untuk `env: 'staging'`: prioritaskan patching ID Hyperdrive di dalam blok `env.staging` (atau placeholder `REPLACE_WITH_STAGING_HYPERDRIVE_ID`), dengan fallback ke top-level hanya jika blok `env.staging` tidak ada.
    - Untuk `env: 'production'`: patch ID Hyperdrive top-level di luar blok `env.staging`.
-   - Perbarui `extractWranglerMetadata` / `inspectSetupState` agar status `Hyperdrive ID` di `setup:check` membaca status staging (`env.staging`) secara akurat tanpa salah mengira placeholder production sudah terisi atau sebaliknya.
+   - Perbarui `extractWranglerConfigMeta` / `inspectSetupState` agar status `Hyperdrive ID` di `setup:check` membaca status staging (`env.staging`) secara akurat, dan memisahkan daftar `r2_buckets` per environment (`staging` vs `production`) sehingga `setup:staging` hanya membuat atau memeriksa bucket staging (`*-uploads-staging`).
+   - Perbarui `extractWranglerMeta` di `template/scripts/setup-cloudflare.mjs` (serta unit test di `tests/setup-cloudflare.test.mjs`) agar `setup:cloudflare check` membaca Hyperdrive ID dari `env.staging` (fallback ke top-level bila `env.staging` tidak ada) dan tidak mengeluarkan warning palsu `"run setup:staging next"` setelah staging selesai dikonfigurasi.
 2. Tambahkan langkah opsional di bagian akhir `runStagingSetup` (setelah Hyperdrive & R2):
    - Tawarkan push Worker staging runtime secrets (`SUPABASE_URL`, `DATABASE_URL`) dengan flag `--env staging` pada `wrangler secret put`.
    - Jika `gh auth status` berhasil dan remote GitHub ada, tawarkan push GitHub Actions staging secrets dan variables:
@@ -46,6 +49,7 @@ Only create or modify files listed here to keep parallel execution conflict-free
 ## Acceptance Criteria
 
 - [ ] `setup:staging` mem-patch Hyperdrive ID ke `env.staging` tanpa menimpa ID production top-level.
+- [ ] `setup:staging` hanya mengelola R2 bucket staging, dan `setup:cloudflare check` membaca status Hyperdrive `env.staging` tanpa warning palsu.
 - [ ] `setup:staging` menyediakan opsi push Worker staging runtime secrets (`--env staging`) dan GitHub Actions staging secrets/variables.
 - [ ] `setup:prod` menyetel `PROD_MIGRATE_DATABASE_URL` sesuai `deploy.yml`.
 - [ ] Seluruh prompt `CLOUDFLARE_API_TOKEN` menyebut **Account API Token**.
