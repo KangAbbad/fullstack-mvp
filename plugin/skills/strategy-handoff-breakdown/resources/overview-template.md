@@ -1,5 +1,9 @@
 # Handoff Overview: {Title}
 
+> Placeholders in braces and every "for example" are illustrative only. Replace
+> them with real content for the active project. The three audit sections below
+> are required in every handoff.
+
 - **Date**: {YYYY-MM-DD}
 - **Goal**: {1-2 sentence summary of the implementation strategy}
 
@@ -9,7 +13,7 @@
 
 ## ADR Impact Assessment
 
-{Check `docs/adr/` or `template/docs/adr/` first. Either name the new ADR scheduled in Wave 1 (for example `template/docs/adr/NNNN-{slug}.md` in Task NN), or write `No ADR required: {reason}`.}
+{Check the project's ADR directory first. Either name the new ADR scheduled in Wave 1 (for example, illustrative: `docs/adr/NNNN-{slug}.md` in Task NN), or write `No ADR required: {reason}`.}
 
 ## Official Docs Verified
 

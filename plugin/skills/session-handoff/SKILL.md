@@ -23,7 +23,10 @@ what to drop.
 - NEVER copy the global rules from `AGENTS.md` into the prompt. The new session
   loads them on its own.
 - ALWAYS present candidate points through the built-in `ask_question` tool.
-  Plain-text lists do not count as confirmation.
+  Plain-text lists do not count as confirmation. If the tool is unavailable,
+  ask in plain text and wait for an explicit reply before building the prompt.
+- ALWAYS state one concrete first action in the prompt. Ask the user when it is
+  not explicit.
 
 ## Adaptive Principles
 
@@ -33,6 +36,8 @@ what to drop.
   batch size from the total count and the length of each point.
 - Prefer the actual workspace state over remembered state. Re-read it before
   writing the prompt.
+- All quoted wording, branch names, and error descriptions in this skill and
+  its template are illustrative only. Adapt them to the active project.
 - Keep the final prompt small. It should hold what the new session cannot
   rediscover cheaply.
 
@@ -42,9 +47,8 @@ what to drop.
 
 1. Collect every `user` + `assistant` pair from the start of the session to the
    latest message.
-2. If the session is long or the context was compacted, read
-   `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`
-   so no pair is missing. When a line has `truncated_fields`, read the matching
+2. If the session is long or the context was compacted, read the session
+   transcript so no pair is missing (in Antigravity: `<appDataDir>/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`). When a line has `truncated_fields`, read the matching
    line in `transcript_full.jsonl`.
 3. Write a one-line gist per pair, in order, without censoring topics.
 4. Collect the real workspace state that matters: `git status`, the active
@@ -67,6 +71,6 @@ select, even if it seems useful.
 
 ## Verify Before Reporting
 
-- Every selected point appears in the prompt, and no unselected point does.
-- No secret, token, password, or raw stack trace is present.
-- The prompt names one concrete first action.
+Check the prompt against the Explicit Invariants: every selected point appears,
+no unselected point does, no secret or raw stack trace is present, and one
+concrete first action is named.

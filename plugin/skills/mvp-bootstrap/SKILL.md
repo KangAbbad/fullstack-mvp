@@ -5,7 +5,25 @@ description: End-to-end orchestrator for bootstrapping any fullstack web MVP (Sa
 
 # MVP Bootstrap Workflow
 
-Use this skill whenever the user starts a new application from `fullstack-mvp` (for example with `"Ide aplikasi: ..."`). Follow the phases strictly in order and respect the `discuss-before-edit` rule at every gate.
+Use this skill whenever the user starts a new application from `fullstack-mvp` (for example, illustrative: a message like `"Ide aplikasi: ..."`). Follow the phases strictly in order.
+
+## Explicit Invariants
+
+- NEVER edit code in Phase 1, and NEVER move past a phase gate without explicit user approval (`discuss-before-edit`).
+- NEVER ask for, print, or store secrets (DB passwords, tokens, API keys) in chat. Secrets go through the user's own terminal (`setup:*` scripts) or `stdin`.
+- NEVER use legacy `anon` JWT keys. Use the Supabase Publishable Key (`sb_publishable_...`).
+- NEVER use a Cloudflare User API Token for CI/CD. `CLOUDFLARE_API_TOKEN` is an Account API Token.
+- ALWAYS declare new env keys in `.env.example`, `apps/api/src/env.ts`, and `docs/ENVIRONMENT_SETUP.md` before presenting a Human-Only Checklist.
+- ALWAYS format each Human-Only Checklist item with: status label, exact target file or CLI command, exact official dashboard path and docs link, truthful verification, and one closing completion signal for the whole checklist.
+- ALWAYS end Phase 1 by recommending `/strategy-handoff-breakdown` once the specification is approved.
+- NEVER replace real UI interaction in browser verification with `evaluate_script(fetch(...))`.
+
+## Adaptive Principles
+
+- Choose the app shell, navigation, and device ergonomics from each role's real primary device and the domain, never from the starter's default layout.
+- Prefer self-service CLI steps (`setup:*`) over dashboard instructions when the repo provides them. Fall back to `docs/ENVIRONMENT_SETUP.md` otherwise.
+- Verify third-party and vendor behavior against official documentation before writing code or setup steps.
+- App types, role names, preset codes, ports, viewports, and quoted user replies in this skill are illustrative only. Adapt them to the active project.
 
 ## Phase 1: Discovery & Specification (Discuss Only — No Code Edits)
 
@@ -35,7 +53,7 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
    - **Status label:** explicitly mark each item as **Required now** or **Optional (fallback active)** when local dry-run/console or sandbox mode allows deferring setup.
    - **Sequencing & exact target:** state the exact **target file & placeholder/variable** (or self-service CLI command). Explicitly clarify that `setup:staging` only manages Supabase, Hyperdrive, and R2; third-party secrets must be added manually to `apps/api/.dev.vars` (and `apps/web/.env.local` only for public client keys) **after** `setup:staging` generates those files, while `apps/api/.env.local` is only for Drizzle CLI.
    - **Exact dashboard path & official docs:** state the exact **official dashboard click path** (and official CLI command if available), common gotchas (such as full Session Pooler host region, URL-encoded DB passwords, sandbox vs live keys, device pairing, or domain/webhook verification), and the **official documentation link**.
-   - **Accurate per-item verification & single closing signal:** provide a truthful per-item verification check (only cite `<pm> run setup:check` for custom keys if those keys are already declared in `.env.example`), and end the entire checklist with **one** closing instruction (e.g., _"After completing all required items, reply 'done' so I can run `<pm> run setup:check` and proceed to..."_).
+   - **Accurate per-item verification & single closing signal:** provide a truthful per-item verification check (only cite `<pm> run setup:check` for custom keys if those keys are already declared in `.env.example`), and end the entire checklist with **one** closing instruction (for example, illustrative: _"After completing all required items, reply 'done' so I can run `<pm> run setup:check` and proceed to..."_).
    - Core items to cover:
      - Supabase Staging/Production projects + MCP OAuth (`Customizations → Installed → MCP Servers → Authenticate`).
      - Supabase Auth settings (`Authentication → Sign In / Providers` to verify `Email` is enabled, and `Authentication → URL Configuration`): always read the actual local web port from `apps/web/vite.config.ts` / `WEB_ORIGIN` (starter default `http://localhost:3760`, never guess generic Vite `:5173`) and list exact **Site URL** (`http://localhost:<port>` for staging/local, production URL for prod) and **Redirect URLs** (`http://localhost:<port>/**`, plus any staging preview or production callback URLs) with the official docs link (`https://supabase.com/docs/guides/auth/redirect-urls`).
