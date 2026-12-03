@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.15-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.14-beta.2...v0.1.15-beta.2) (2026-12-03)
+
+
+### Features
+
+* prevent deletion of main and staging branches ([#104](https://github.com/KangAbbad/fullstack-mvp/issues/104)) ([b32cfeb](https://github.com/KangAbbad/fullstack-mvp/commit/b32cfeb19ad3719df5fa1f2b9ef0cb9c1dba38f8)), closes [#103](https://github.com/KangAbbad/fullstack-mvp/issues/103)
+* **wave-1:** staging CI/CD isolation, docs sync, and anti-oversight lint gates ([#116](https://github.com/KangAbbad/fullstack-mvp/issues/116)) ([005a659](https://github.com/KangAbbad/fullstack-mvp/commit/005a659ea938c8d97e148160d2ccb99ec285a1df)), closes [#110](https://github.com/KangAbbad/fullstack-mvp/issues/110)
+* **wave-2:** setup-infra staging isolation and cross-task conflict audit ([#117](https://github.com/KangAbbad/fullstack-mvp/issues/117)) ([7938a50](https://github.com/KangAbbad/fullstack-mvp/commit/7938a50f2a91740d91df6093e3e6cd58e557066f)), closes [#115](https://github.com/KangAbbad/fullstack-mvp/issues/115)
+
 ## [0.1.14-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.13-beta.2...v0.1.14-beta.2) (2026-12-02)
 
 
