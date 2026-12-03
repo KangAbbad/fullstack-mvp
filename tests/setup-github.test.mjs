@@ -19,6 +19,8 @@ import {
   inspectGithubSetupState,
   parseGhAuthStatus,
   parseGitRemoteRepo,
+  resolveActiveAccountGitEmail,
+  resolveLocalGitIdentityDefaults,
   upsertSshConfigBlock,
   withCanonicalTty,
 } from '../template/scripts/setup-github.mjs'
@@ -315,5 +317,80 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
       const [, resultLine = ''] = payload.out.split('RESULT=')
       assert.deepEqual(JSON.parse(resultLine.trim()), { a: 'y', status: 0, b: 'done' })
     }
+  })
+
+  it('resolves active account email from user/emails, user id+login, and noreply fallback', () => {
+    const fromPrimary = resolveActiveAccountGitEmail('babehwash-laundry', (_cmd, args) => {
+      if (args[1] === 'user/emails') {
+        return {
+          status: 0,
+          stdout: JSON.stringify([
+            { email: 'alt@example.com', primary: false, verified: true },
+            { email: 'owner@babehwash.id', primary: true, verified: true },
+          ]),
+        }
+      }
+      return { status: 1, stdout: '' }
+    })
+    assert.equal(fromPrimary, 'owner@babehwash.id')
+
+    const fromUserId = resolveActiveAccountGitEmail('babehwash-laundry', (_cmd, args) => {
+      if (args[1] === 'user/emails') return { status: 1, stdout: '' }
+      if (args[1] === 'user') {
+        return { status: 0, stdout: JSON.stringify({ id: 987654, login: 'babehwash-laundry' }) }
+      }
+      return { status: 1, stdout: '' }
+    })
+    assert.equal(fromUserId, '987654+babehwash-laundry@users.noreply.github.com')
+
+    const fallback = resolveActiveAccountGitEmail('babehwash-laundry', () => ({
+      status: 1,
+      stdout: '',
+    }))
+    assert.equal(fallback, 'babehwash-laundry@users.noreply.github.com')
+  })
+
+  it('defaults repo-local identity to activeAccount and prompts yes when missing or mismatched', () => {
+    assert.deepEqual(
+      resolveLocalGitIdentityDefaults({
+        localName: '',
+        localEmail: '',
+        activeUsername: 'babehwash-laundry',
+        activeEmail: 'owner@babehwash.id',
+      }),
+      {
+        defaultName: 'babehwash-laundry',
+        defaultEmail: 'owner@babehwash.id',
+        shouldPromptDefault: true,
+      },
+    )
+
+    assert.deepEqual(
+      resolveLocalGitIdentityDefaults({
+        localName: 'babehwash-laundry',
+        localEmail: 'owner@babehwash.id',
+        activeUsername: 'babehwash-laundry',
+        activeEmail: '',
+      }),
+      {
+        defaultName: 'babehwash-laundry',
+        defaultEmail: 'owner@babehwash.id',
+        shouldPromptDefault: false,
+      },
+    )
+
+    assert.deepEqual(
+      resolveLocalGitIdentityDefaults({
+        localName: 'KangAbbad',
+        localEmail: 'naufalabbad9@gmail.com',
+        activeUsername: 'babehwash-laundry',
+        activeEmail: '',
+      }),
+      {
+        defaultName: 'KangAbbad',
+        defaultEmail: 'naufalabbad9@gmail.com',
+        shouldPromptDefault: true,
+      },
+    )
   })
 })
