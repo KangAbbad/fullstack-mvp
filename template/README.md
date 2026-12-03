@@ -45,7 +45,7 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 | `__PACKAGE_MANAGER__ run db:generate`      | Generate Drizzle SQL migrations from schema changes                                |
 | `__PACKAGE_MANAGER__ run db:migrate`       | Apply pending Drizzle migrations to the configured database                        |
 | `__PACKAGE_MANAGER__ run db:seed`          | Run the database seed script                                                       |
-| `__PACKAGE_MANAGER__ run setup:staging`    | Interactive setup for local env, Hyperdrive, and R2                                |
+| `__PACKAGE_MANAGER__ run setup:staging`    | Interactive setup for local env, Hyperdrive, R2, and optional staging secrets      |
 | `__PACKAGE_MANAGER__ run setup:prod`       | Configure Cloudflare Worker and GitHub Actions production secrets                  |
 | `__PACKAGE_MANAGER__ run setup:check`      | Read-only check of local environment readiness                                     |
 | `__PACKAGE_MANAGER__ run setup:github`     | Configure GitHub SSH, remote, and `main`/`staging` branch protection               |

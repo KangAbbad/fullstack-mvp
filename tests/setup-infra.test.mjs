@@ -9,8 +9,12 @@ import {
   buildHyperdriveCreateArgs,
   buildPostgresPoolerUri,
   classifyHyperdriveError,
+  extractCustomEnvKeys,
   extractHyperdriveId,
+  buildProdGithubSecrets,
+  buildStagingGithubPlan,
   extractWranglerConfigMeta,
+  findWranglerStagingRange,
   findExistingHyperdriveId,
   inspectSetupState,
   isLikelyUrlEncoded,
@@ -144,6 +148,144 @@ describe('template/scripts/setup-infra.mjs', () => {
     assert.equal(parsed.apiUrl, 'http://127.0.0.1:3762')
     assert.equal(parsed.dbUrl, 'postgresql://postgres:postgres@127.0.0.1:3763/postgres')
     assert.equal(parsed.publishableKey, 'sb_publishable_local_123')
+  })
+
+  const DUAL_ENV_WRANGLER = `{
+  "name": "demo-api",
+  // top-level is production
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
+    },
+  ],
+  "r2_buckets": [
+    { "binding": "UPLOADS_BUCKET", "bucket_name": "demo-uploads", "preview_bucket_name": "demo-uploads-staging" },
+  ],
+  "env": {
+    "staging": {
+      "vars": { "ENVIRONMENT": "staging" /* } brace in comment */ },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "REPLACE_WITH_STAGING_HYPERDRIVE_ID",
+        },
+      ],
+      "r2_buckets": [{ "binding": "UPLOADS_BUCKET", "bucket_name": "demo-uploads-staging" }],
+    },
+  },
+}`
+
+  it('patches env.staging Hyperdrive ID without touching production top-level', () => {
+    const id = 'aaaaaaaabbbbbbbbccccccccdddddddd'
+    const patched = patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, id, { env: 'staging' })
+    assert.match(patched, /"id": "REPLACE_WITH_HYPERDRIVE_ID"/)
+    assert.doesNotMatch(patched, /REPLACE_WITH_STAGING_HYPERDRIVE_ID/)
+    assert.equal(extractWranglerConfigMeta(patched, { env: 'staging' }).hyperdriveId, id)
+    assert.equal(
+      extractWranglerConfigMeta(patched, { env: 'production' }).hyperdriveId,
+      'REPLACE_WITH_HYPERDRIVE_ID',
+    )
+  })
+
+  it('patches production top-level Hyperdrive ID without touching env.staging', () => {
+    const id = '11111111222222223333333344444444'
+    for (const options of [{ env: 'production' }, undefined]) {
+      const patched = patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, id, options)
+      assert.match(patched, /"id": "REPLACE_WITH_STAGING_HYPERDRIVE_ID"/)
+      assert.doesNotMatch(patched, /"id": "REPLACE_WITH_HYPERDRIVE_ID"/)
+      assert.equal(extractWranglerConfigMeta(patched).hyperdriveId, id)
+      assert.match(patched, /top-level is production/)
+    }
+  })
+
+  it('staging patch falls back to top-level only when env.staging block is absent', () => {
+    const legacy = '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"REPLACE_WITH_HYPERDRIVE_ID"}]}'
+    const id = 'fedcba9876543210fedcba9876543210'
+    assert.equal(findWranglerStagingRange(legacy), null)
+    const patched = patchWranglerHyperdriveId(legacy, id, { env: 'staging' })
+    assert.equal(extractWranglerConfigMeta(patched, { env: 'staging' }).hyperdriveId, id)
+
+    const stagingNoHyperdrive = '{"name":"demo-api","hyperdrive":[{"id":"REPLACE_WITH_HYPERDRIVE_ID"}],"env":{"staging":{"vars":{}}}}'
+    assert.throws(
+      () => patchWranglerHyperdriveId(stagingNoHyperdrive, id, { env: 'staging' }),
+      /env\.staging/,
+    )
+  })
+
+  it('extractWranglerConfigMeta separates R2 buckets and Hyperdrive per environment', () => {
+    const staging = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, { env: 'staging' })
+    assert.equal(staging.workerName, 'demo-api')
+    assert.equal(staging.hasStagingEnv, true)
+    assert.equal(staging.hyperdriveId, 'REPLACE_WITH_STAGING_HYPERDRIVE_ID')
+    assert.deepEqual(staging.buckets, ['demo-uploads-staging'])
+
+    const production = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, { env: 'production' })
+    assert.equal(production.hyperdriveId, 'REPLACE_WITH_HYPERDRIVE_ID')
+    assert.deepEqual(production.buckets, ['demo-uploads', 'demo-uploads-staging'])
+  })
+
+  it('inspectSetupState reads staging Hyperdrive status from env.staging', () => {
+    const dir = makeTempDir('setup-check-staging-')
+    mkdirSync(join(dir, 'apps/api'), { recursive: true })
+    const wranglerPath = join(dir, 'apps/api/wrangler.jsonc')
+    const hyperdriveCheck = () =>
+      inspectSetupState(dir).find((c) => c.area === 'apps/api/wrangler.jsonc (HYPERDRIVE)')
+
+    writeFileSync(
+      wranglerPath,
+      patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, '11111111222222223333333344444444'),
+    )
+    assert.equal(hyperdriveCheck()?.status, 'placeholder')
+
+    writeFileSync(
+      wranglerPath,
+      patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, 'aaaaaaaabbbbbbbbccccccccdddddddd', {
+        env: 'staging',
+      }),
+    )
+    assert.equal(hyperdriveCheck()?.status, 'ok')
+  })
+
+  it('builds staging GitHub secrets/variables and prod secrets per workflow contract', () => {
+    const plan = buildStagingGithubPlan({
+      cloudflareApiToken: 'cfat_x',
+      cloudflareAccountId: 'acc',
+      supabaseUrl: 'https://s.supabase.co',
+      publishableKey: 'sb_publishable_1',
+      migrateDatabaseUrl: 'postgresql://u:p@h:5432/postgres',
+    })
+    assert.deepEqual(
+      plan.secrets.map(([name]) => name),
+      [
+        'CLOUDFLARE_API_TOKEN',
+        'CLOUDFLARE_ACCOUNT_ID',
+        'STAGING_SUPABASE_URL',
+        'STAGING_SUPABASE_PUBLISHABLE_KEY',
+        'STAGING_MIGRATE_DATABASE_URL',
+        'PREVIEW_SUPABASE_PUBLISHABLE_KEY',
+      ],
+    )
+    assert.deepEqual(plan.variables, [['PREVIEW_VITE_SUPABASE_URL', 'https://s.supabase.co']])
+
+    const skipped = buildStagingGithubPlan({ supabaseUrl: 'u', publishableKey: 'k' })
+    assert.ok(!skipped.secrets.some(([name]) => name.startsWith('CLOUDFLARE_')))
+
+    const prod = buildProdGithubSecrets({
+      cloudflareAccountId: 'acc',
+      supabaseUrl: 'u',
+      publishableKey: 'k',
+      migrateDatabaseUrl: 'd',
+    })
+    assert.deepEqual(
+      prod.map(([name]) => name),
+      [
+        'CLOUDFLARE_ACCOUNT_ID',
+        'PROD_SUPABASE_URL',
+        'PROD_SUPABASE_PUBLISHABLE_KEY',
+        'PROD_MIGRATE_DATABASE_URL',
+      ],
+    )
   })
 
   it('inspectSetupState reports status without ever leaking secret values', () => {
@@ -376,5 +518,87 @@ print(json.dumps({"rc": rc, "out": text}))
       assert.equal(parsedResult.s, 'Secret@123')
       assert.equal(parsedResult.c, true)
     }
+  })
+
+  it('extractCustomEnvKeys separates active required keys from commented optional keys', () => {
+    const example = [
+      '# Comment header',
+      'ENVIRONMENT=staging',
+      '# ENVIRONMENT=development',
+      'SUPABASE_URL=https://demo.supabase.co',
+      'PAYMENT_API_KEY=REPLACE_WITH_PAYMENT_KEY',
+      '# RESEND_API_KEY=',
+      '# WEBHOOK_SECRET=',
+      'APP_LOCALE=id-ID',
+    ].join('\n')
+
+    const parsed = extractCustomEnvKeys(example, ['ENVIRONMENT', 'SUPABASE_URL', 'APP_LOCALE'])
+    assert.deepEqual(parsed.required, ['PAYMENT_API_KEY'])
+    assert.deepEqual(parsed.optional, ['RESEND_API_KEY', 'WEBHOOK_SECRET'])
+  })
+
+  it('inspectSetupState auto-detects custom required and optional keys from .env.example without leaking secrets', () => {
+    const dir = makeTempDir('setup-custom-env-')
+    mkdirSync(join(dir, 'apps/web'), { recursive: true })
+    mkdirSync(join(dir, 'apps/api'), { recursive: true })
+
+    writeFileSync(
+      join(dir, 'apps/web/.env.example'),
+      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+    )
+    writeFileSync(
+      join(dir, 'apps/web/.env.local'),
+      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+    )
+
+    writeFileSync(
+      join(dir, 'apps/api/.env.example'),
+      [
+        'ENVIRONMENT=staging',
+        'SUPABASE_URL=https://demo.supabase.co',
+        'DATABASE_URL=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
+        'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
+        'CUSTOM_GATEWAY_TOKEN=REPLACE_WITH_GATEWAY_TOKEN',
+        '# RESEND_API_KEY=',
+      ].join('\n')
+    )
+
+    const baseApiVars = [
+      'ENVIRONMENT=staging',
+      'SUPABASE_URL=https://demo.supabase.co',
+      'DATABASE_URL=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
+      'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
+    ]
+    writeFileSync(join(dir, 'apps/api/.env.local'), baseApiVars.join('\n'))
+    writeFileSync(join(dir, 'apps/api/.dev.vars'), baseApiVars.join('\n'))
+    writeFileSync(
+      join(dir, 'apps/api/wrangler.jsonc'),
+      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+    )
+
+    // Missing required custom key -> fails check
+    const missingChecks = inspectSetupState(dir)
+    const customMissing = missingChecks.find((c) => c.area === 'apps/api/.dev.vars (custom)')
+    assert.equal(customMissing?.status, 'missing')
+    assert.match(customMissing?.detail || '', /CUSTOM_GATEWAY_TOKEN/)
+
+    const optionalUnset = missingChecks.find((c) => c.area === 'apps/api/.dev.vars (optional)')
+    assert.equal(optionalUnset?.status, 'optional')
+    assert.match(optionalUnset?.detail || '', /RESEND_API_KEY/)
+
+    // Fill required custom key; leave optional unset -> check exits 0 and never leaks secret
+    const customSecret = 'SUPER_SECRET_CUSTOM_TOKEN_789'
+    writeFileSync(
+      join(dir, 'apps/api/.dev.vars'),
+      [...baseApiVars, `CUSTOM_GATEWAY_TOKEN=${customSecret}`].join('\n')
+    )
+
+    const cliRes = spawnSync(process.execPath, [SCRIPT_PATH, 'check'], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    assert.equal(cliRes.status, 0, cliRes.stdout + cliRes.stderr)
+    assert.match(cliRes.stdout, /OPTIONAL/)
+    assert.doesNotMatch(cliRes.stdout, new RegExp(customSecret))
   })
 })

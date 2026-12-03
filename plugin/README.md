@@ -68,7 +68,7 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
 - **Update notifier (`SessionStart`, `hooks/check-update.mjs`):** Checks `plugin.json` on `main` at most once every 24 hours (1.5s timeout, silent offline failure) and prints a one-time reminder when a newer version is published.
 
 ### Bundled Skills (`skills/`)
-- **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `strategy-handoff-breakdown`, `swarm`
+- **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`
 - **Design & Code Craft:** `tactile-design` (MIT, `kosta4a/tactile-design`), `code-standard`
 - **Contextual Domain Standards (on-demand):** `backend-data-standards`, `rest-api-design`, `sql-migrations`, `ui-ux-standards`
 - **Docs & API Testing:** `api-test-collection`, `backend-feature-docs`, `frontend-feature-docs`

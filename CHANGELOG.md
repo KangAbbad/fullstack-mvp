@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.1.14-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.13-beta.2...v0.1.14-beta.2) (2026-12-02)
+
+
+### Features
+
+* automate merged branch deletion and harden worktree cleanup SOP ([#100](https://github.com/KangAbbad/fullstack-mvp/issues/100)) ([0ebde57](https://github.com/KangAbbad/fullstack-mvp/commit/0ebde57d46fbb83bfcc66ac418e76f63afaf8af1)), closes [#99](https://github.com/KangAbbad/fullstack-mvp/issues/99)
+
+## [0.1.13-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.12-beta.2...v0.1.13-beta.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **setup-cli:** restore canonical TTY mode before spawning interactive child processes ([#96](https://github.com/KangAbbad/fullstack-mvp/issues/96)) ([a2e10d2](https://github.com/KangAbbad/fullstack-mvp/commit/a2e10d234c96d68a14c73ec9805ab37ac4c1fdca)), closes [#95](https://github.com/KangAbbad/fullstack-mvp/issues/95)
+
+## [0.1.12-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.11-beta.2...v0.1.12-beta.2) (2026-12-02)
+
+
+### Features
+
+* **sop:** add Docs-First Third-Party Integration Protocol and auto-detect custom env keys in setup:check ([#92](https://github.com/KangAbbad/fullstack-mvp/issues/92)) ([cc62ffb](https://github.com/KangAbbad/fullstack-mvp/commit/cc62ffb13c406c9d7290d97f9b02d60d367d1b64)), closes [#91](https://github.com/KangAbbad/fullstack-mvp/issues/91)
+
+## [0.1.11-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.10-beta.2...v0.1.11-beta.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **setup-infra:** clarify Wrangler profile and R2 bucket prompt wording ([#86](https://github.com/KangAbbad/fullstack-mvp/issues/86)) ([7645ca1](https://github.com/KangAbbad/fullstack-mvp/commit/7645ca136be17106d2f0ef86a81a9795a1e8f71e))
+
 ## [0.1.10-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.9-beta.2...v0.1.10-beta.2) (2026-12-02)
 
 

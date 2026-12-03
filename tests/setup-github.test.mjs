@@ -5,10 +5,13 @@ import { describe, it } from 'node:test'
 
 import {
   buildBranchProtectionRulesetPayload,
+  buildNoDeleteRulesetPayload,
+  buildRepositorySettingsPayload,
   buildSshHostAlias,
   buildSshKeyPath,
   buildSshRemoteUrl,
   classifyRulesetApiError,
+  DEFAULT_NO_DELETE_RULESET_NAME,
   DEFAULT_RULESET_NAME,
   detectCiCheckContexts,
   FULL_ACCESS_SCOPES,
@@ -17,6 +20,7 @@ import {
   parseGhAuthStatus,
   parseGitRemoteRepo,
   upsertSshConfigBlock,
+  withCanonicalTty,
 } from '../template/scripts/setup-github.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -200,11 +204,116 @@ jobs:
     )
   })
 
+  it('buildRepositorySettingsPayload enables delete_branch_on_merge', () => {
+    assert.deepEqual(buildRepositorySettingsPayload(), {
+      delete_branch_on_merge: true,
+    })
+  })
+
+  it('buildNoDeleteRulesetPayload forbids deleting main & staging with zero bypass actors', () => {
+    const ruleset = buildNoDeleteRulesetPayload()
+    assert.equal(ruleset.name, DEFAULT_NO_DELETE_RULESET_NAME)
+    assert.equal(ruleset.target, 'branch')
+    assert.equal(ruleset.enforcement, 'active')
+    assert.deepEqual(ruleset.conditions.ref_name.include, [
+      'refs/heads/main',
+      'refs/heads/staging',
+    ])
+    assert.deepEqual(ruleset.bypass_actors, [])
+    assert.deepEqual(ruleset.rules, [{ type: 'deletion' }])
+  })
+
   it('classifyRulesetApiError distinguishes plan restrictions from generic API errors', () => {
     assert.equal(
       classifyRulesetApiError('gh: Upgrade to GitHub Pro or make this repository public to enable this feature (HTTP 403)'),
       'plan_restricted'
     )
     assert.equal(classifyRulesetApiError('HTTP 422: Validation Failed'), 'api_error')
+  })
+
+  it('withCanonicalTty restores canonical mode so interactive child prompts accept Enter (Node & Bun)', (t) => {
+    const pyCheck = spawnSync('python3', ['--version'], { encoding: 'utf8' })
+    if (pyCheck.status !== 0) {
+      t.skip('python3 is required for PTY regression test')
+      return
+    }
+
+    const scriptUrl = new URL('../template/scripts/setup-github.mjs', import.meta.url).href
+    const ptyRunner = `
+import json, os, pty, select, subprocess, sys, time
+runtime, script_url = sys.argv[1], sys.argv[2]
+js = f"""import readline from "node:readline";
+import {{ spawnSync }} from "node:child_process";
+import {{ withCanonicalTty }} from {json.dumps(script_url)};
+const rl = readline.createInterface({{ input: process.stdin, output: process.stdout }});
+const ask = (q) => new Promise((r) => rl.question(q, r));
+const a = await ask("First: ");
+const child = withCanonicalTty(rl, () =>
+  spawnSync("sh", ["-c", 'printf "Press Enter: "; IFS= read -r line; printf "CHILD_GOT=%s\\\\n" "$line"'], {{ stdio: "inherit" }})
+);
+const b = await ask("Second: ");
+rl.close();
+console.log("RESULT=" + JSON.stringify({{ a, status: child.status, b }}));
+"""
+def wait_for(master, needle, timeout=3.0):
+    buf = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([master], [], [], 0.05)
+        if r:
+            try:
+                chunk = os.read(master, 4096)
+                if not chunk: break
+                buf += chunk
+                if needle in buf: return buf
+            except (OSError, BlockingIOError):
+                break
+    return buf
+
+env = {**os.environ, "TERM": "xterm-256color"}
+master, slave = pty.openpty()
+os.set_blocking(master, False)
+proc = subprocess.Popen([runtime, "--input-type=module", "-e", js], stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True)
+os.close(slave)
+out = b""
+out += wait_for(master, b"First: ")
+os.write(master, b"y\\r")
+out += wait_for(master, b"Press Enter: ")
+os.write(master, b"ok\\r")
+out += wait_for(master, b"Second: ")
+os.write(master, b"done\\r")
+out += wait_for(master, b"RESULT=")
+time.sleep(0.1)
+try:
+    while True:
+        chunk = os.read(master, 4096)
+        if not chunk: break
+        out += chunk
+except (OSError, BlockingIOError):
+    pass
+try:
+    rc = proc.wait(timeout=2)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    rc = -9
+os.close(master)
+print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
+`
+
+    const runtimes = [process.execPath]
+    const bunCheck = spawnSync('bun', ['--version'], { encoding: 'utf8' })
+    if (bunCheck.status === 0) runtimes.push('bun')
+
+    for (const runtime of runtimes) {
+      const res = spawnSync('python3', ['-c', ptyRunner, runtime, scriptUrl], {
+        encoding: 'utf8',
+      })
+      assert.equal(res.status, 0, `${runtime} PTY runner failed: ${res.stderr}`)
+      const payload = JSON.parse(res.stdout)
+      assert.equal(payload.rc, 0, `${runtime} exited ${payload.rc}:\n${payload.out}`)
+      assert.match(payload.out, /CHILD_GOT=ok/, `${runtime} child did not receive canonical line`)
+      const [, resultLine = ''] = payload.out.split('RESULT=')
+      assert.deepEqual(JSON.parse(resultLine.trim()), { a: 'y', status: 0, b: 'done' })
+    }
   })
 })

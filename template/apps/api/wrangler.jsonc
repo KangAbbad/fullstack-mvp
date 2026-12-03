@@ -11,6 +11,7 @@
     "enabled": true,
   },
   "vars": {
+    "ENVIRONMENT": "production",
     "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
   },
   "hyperdrive": [
@@ -27,4 +28,25 @@
       "preview_bucket_name": "starter-app-uploads-staging",
     },
   ],
+  "env": {
+    "staging": {
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "REPLACE_WITH_STAGING_HYPERDRIVE_ID",
+          "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3763/postgres",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "UPLOADS_BUCKET",
+          "bucket_name": "starter-app-uploads-staging",
+        },
+      ],
+    },
+  },
 }

@@ -115,17 +115,68 @@ export function parseWranglerWhoami(output) {
   return { authenticated, email, accounts }
 }
 
-function extractWranglerMeta(wranglerConfigContent) {
-  if (!wranglerConfigContent) {
-    return { workerName: '', hyperdriveId: '' }
+/**
+ * Find the `{ ... }` block following `"<key>": {` (JSONC aware: skips strings and comments).
+ */
+function findJsoncObjectRange(content, key, from = 0, until = content.length) {
+  const keyRegex = new RegExp(`"${key}"\\s*:\\s*\\{`, 'g')
+  keyRegex.lastIndex = from
+  const keyMatch = keyRegex.exec(content)
+  if (!keyMatch || keyMatch.index >= until) return null
+
+  const open = keyMatch.index + keyMatch[0].length - 1
+  let depth = 0
+  for (let i = open; i < until; i += 1) {
+    const ch = content[i]
+    if (ch === '"') {
+      i += 1
+      while (i < until && content[i] !== '"') {
+        if (content[i] === '\\') i += 1
+        i += 1
+      }
+    } else if (ch === '/' && content[i + 1] === '/') {
+      while (i < until && content[i] !== '\n') i += 1
+    } else if (ch === '/' && content[i + 1] === '*') {
+      const close = content.indexOf('*/', i + 2)
+      i = close === -1 ? until : close + 1
+    } else if (ch === '{') {
+      depth += 1
+    } else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return { start: open, end: i + 1 }
+    }
   }
-  const nameMatch = wranglerConfigContent.match(/"name"\s*:\s*"([^"]+)"/)
-  const hyperdriveMatch = wranglerConfigContent.match(
-    /"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/,
-  )
+  return null
+}
+
+/**
+ * Read the worker name (top-level) and the Hyperdrive ID from `env.staging`, falling back to the
+ * top-level binding only when the file has no `env.staging` block.
+ */
+export function extractWranglerMeta(wranglerConfigContent) {
+  if (!wranglerConfigContent) {
+    return { workerName: '', hyperdriveId: '', hasStagingEnv: false }
+  }
+  const envRange = findJsoncObjectRange(wranglerConfigContent, 'env')
+  const stagingRange = envRange
+    ? findJsoncObjectRange(wranglerConfigContent, 'staging', envRange.start, envRange.end)
+    : null
+
+  const hyperdriveRegex = /"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/
+  const topLevel = stagingRange
+    ? wranglerConfigContent.slice(0, stagingRange.start) +
+      wranglerConfigContent.slice(stagingRange.end)
+    : wranglerConfigContent
+  const hyperdriveScope = stagingRange
+    ? wranglerConfigContent.slice(stagingRange.start, stagingRange.end)
+    : topLevel
+
+  const nameMatch = topLevel.match(/"name"\s*:\s*"([^"]+)"/)
+  const hyperdriveMatch = hyperdriveScope.match(hyperdriveRegex)
   return {
     workerName: nameMatch ? nameMatch[1] : '',
     hyperdriveId: hyperdriveMatch ? hyperdriveMatch[1] : '',
+    hasStagingEnv: Boolean(stagingRange),
   }
 }
 
@@ -182,13 +233,13 @@ export function inspectCloudflareSetupState({
       items.push({
         area: 'apps/api/wrangler.jsonc',
         status: 'warn',
-        detail: `Worker "${meta.workerName || 'unknown'}" Hyperdrive ID is still a placeholder; run setup:staging next.`,
+        detail: `Worker "${meta.workerName || 'unknown'}" staging Hyperdrive ID (env.staging) is still a placeholder; run setup:staging next.`,
       })
     } else {
       items.push({
         area: 'apps/api/wrangler.jsonc',
         status: 'ok',
-        detail: `Worker "${meta.workerName || 'unknown'}" Hyperdrive ID configured`,
+        detail: `Worker "${meta.workerName || 'unknown'}" staging Hyperdrive ID configured`,
       })
     }
   }
@@ -202,6 +253,26 @@ export function inspectCloudflareSetupState({
 
 function createRl() {
   return readline.createInterface({ input: process.stdin, output: process.stdout })
+}
+
+/**
+ * Temporarily restore canonical TTY mode before spawning an interactive child process
+ * so prompts receive newline input normally.
+ */
+export function withCanonicalTty(rl, fn) {
+  rl.pause()
+  const wasRaw = Boolean(process.stdin.isTTY && process.stdin.isRaw)
+  if (wasRaw) {
+    process.stdin.setRawMode(false)
+  }
+  try {
+    return fn()
+  } finally {
+    if (wasRaw && process.stdin.isTTY) {
+      process.stdin.setRawMode(true)
+    }
+    rl.resume()
+  }
 }
 
 function promptText(rl, question, defaultValue = '') {
@@ -333,16 +404,16 @@ async function runInteractiveSetup(rootDir) {
       selectedProfile = sanitizeProfileName(rawName)
       if (!selectedProfile) throw new Error('Profile name cannot be empty.')
 
-      rl.pause()
-      const createRes = runWrangler(rootDir, ['auth', 'create', selectedProfile], { inherit: true })
-      rl.resume()
+      const createRes = withCanonicalTty(rl, () =>
+        runWrangler(rootDir, ['auth', 'create', selectedProfile], { inherit: true }),
+      )
       if (createRes.status !== 0) {
         throw new Error(`wrangler auth create ${selectedProfile} failed.`)
       }
     } else {
-      rl.pause()
-      const loginRes = runWrangler(rootDir, ['login'], { inherit: true })
-      rl.resume()
+      const loginRes = withCanonicalTty(rl, () =>
+        runWrangler(rootDir, ['login'], { inherit: true }),
+      )
       if (loginRes.status !== 0) {
         throw new Error('wrangler login failed.')
       }
@@ -355,11 +426,11 @@ async function runInteractiveSetup(rootDir) {
         true,
       )
       if (bindDir) {
-        rl.pause()
-        const actRes = runWrangler(rootDir, ['auth', 'activate', selectedProfile, '.'], {
-          inherit: true,
-        })
-        rl.resume()
+        const actRes = withCanonicalTty(rl, () =>
+          runWrangler(rootDir, ['auth', 'activate', selectedProfile, '.'], {
+            inherit: true,
+          }),
+        )
         if (actRes.status === 0) {
           console.log(
             `${C.green}Bound Wrangler profile "${selectedProfile}" to ${rootDir}.${C.reset}`,

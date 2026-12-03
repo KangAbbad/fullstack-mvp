@@ -123,16 +123,44 @@ describe('hooks/safety-guard.mjs', () => {
       assert.equal(runHook('git push origin main', { cwd: repoMainOnly }).decision, 'force_ask')
     })
 
-    it('allows git push origin --delete main', () => {
-      assert.equal(runHook('git push origin --delete main', { cwd: repoWithStaging }).decision, 'allow')
-    })
-
     it('allows git push origin staging', () => {
       assert.equal(runHook('git push origin staging', { cwd: repoWithStaging }).decision, 'allow')
     })
 
     it('allows git push to feature branch', () => {
       assert.equal(runHook('git push -u origin feat/ci-and-test-suite', { cwd: repoWithStaging }).decision, 'allow')
+    })
+  })
+
+  describe('protected branch deletion guard (main & staging)', () => {
+    it('denies deleting local main or staging branches', () => {
+      assert.equal(runHook('git branch -d main', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git branch -D staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git branch --delete staging', { cwd: repoWithStaging }).decision, 'deny')
+    })
+
+    it('denies deleting remote main or staging via git push', () => {
+      assert.equal(runHook('git push origin --delete main', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git push origin --delete staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git push origin -d staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git push origin :staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(runHook('git push origin :refs/heads/main', { cwd: repoWithStaging }).decision, 'deny')
+    })
+
+    it('denies deleting main or staging via gh api DELETE', () => {
+      assert.equal(
+        runHook('gh api --method DELETE repos/owner/repo/git/refs/heads/staging').decision,
+        'deny'
+      )
+      assert.equal(
+        runHook('gh api -X DELETE repos/owner/repo/git/refs/heads/main').decision,
+        'deny'
+      )
+    })
+
+    it('allows deleting feature branches locally and remotely', () => {
+      assert.equal(runHook('git branch -d feat/my-feature', { cwd: repoWithStaging }).decision, 'allow')
+      assert.equal(runHook('git push origin --delete feat/my-feature', { cwd: repoWithStaging }).decision, 'allow')
     })
   })
 

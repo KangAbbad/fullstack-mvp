@@ -121,6 +121,56 @@ describe('scripts/lint-docs.mjs', () => {
     assert.equal(issues[0].file, 'docs/handoff/01-legacy.md')
   })
 
+  it('fails when an ADR file is missing from the README index and passes when synced', () => {
+    const dir = makeTempDir('lint-docs-adr-')
+    mkdirSync(join(dir, 'template', 'docs', 'adr'), { recursive: true })
+    const adr = join(dir, 'template', 'docs', 'adr')
+    writeFileSync(join(adr, '0000-template.md'), '# Template\n')
+    writeFileSync(join(adr, '0001-first.md'), '# First\n')
+    writeFileSync(join(adr, 'README.md'), '# ADR\n\n| [0001](./0001-first.md) | First |\n')
+    assert.equal(lintDocs(dir).issues.length, 0)
+
+    writeFileSync(join(adr, '0002-second.md'), '# Second\n')
+    const { issues } = lintDocs(dir)
+    assert.equal(issues.length, 1)
+    assert.equal(issues[0].rule, 'adr-index')
+    assert.match(issues[0].message, /0002-second\.md/)
+  })
+
+  it('enforces handoff overview sections from 20261203 and skips historical folders', () => {
+    const dir = makeTempDir('lint-docs-overview-')
+    const write = (folder, body) => {
+      mkdirSync(join(dir, 'docs', 'handoff', folder), { recursive: true })
+      writeFileSync(join(dir, 'docs', 'handoff', folder, '00-overview.md'), body)
+    }
+    const full = [
+      '# Overview',
+      '',
+      '## ADR Impact Assessment',
+      '',
+      'No ADR required: local change.',
+      '',
+      '## Official Docs Verified',
+      '',
+      'N/A',
+      '',
+    ].join('\n')
+
+    write('20261203-ok', full)
+    write('20261202-old', '# Old overview\n')
+    assert.equal(lintDocs(dir).issues.length, 0)
+
+    write('20261204-missing', '# Overview\n\n## ADR Impact Assessment\n\nNo ADR required: x.\n')
+    write('20261205-empty', full.replace('N/A', '').replace('No ADR required: local change.', ''))
+    const { issues } = lintDocs(dir)
+    const rules = issues.map((i) => `${i.rule}:${i.file}`).sort()
+    assert.deepEqual(rules, [
+      'handoff-overview:docs/handoff/20261204-missing/00-overview.md',
+      'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
+      'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
+    ])
+  })
+
   it('passes when executed against the current repository', () => {
     const res = spawnSync(process.execPath, [SCRIPT_PATH], {
       cwd: ROOT,

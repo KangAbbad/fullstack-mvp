@@ -13,6 +13,28 @@ Break down an agreed implementation strategy into atomic, self-contained task
 files so multiple developers or agents can execute them in parallel with minimal
 coordination overhead.
 
+## Explicit Invariants
+
+- NEVER assign the same file to two tasks in one parallel wave.
+- NEVER commit, push, or create GitHub Issues before the Cross-Task Conflict &
+  Semantic Audit passes.
+- ALWAYS write `ADR Impact Assessment`, `Official Docs Verified`, and
+  `Cross-Task Conflict & Semantic Audit` sections in `00-overview.md`, in every
+  project. `node scripts/lint-docs.mjs` enforces the first two for handoff
+  folders dated `20261203` or later.
+- ALWAYS give every task concrete verification or acceptance criteria.
+- NEVER put secrets or tokens in handoff files or issue bodies.
+
+## Adaptive Principles
+
+- A task file must stand alone, so the implementer never needs the chat
+  transcript.
+- Fix shared contracts early so later tasks can run in parallel against them.
+- Official documentation beats memory for vendor behavior. Record the URL and
+  the verification date.
+- Every example, path, name, or command in this skill and its templates is
+  illustrative only. Adapt it to the active project.
+
 ## Output Location
 
 Save all generated files inside the active workspace at:
@@ -25,9 +47,9 @@ docs/handoff/{YYYYMMDD}-{title}/
 └── ...
 ```
 
-- `{YYYYMMDD}`: Current local date (for example `20261125`).
+- `{YYYYMMDD}`: Current local date (for example, illustrative: `20261125`).
 - `{title}`: Short lowercase kebab-case slug summarizing the feature or
-  initiative (for example `auth-refactor` or `invoice-export`).
+  initiative (for example, illustrative: `auth-refactor` or `invoice-export`).
 
 ## Workflow
 
@@ -39,6 +61,9 @@ Review the strategy discussion and identify:
 - Shared contracts or interfaces (types, schemas, API shapes) that multiple
   tasks depend on.
 - All files or modules that will be created or modified.
+- ADR impact: inspect the project's ADR directory (for example, `docs/adr/`, or `template/docs/adr/` in the starter repository) and decide whether a
+  new ADR is needed. Verify related official documentation and record the URLs
+  with verification dates.
 
 ### 2. Decompose to Puzzle-Level Tasks
 
@@ -72,30 +97,45 @@ Organize tasks into waves:
 
 ### 5. Verify Before Reporting
 
-Check the generated handoff folder before finishing:
+Run a **Cross-Task Conflict & Semantic Audit** over the generated handoff folder before committing, pushing, or creating GitHub Issues:
+
+1. **File Ownership Matrix:** Confirm zero overlapping `Owned Files` within the same wave and zero circular dependencies between tasks.
+2. **Semantic & Shared-Contract Impact:** Check whether any config, schema, placeholder, or environment change in one task affects scripts, helpers, or tests outside its `Owned Files`; if so, include those targets in the owning task or sequence them across waves.
+3. **Validator, Guard & Intermediate-CI Safety:** Verify that new rules or checks are not bypassed by existing guards and do not break test suites or CI between waves.
+4. **Downstream Audit/Integration Coverage:** Confirm that late-wave audit or integration tasks cover every new module, skill, or file introduced in earlier waves.
+
+If any potential conflict or gap is found, fix `Owned Files`, wave ordering, or task steps before committing, pushing, or creating GitHub Issues.
+
+Also confirm the baseline handoff checks:
 
 - Every task from the strategy is accounted for in `00-overview.md`.
-- No circular dependencies exist between tasks.
-- Parallel tasks in the same wave have non-overlapping target files.
 - Every task includes concrete verification or acceptance criteria.
+- The required `00-overview.md` sections from Explicit Invariants are complete
+  and non-empty.
 
 ### 6. Commit & Push Handoff, GitHub Issues Gate, & Isolated Worktree
 
 Before starting implementation (`/swarm` or manual execution), guide the user to work with a **GitHub repository + GitHub Issues**:
 
-1. **Confirm with the user:**
-   - Target branch for committing the handoff docs (default: `staging`).
-   - Whether they are ready to connect/create a GitHub repo now and track tasks via **GitHub Issues** (recommended).
+1. **Proceed without re-confirming when `origin` and `gh` are ready:** once the
+   handoff folder is created, immediately commit it and push to `staging`, and in
+   parallel create all GitHub Issues (labels, milestone, assignee, project). Ask
+   the user only when `origin` or `gh` is missing, or the target branch is not
+   `staging`.
+   - **Auto-sync:** when task content is revised, update the matching issue
+     (`gh issue edit`). When tasks are added, create new issues
+     (`gh issue create`). When tasks are removed, close their issues
+     (`gh issue close`).
 2. **If ready with GitHub (or `origin` already exists):**
-   - Format the generated handoff files first (e.g., `npx prettier --write docs/handoff/{YYYYMMDD}-{title}/` or `<pm> run format` if Prettier is configured) so CI `format:check` never fails, then commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
+   - Format the generated handoff files first (for example, illustrative: `npx prettier --write docs/handoff/{YYYYMMDD}-{title}/` or `<pm> run format` when Prettier is configured) so CI `format:check` never fails, then commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
    - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
    - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`, **populating all GitHub Issue filters cleanly**:
-     - **Labels (`--label`):** Create standard labels idempotently first (`gh label create ... --force`) covering **Wave** (`wave-1`, `wave-2`, ...), **Area** (`infra`, `database`, `api`, `web`, `shared`, `qa`), and **Kind** (`type:feature`, `type:task`, `type:bug`, `type:chore`).
-     - **Milestones (`--milestone`):** Create the target milestone first via `gh api repos/{owner}/{repo}/milestones` (e.g., `MVP v0.1.0` or per release/phase) and attach `--milestone "<title>"`.
+     - **Labels (`--label`):** Create standard labels idempotently first (`gh label create ... --force`) covering **Wave**, **Area**, and **Kind** (for example, illustrative: `wave-1`, `api`, `type:task`; adapt the Area labels to the project's modules).
+     - **Milestones (`--milestone`):** Create the target milestone first via `gh api repos/{owner}/{repo}/milestones` (for example, illustrative: `MVP v0.1.0`, or one per release or phase) and attach `--milestone "<title>"`.
      - **Assignees (`--assignee`):** Assign `--assignee "@me"` by default (or the user-specified GitHub login).
      - **Projects (`--project`):** Attach `--project "<title>"` when a GitHub Project exists and `gh` has the `project` scope. **Never leave the user hanging if `project` scope is missing:** guide them end-to-end:
        1. Ask them to run `gh auth refresh -s project` (complete the browser/device-code auth).
-       2. Explicitly tell them what to do right after: reply in chat (e.g., _"sudah refresh scope project"_) so the agent automatically continues by checking or creating the GitHub Project (`gh project list --owner @me` / `gh project create --owner @me --title "<Project Name>"`), linking it to the repository (`gh project link <number> --owner @me --repo <owner>/<repo>`), adding all open handoff issues (`gh project item-add <number> --owner @me --url <issue-url>`), and verifying the **Projects** filter is populated.
+       2. Explicitly tell them what to do right after: reply in chat (for example, illustrative: _"sudah refresh scope project"_; match the user's language) so the agent automatically continues by checking or creating the GitHub Project (`gh project list --owner @me` / `gh project create --owner @me --title "<Project Name>"`), linking it to the repository (`gh project link <number> --owner @me --repo <owner>/<repo>`), adding all open handoff issues (`gh project item-add <number> --owner @me --url <issue-url>`), and verifying the **Projects** filter is populated.
      - **Types (`Feature`, `Task`, `Bug`):** When supported by the repository (GitHub Organization Issue Types), set `type` via `gh api -X PATCH repos/{owner}/{repo}/issues/{number} -f type="Task"` (or `"Feature"` / `"Bug"`); on personal repos where native Issue Types are unavailable, rely on the `type:*` labels above.
    - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging` (where each completed wave is verified, committed with `Refs #N`, pushed, PR'd to `staging` with `Closes #N`, and merged after CI passes so issues close automatically per wave).
 3. **If the user confirms they are not ready to use a GitHub repo yet:**
@@ -108,4 +148,4 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
         git remote add origin git@github.com:<owner>/<repo>.git
         git push -u origin staging
         ```
-     4. **Next action after pushing:** Reply in chat (e.g., _"repo GitHub sudah siap dan staging sudah di-push"_) so the agent automatically creates the GitHub Issues (with Labels, Milestones, Assignees, Projects, and Types) and prepares `/swarm` in an isolated git worktree branched from `staging`. (Or tell the agent if you prefer to proceed locally in a git worktree without GitHub Issues.)
+     4. **Next action after pushing:** Reply in chat (for example, illustrative: _"repo GitHub sudah siap dan staging sudah di-push"_; match the user's language) so the agent automatically creates the GitHub Issues (with Labels, Milestones, Assignees, Projects, and Types) and prepares `/swarm` in an isolated git worktree branched from `staging`. (Or tell the agent if you prefer to proceed locally in a git worktree without GitHub Issues.)
