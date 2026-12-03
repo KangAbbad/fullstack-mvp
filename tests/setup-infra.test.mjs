@@ -18,12 +18,14 @@ import {
   findWranglerStagingRange,
   findExistingHyperdriveId,
   formatMaskedSecretLine,
+  formatResponsivePrompt,
   inspectSetupState,
   isLikelyUrlEncoded,
   mergeEnvContent,
   parseEnvContent,
   parseSupabaseStatusOutput,
   patchWranglerHyperdriveId,
+  wrapTerminalText,
 } from '../template/scripts/setup-infra.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -629,5 +631,28 @@ print(json.dumps({"rc": rc, "out": text}))
     const orgFallback = buildGhAccountChoices(accounts, 'some-org')
     assert.equal(orgFallback.defaultIndex, 1)
     assert.match(orgFallback.options[0].label, /\(active\)/)
+  })
+
+  it('wraps long prompts and URLs cleanly to terminal viewport width', () => {
+    const wrapped = wrapTerminalText(
+      'Supabase Staging Project URL (https://<ref>.supabase.co)',
+      40,
+    )
+    const lines = wrapped.split('\n')
+    assert.ok(lines.length >= 2)
+    assert.ok(lines.every((line) => line.length <= 40))
+
+    const shortPrompt = formatResponsivePrompt('Pooler URI', '', 80)
+    assert.equal(shortPrompt.header, '')
+    assert.equal(shortPrompt.prompt, 'Pooler URI: ')
+
+    const longPrompt = formatResponsivePrompt(
+      'Supabase Staging Project URL (https://<ref>.supabase.co)',
+      ' (https://hplixysclbyrqltilplo.supabase.co)',
+      80,
+    )
+    assert.equal(longPrompt.prompt, '  > ')
+    assert.match(longPrompt.header, /https:\/\/hplixysclbyrqltilplo\.supabase\.co/)
+    assert.doesNotMatch(longPrompt.header, /supabas\ne\.co/)
   })
 })
