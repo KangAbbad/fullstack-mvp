@@ -56,6 +56,7 @@ export function parseEnvContent(content) {
  * Merge key-value updates into an existing .env file while preserving comments and unrelated keys.
  */
 export function mergeEnvContent(existingContent, updates, headerComment = '') {
+  // `null` removes a key; `undefined` leaves it untouched.
   const entries = Object.entries(updates).filter(([, value]) => value !== undefined)
   const remaining = new Map(entries)
   const lines = existingContent ? existingContent.split(/\r?\n/) : []
@@ -69,8 +70,10 @@ export function mergeEnvContent(existingContent, updates, headerComment = '') {
     const activeMatch = line.match(/^\s*([A-Z0-9_]+)\s*=/)
     if (activeMatch && remaining.has(activeMatch[1])) {
       const key = activeMatch[1]
-      output.push(`${key}=${remaining.get(key)}`)
+      const value = remaining.get(key)
       remaining.delete(key)
+      if (value === null) continue
+      output.push(`${key}=${value}`)
       continue
     }
     output.push(line)
@@ -81,6 +84,7 @@ export function mergeEnvContent(existingContent, updates, headerComment = '') {
       output.push('')
     }
     for (const [key, value] of remaining.entries()) {
+      if (value === null) continue
       output.push(`${key}=${value}`)
     }
   }
@@ -418,7 +422,9 @@ export function buildStagingGithubPlan({
       ['STAGING_MIGRATE_DATABASE_URL', migrateDatabaseUrl],
       ['PREVIEW_SUPABASE_PUBLISHABLE_KEY', publishableKey],
     ]),
-    variables: keep([['PREVIEW_VITE_SUPABASE_URL', supabaseUrl]]),
+    // Preview/staging URL for web BFF + API JWKS (not Vite client). Prefer Secret
+    // STAGING_SUPABASE_URL; PREVIEW_SUPABASE_URL remains a Variable fallback for workflows.
+    variables: keep([['PREVIEW_SUPABASE_URL', supabaseUrl]]),
   }
 }
 
@@ -462,11 +468,12 @@ export function parseSupabaseStatusOutput(output) {
 
 const BASELINE_WEB_ENV_KEYS = [
   'VITE_API_URL',
-  'VITE_SUPABASE_URL',
-  'VITE_SUPABASE_PUBLISHABLE_KEY',
   'VITE_APP_LOCALE',
   'VITE_APP_TIMEZONE',
 ]
+
+/** Server-only web BFF keys (`apps/web/.dev.vars` / wrangler secrets). NEVER VITE_*. */
+const BASELINE_WEB_DEV_VARS_KEYS = ['SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY']
 
 const BASELINE_API_ENV_KEYS = [
   'ENVIRONMENT',
@@ -477,6 +484,13 @@ const BASELINE_API_ENV_KEYS = [
   'APP_LOCALE',
   'APP_TIMEZONE',
 ]
+
+/** Legacy client-bake keys to strip from apps/web/.env.local (ADR 0006). */
+const LEGACY_WEB_VITE_SUPABASE_CLEARS = {
+  VITE_SUPABASE_URL: null,
+  VITE_SUPABASE_PUBLISHABLE_KEY: null,
+  VITE_SUPABASE_ANON_KEY: null,
+}
 
 /**
  * Extract custom required and commented optional env keys from an `.env.example` file.
@@ -567,10 +581,11 @@ export function inspectSetupState(rootDir) {
     return env
   }
 
-  const webEnv = checkEnvFile('apps/web/.env.local', [
-    'VITE_API_URL',
-    'VITE_SUPABASE_URL',
-    'VITE_SUPABASE_PUBLISHABLE_KEY',
+  // Client env: optional VITE_API_URL only — never require VITE_SUPABASE_*.
+  const webEnv = checkEnvFile('apps/web/.env.local', [])
+  const webDevVars = checkEnvFile('apps/web/.dev.vars', [
+    'SUPABASE_URL',
+    'SUPABASE_PUBLISHABLE_KEY',
   ])
   const apiDevVars = checkEnvFile('apps/api/.dev.vars', [
     'ENVIRONMENT',
@@ -636,6 +651,12 @@ export function inspectSetupState(rootDir) {
     'apps/web/.env.local',
     webEnv,
     BASELINE_WEB_ENV_KEYS,
+  )
+  inspectCustomExampleKeys(
+    'apps/web/.dev.vars.example',
+    'apps/web/.dev.vars',
+    webDevVars,
+    BASELINE_WEB_DEV_VARS_KEYS,
   )
   inspectCustomExampleKeys(
     'apps/api/.env.example',
@@ -986,6 +1007,37 @@ function writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri }) {
   }
 }
 
+/** Write server-only web BFF env (`apps/web/.dev.vars`); never Vite-prefixed. */
+function writeWebBffDevVars(rootDir, { supabaseUrl, publishableKey }, headerComment) {
+  writeEnvFile(
+    join(rootDir, 'apps/web/.dev.vars'),
+    {
+      SUPABASE_URL: supabaseUrl,
+      SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    },
+    headerComment,
+  )
+}
+
+/** Client env: optional API URL only; strip legacy VITE_SUPABASE_* bake keys. */
+function writeWebClientEnv(rootDir, { viteApiUrl }, headerComment) {
+  writeEnvFile(
+    join(rootDir, 'apps/web/.env.local'),
+    {
+      VITE_API_URL: viteApiUrl,
+      ...LEGACY_WEB_VITE_SUPABASE_CLEARS,
+    },
+    headerComment,
+  )
+}
+
+function firstNonPlaceholder(...candidates) {
+  for (const value of candidates) {
+    if (value && !PLACEHOLDER_PATTERN.test(value)) return value
+  }
+  return ''
+}
+
 function hasGithubRemote(rootDir) {
   const res = spawnSync('git', ['remote'], { cwd: rootDir, encoding: 'utf8' })
   return res.status === 0 && res.stdout.trim().length > 0
@@ -1142,7 +1194,7 @@ async function offerStagingSecretPush(
   let wranglerProfile = knownProfile
 
   const pushWorkerSecrets = await prompter.confirm(
-    '\nPush SUPABASE_URL and DATABASE_URL to the Cloudflare staging Worker runtime secrets (--env staging)?',
+    '\nPush staging Worker secrets (API: SUPABASE_URL + DATABASE_URL; web BFF: SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)?',
     true,
   )
   if (pushWorkerSecrets) {
@@ -1168,10 +1220,28 @@ async function offerStagingSecretPush(
         { accountId, profile: wranglerProfile, input: `${value}\n` },
       )
       if (res.status === 0) {
-        console.log(`${C.green}Set staging Worker secret: ${name}${C.reset}`)
+        console.log(`${C.green}Set staging API Worker secret: ${name}${C.reset}`)
       } else {
         console.error(
-          `${C.red}Failed to set staging Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+          `${C.red}Failed to set staging API Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+        )
+      }
+    }
+    for (const [name, value] of [
+      ['SUPABASE_URL', supabaseUrl],
+      ['SUPABASE_PUBLISHABLE_KEY', publishableKey],
+    ]) {
+      if (!value) continue
+      const res = runWrangler(
+        rootDir,
+        ['secret', 'put', name, '--env', 'staging', '--cwd', 'apps/web'],
+        { accountId, profile: wranglerProfile, input: `${value}\n` },
+      )
+      if (res.status === 0) {
+        console.log(`${C.green}Set staging web BFF Worker secret: ${name}${C.reset}`)
+      } else {
+        console.error(
+          `${C.red}Failed to set staging web BFF Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
         )
       }
     }
@@ -1270,14 +1340,12 @@ async function runStagingSetup(rootDir) {
         parsed.publishableKey,
       )
 
-      writeEnvFile(
-        join(rootDir, 'apps/web/.env.local'),
-        {
-          VITE_API_URL: 'http://localhost:3761',
-          VITE_SUPABASE_URL: apiUrl,
-          VITE_SUPABASE_PUBLISHABLE_KEY: pubKey,
-        },
-        'Generated by scripts/setup-infra.mjs (Local + Docker)',
+      const dockerHeader = 'Generated by scripts/setup-infra.mjs (Local + Docker)'
+      writeWebClientEnv(rootDir, { viteApiUrl: 'http://localhost:3761' }, dockerHeader)
+      writeWebBffDevVars(
+        rootDir,
+        { supabaseUrl: apiUrl, publishableKey: pubKey },
+        dockerHeader,
       )
       for (const apiEnvRel of ['apps/api/.dev.vars', 'apps/api/.env.local']) {
         writeEnvFile(
@@ -1289,10 +1357,12 @@ async function runStagingSetup(rootDir) {
             CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUrl,
             WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
           },
-          'Generated by scripts/setup-infra.mjs (Local + Docker)',
+          dockerHeader,
         )
       }
-      console.log(`\n${C.green}Local Docker env files updated.${C.reset}`)
+      console.log(
+        `\n${C.green}Local Docker env files updated (web BFF → apps/web/.dev.vars; no VITE_SUPABASE_*).${C.reset}`,
+      )
       printCheckTable(inspectSetupState(rootDir))
       return
     }
@@ -1301,28 +1371,27 @@ async function runStagingSetup(rootDir) {
     const existingWebEnv = existsSync(join(rootDir, 'apps/web/.env.local'))
       ? parseEnvContent(readFileSync(join(rootDir, 'apps/web/.env.local'), 'utf8'))
       : {}
+    const existingWebDevVars = existsSync(join(rootDir, 'apps/web/.dev.vars'))
+      ? parseEnvContent(readFileSync(join(rootDir, 'apps/web/.dev.vars'), 'utf8'))
+      : {}
     const existingApiExample = existsSync(join(rootDir, 'apps/api/.env.example'))
       ? parseEnvContent(readFileSync(join(rootDir, 'apps/api/.env.example'), 'utf8'))
       : {}
 
-    const defaultSupaUrl =
-      existingWebEnv.VITE_SUPABASE_URL &&
-      !PLACEHOLDER_PATTERN.test(existingWebEnv.VITE_SUPABASE_URL)
-        ? existingWebEnv.VITE_SUPABASE_URL
-        : existingApiExample.SUPABASE_URL &&
-            !PLACEHOLDER_PATTERN.test(existingApiExample.SUPABASE_URL)
-          ? existingApiExample.SUPABASE_URL
-          : ''
+    const defaultSupaUrl = firstNonPlaceholder(
+      existingWebDevVars.SUPABASE_URL,
+      existingWebEnv.VITE_SUPABASE_URL, // legacy migrate
+      existingApiExample.SUPABASE_URL,
+    )
 
     const supabaseUrl = await prompter.text(
       'Supabase Staging Project URL (https://<ref>.supabase.co)',
       defaultSupaUrl,
     )
-    const defaultPubKey =
-      existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY &&
-      !PLACEHOLDER_PATTERN.test(existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY)
-        ? existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY
-        : ''
+    const defaultPubKey = firstNonPlaceholder(
+      existingWebDevVars.SUPABASE_PUBLISHABLE_KEY,
+      existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY, // legacy migrate
+    )
     const publishableKey = await prompter.text(
       'Supabase Staging Publishable Key (sb_publishable_...)',
       defaultPubKey,
@@ -1346,19 +1415,16 @@ async function runStagingSetup(rootDir) {
       console.log(`${C.yellow}Warning:${C.reset} ${portWarning}`)
     }
 
-    writeEnvFile(
-      join(rootDir, 'apps/web/.env.local'),
-      {
-        VITE_API_URL: 'http://localhost:3761',
-        VITE_SUPABASE_URL: supabaseUrl,
-        VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-      },
-      'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
-    )
+    const stagingHeader = 'Generated by scripts/setup-infra.mjs (Local + Remote Staging)'
+    writeWebClientEnv(rootDir, { viteApiUrl: 'http://localhost:3761' }, stagingHeader)
+    writeWebBffDevVars(rootDir, { supabaseUrl, publishableKey }, stagingHeader)
 
     writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
     console.log(
-      `${C.green}Updated apps/web/.env.local, apps/api/.dev.vars, and apps/api/.env.local.${C.reset}`,
+      `${C.green}Updated apps/web/.env.local, apps/web/.dev.vars, apps/api/.dev.vars, and apps/api/.env.local.${C.reset}`,
+    )
+    console.log(
+      `${C.dim}Web BFF secrets live in apps/web/.dev.vars (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY). Legacy VITE_SUPABASE_* stripped from .env.local.${C.reset}`,
     )
 
     // Cloudflare Hyperdrive & R2
@@ -1575,27 +1641,44 @@ async function runProdSetup(rootDir) {
       '',
     )
 
-    // 1. Cloudflare Worker runtime secrets
+    // 1. Cloudflare Worker runtime secrets (API JWKS + web BFF Auth REST)
     const pushWorkerSecrets = await prompter.confirm(
-      '\nPush SUPABASE_URL and DATABASE_URL to Cloudflare API Worker runtime secrets?',
+      '\nPush Worker secrets (API: SUPABASE_URL + DATABASE_URL; web BFF: SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)?',
       true,
     )
     if (pushWorkerSecrets) {
-      const secretsToPush = [
+      for (const [name, value] of [
         ['SUPABASE_URL', prodSupabaseUrl],
         ['DATABASE_URL', prodDbUri],
-      ]
-      for (const [name, value] of secretsToPush) {
+      ]) {
         const res = runWrangler(rootDir, ['secret', 'put', name, '--cwd', 'apps/api'], {
           accountId,
           profile: wranglerProfile,
           input: `${value}\n`,
         })
         if (res.status === 0) {
-          console.log(`${C.green}Set Worker secret: ${name}${C.reset}`)
+          console.log(`${C.green}Set API Worker secret: ${name}${C.reset}`)
         } else {
           console.error(
-            `${C.red}Failed to set Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+            `${C.red}Failed to set API Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+          )
+        }
+      }
+      for (const [name, value] of [
+        ['SUPABASE_URL', prodSupabaseUrl],
+        ['SUPABASE_PUBLISHABLE_KEY', prodPublishableKey],
+      ]) {
+        if (!value) continue
+        const res = runWrangler(rootDir, ['secret', 'put', name, '--cwd', 'apps/web'], {
+          accountId,
+          profile: wranglerProfile,
+          input: `${value}\n`,
+        })
+        if (res.status === 0) {
+          console.log(`${C.green}Set web BFF Worker secret: ${name}${C.reset}`)
+        } else {
+          console.error(
+            `${C.red}Failed to set web BFF Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
           )
         }
       }
@@ -1634,31 +1717,36 @@ async function runProdSetup(rootDir) {
       }
 
       const pushPreview = await prompter.confirm(
-        'Also push Staging/Preview GitHub Secret & Variable from local apps/web/.env.local?',
+        'Also push Staging/Preview GitHub Secret & Variable from local apps/web/.dev.vars?',
         false,
       )
-      if (pushPreview && existsSync(join(rootDir, 'apps/web/.env.local'))) {
-        const webEnv = parseEnvContent(readFileSync(join(rootDir, 'apps/web/.env.local'), 'utf8'))
-        if (webEnv.VITE_SUPABASE_PUBLISHABLE_KEY) {
+      const webDevVarsPath = join(rootDir, 'apps/web/.dev.vars')
+      if (pushPreview && existsSync(webDevVarsPath)) {
+        const webDevVars = parseEnvContent(readFileSync(webDevVarsPath, 'utf8'))
+        if (webDevVars.SUPABASE_PUBLISHABLE_KEY) {
           const r1 = runGh(rootDir, ['secret', 'set', 'PREVIEW_SUPABASE_PUBLISHABLE_KEY'], {
-            input: webEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
+            input: webDevVars.SUPABASE_PUBLISHABLE_KEY,
           })
           if (r1.status === 0) {
             console.log(`${C.green}Set GitHub Secret: PREVIEW_SUPABASE_PUBLISHABLE_KEY${C.reset}`)
           }
         }
-        if (webEnv.VITE_SUPABASE_URL) {
+        if (webDevVars.SUPABASE_URL) {
           const r2 = runGh(rootDir, [
             'variable',
             'set',
-            'PREVIEW_VITE_SUPABASE_URL',
+            'PREVIEW_SUPABASE_URL',
             '--body',
-            webEnv.VITE_SUPABASE_URL,
+            webDevVars.SUPABASE_URL,
           ])
           if (r2.status === 0) {
-            console.log(`${C.green}Set GitHub Variable: PREVIEW_VITE_SUPABASE_URL${C.reset}`)
+            console.log(`${C.green}Set GitHub Variable: PREVIEW_SUPABASE_URL${C.reset}`)
           }
         }
+      } else if (pushPreview) {
+        console.log(
+          `${C.yellow}Skipped:${C.reset} apps/web/.dev.vars missing — run setup:staging first.`,
+        )
       }
     }
 

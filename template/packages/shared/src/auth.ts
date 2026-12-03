@@ -84,11 +84,16 @@ export const MeResponseDTOSchema = z.object({
 export type MeResponseDTO = z.infer<typeof MeResponseDTOSchema>
 
 /**
- * Klien login lewat Supabase Auth (email + password), lalu memanggil
- * `Authorization: Bearer <access token>`. Middleware verifikasi JWT menyusul di issue auth.
+ * Kontrak auth (ADR 0006 BFF):
+ * - Browser → same-origin `/api/auth/*` (login/signup/logout/session); tokens hanya di
+ *   cookie HttpOnly pada web worker — JS tidak pernah menerima access/refresh token.
+ * - Browser/SSR → same-origin `/api/...` dengan `credentials: 'same-origin'`; proxy web
+ *   menyuntikkan `Authorization: Bearer <access>` ke API worker (JWKS verify).
+ * - `MeResponseDTO` / `GET /me` tetap payload non-secret (profil + memberships).
  */
 export const mePath = '/me'
 
+/** Bearer yang disuntikkan proxy BFF (atau fallback server-side) menuju API worker. */
 export const BearerAuthorizationDTOSchema = z
   .string({ error: 'Header Authorization wajib' })
   .check(z.regex(/^Bearer\s+\S+$/, { error: 'Authorization harus berupa Bearer token' }))

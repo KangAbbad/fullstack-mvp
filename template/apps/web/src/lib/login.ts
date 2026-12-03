@@ -50,6 +50,7 @@ export function classifyLoginError(
   error: { message?: string; status?: number } | null | undefined,
 ) {
   if (!error) return 'unknown' satisfies LoginFailureKind
+  if (error.status === 503) return 'config' satisfies LoginFailureKind
   const message = (error.message ?? '').toLowerCase()
   if (
     message.includes('failed to fetch') ||
@@ -60,6 +61,7 @@ export function classifyLoginError(
     return 'network' satisfies LoginFailureKind
   }
   if (
+    error.status === 401 ||
     message.includes('invalid login') ||
     message.includes('invalid credentials') ||
     message.includes('email or password')

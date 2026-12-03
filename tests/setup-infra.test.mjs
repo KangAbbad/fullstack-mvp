@@ -79,12 +79,14 @@ describe('template/scripts/setup-infra.mjs', () => {
       'ENVIRONMENT=staging',
       'DATABASE_URL=old-url',
       'CUSTOM_THIRD_PARTY_TOKEN=keep-me-123',
+      'VITE_SUPABASE_URL=https://legacy.supabase.co',
       '',
     ].join('\n')
 
     const merged = mergeEnvContent(existing, {
       DATABASE_URL: 'postgresql://new-url',
       SUPABASE_URL: 'https://demo.supabase.co',
+      VITE_SUPABASE_URL: null,
     })
     const parsed = parseEnvContent(merged)
 
@@ -92,6 +94,8 @@ describe('template/scripts/setup-infra.mjs', () => {
     assert.equal(parsed.DATABASE_URL, 'postgresql://new-url')
     assert.equal(parsed.SUPABASE_URL, 'https://demo.supabase.co')
     assert.equal(parsed.CUSTOM_THIRD_PARTY_TOKEN, 'keep-me-123')
+    assert.equal(parsed.VITE_SUPABASE_URL, undefined)
+    assert.doesNotMatch(merged, /VITE_SUPABASE_URL/)
     assert.match(merged, /# Custom header/)
   })
 
@@ -270,7 +274,7 @@ describe('template/scripts/setup-infra.mjs', () => {
         'PREVIEW_SUPABASE_PUBLISHABLE_KEY',
       ],
     )
-    assert.deepEqual(plan.variables, [['PREVIEW_VITE_SUPABASE_URL', 'https://s.supabase.co']])
+    assert.deepEqual(plan.variables, [['PREVIEW_SUPABASE_URL', 'https://s.supabase.co']])
 
     const skipped = buildStagingGithubPlan({ supabaseUrl: 'u', publishableKey: 'k' })
     assert.ok(!skipped.secrets.some(([name]) => name.startsWith('CLOUDFLARE_')))
@@ -298,9 +302,10 @@ describe('template/scripts/setup-infra.mjs', () => {
     mkdirSync(join(dir, 'apps/api'), { recursive: true })
 
     const superSecret = 'SUPER_SECRET_DB_PASS_999'
+    writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
     writeFileSync(
-      join(dir, 'apps/web/.env.local'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      join(dir, 'apps/web/.dev.vars'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
     )
     const apiEnv = [
       'ENVIRONMENT=staging',
@@ -316,7 +321,8 @@ describe('template/scripts/setup-infra.mjs', () => {
     )
 
     const checks = inspectSetupState(dir)
-    assert.equal(checks.length, 4)
+    // web/.env.local, web/.dev.vars, api/.dev.vars, api/.env.local, wrangler HYPERDRIVE
+    assert.equal(checks.length, 5)
     assert.ok(checks.every((c) => c.status === 'ok'))
     assert.doesNotMatch(JSON.stringify(checks), new RegExp(superSecret))
 
@@ -352,9 +358,10 @@ describe('template/scripts/setup-infra.mjs', () => {
       const dir = makeTempDir('setup-placeholder-')
       mkdirSync(join(dir, 'apps/web'), { recursive: true })
       mkdirSync(join(dir, 'apps/api'), { recursive: true })
+      writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
       writeFileSync(
-        join(dir, 'apps/web/.env.local'),
-        'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+        join(dir, 'apps/web/.dev.vars'),
+        'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
       )
       const apiEnv = [
         'ENVIRONMENT=staging',
@@ -548,11 +555,16 @@ print(json.dumps({"rc": rc, "out": text}))
 
     writeFileSync(
       join(dir, 'apps/web/.env.example'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      '# VITE_API_URL=http://localhost:3761\n'
+    )
+    writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
+    writeFileSync(
+      join(dir, 'apps/web/.dev.vars.example'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_STG_SB_PUBLISHABLE_KEY\n'
     )
     writeFileSync(
-      join(dir, 'apps/web/.env.local'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      join(dir, 'apps/web/.dev.vars'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
     )
 
     writeFileSync(
