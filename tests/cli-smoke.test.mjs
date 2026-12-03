@@ -94,9 +94,12 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     )
 
     // Per-project isolated cookie & storage namespaces (zero legacy brand leakage)
-    const sessionCookie = readFileSync(join(targetDir, 'apps/web/src/lib/session-cookie.ts'), 'utf8')
-    assert.match(sessionCookie, /'demo_laundry_session'/)
-    assert.match(sessionCookie, /'demo_laundry_org'/)
+    const cookieParse = readFileSync(
+      join(targetDir, 'apps/web/src/server/auth/cookie-parse.ts'),
+      'utf8'
+    )
+    assert.match(cookieParse, /'demo_laundry_session'/)
+    assert.match(cookieParse, /'demo_laundry_org'/)
 
     const sessionFile = readFileSync(join(targetDir, 'apps/web/src/lib/session.ts'), 'utf8')
     assert.match(sessionFile, /'demo-laundry\.auth\.session'/)

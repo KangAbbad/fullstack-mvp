@@ -159,6 +159,26 @@ function LoginPage() {
             {submitLabel}
           </Button>
         </form>
+
+        <div className="mt-4 flex flex-col gap-3">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />
+            <span>atau</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button asChild variant="outline" size="lg" className="w-full">
+            <a
+              href={
+                search.redirect
+                  ? `/api/auth/oauth/google/start?redirect=${encodeURIComponent(search.redirect)}`
+                  : '/api/auth/oauth/google/start'
+              }
+            >
+              Lanjutkan dengan Google
+            </a>
+          </Button>
+        </div>
+
         <p className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
           <Link to="/forgot-password" className="font-medium text-primary hover:underline">
             Lupa kata sandi?

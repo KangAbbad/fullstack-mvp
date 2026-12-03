@@ -39,9 +39,12 @@ describe('login messages and classification', () => {
     expect(loginCopy.expired).toBe('Sesi Anda sudah berakhir. Masuk kembali.')
   })
 
-  it('recognizes Supabase errors for credentials and network', () => {
-    expect(classifyLoginError({ message: 'Invalid login credentials', status: 400 })).toBe(
+  it('recognizes BFF auth errors for credentials, config, and network', () => {
+    expect(classifyLoginError({ message: 'Invalid email or password', status: 401 })).toBe(
       'credentials',
+    )
+    expect(classifyLoginError({ message: 'Authentication is not configured', status: 503 })).toBe(
+      'config',
     )
     expect(classifyLoginError({ message: 'Failed to fetch', status: 0 })).toBe('network')
     expect(classifyLoginError({ message: 'Email not confirmed', status: 400 })).toBe('unknown')

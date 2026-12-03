@@ -38,9 +38,8 @@ jobs:
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
-          VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || 'http://127.0.0.1:3080' }}
-          VITE_SUPABASE_URL: ${{ vars.PREVIEW_VITE_SUPABASE_URL || 'http://127.0.0.1:3081' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
+          # Prefer same-origin /api; optional preview override only. NEVER bake VITE_SUPABASE_*.
+          VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || '/api' }}
         run: bun run build
 
       - name: Deploy or verify preview bundles
@@ -122,6 +121,7 @@ jobs:
               echo "Tambahkan Repository Secrets berikut di **Settings -> Secrets and variables -> Actions**:"
               echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) dengan template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai custom domain/route."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare Workers Anda."
-              echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret, format \`sb_publishable_...\`) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
+              echo "3. *(Web BFF runtime — set via wrangler on staging Worker, not Vite build)* \`STAGING_SUPABASE_URL\` / \`PREVIEW_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` / \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret). Preview versions reuse staging Worker secrets."
+              echo "4. *(Opsional)* Variable \`PREVIEW_VITE_API_URL\` bila perlu override API base (default \`/api\`)."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
