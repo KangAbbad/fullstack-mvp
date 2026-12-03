@@ -36,7 +36,7 @@ Blocks forbidden shell commands deterministically before `run_command` executes:
 - Unprofiled mutating `wrangler` commands (allows `--profile <name>` and `--dry-run`)
 
 ### Bundled Skills (`skills/`)
-- **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `strategy-handoff-breakdown`, `swarm`
+- **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`
 - **Design & Code Craft:** `tactile-design` (MIT, `kosta4a/tactile-design`), `code-standard`
 - **Contextual Domain Standards (on-demand):** `backend-data-standards`, `rest-api-design`, `sql-migrations`, `ui-ux-standards`
 - **Docs & API Testing:** `api-test-collection`, `backend-feature-docs`, `frontend-feature-docs`

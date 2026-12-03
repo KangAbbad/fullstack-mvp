@@ -5,7 +5,26 @@ description: Safely migrates an existing web application repository to the fulls
 
 # MVP Architecture Migration Workflow
 
-Use this skill when migrating an existing project repository to the `fullstack-mvp` architecture. Follow every phase in order, respect `discuss-before-edit`, and never perform destructive schema or data changes against live databases.
+Use this skill when migrating an existing project repository to the `fullstack-mvp` architecture. Follow every phase in order.
+
+## Explicit Invariants
+
+- NEVER edit code in Phase 1, and NEVER move past a phase gate without explicit user approval (`discuss-before-edit`).
+- NEVER perform destructive schema or data changes against live databases. Migrations are additive, idempotent, and preceded by a staging and production backup.
+- NEVER lose existing behavior: every existing route, role permission, and business workflow keeps 100% parity.
+- NEVER use the `service_role` key in the session bridge.
+- NEVER ask for, print, or store secrets in chat. Secrets go through the user's own terminal (`setup:*` scripts) or `stdin`.
+- NEVER use a Cloudflare User API Token for CI/CD. `CLOUDFLARE_API_TOKEN` is an Account API Token.
+- ALWAYS read the repo's actual local web port from `apps/web/vite.config.ts` or `WEB_ORIGIN` before stating Supabase Site URL and Redirect URLs. Never assume one.
+- ALWAYS format each Human-Only Checklist item with: status label, target file or CLI command, exact official dashboard path, gotchas, official docs link, truthful verification, and one closing completion signal for the whole checklist.
+- ALWAYS end Phase 1 by recommending `/strategy-handoff-breakdown` once the audit and decisions are approved.
+
+## Adaptive Principles
+
+- Fit the target architecture to what the audit finds. Keep the repo's package manager, brand, and shell unless the user chooses otherwise.
+- Record only cross-cutting or hard-to-reverse migration decisions as ADRs.
+- Verify third-party and vendor behavior against official documentation before writing code or setup steps.
+- Branch names, preset codes, ports, wave layouts, and secret lists in this skill are illustrative only. Adapt them to the active project, except where an Explicit Invariant says otherwise.
 
 ## Phase 1: Audit & Gap Matrix (Read-Only — No Code Edits)
 
@@ -19,8 +38,8 @@ Use this skill when migrating an existing project repository to the `fullstack-m
    - **Feature Inventory:** list every existing route, role permission, and business workflow that must retain 100% parity after migration.
    - **Initial ADRs (`docs/adr/`):** record any cross-cutting or hard-to-reverse migration decisions (such as auth/session cutover, persistence/RLS changes, or shell/layout adaptation) so target invariants stay explicit without locking the repository to a single app archetype.
 3. Confirm key migration decisions with the user before writing code:
-   - **Migration strategy:** in-place on a feature branch (e.g., `refactor/mvp-architecture` from `staging`) vs side-by-side fresh scaffold with module-by-module porting.
-   - **Visual theme:** preserve the existing brand/design system or apply a `shadcn/ui` preset (default `b3Z4MR346a` or custom from `https://ui.shadcn.com/create`).
+   - **Migration strategy:** in-place on a feature branch (for example, illustrative: `refactor/mvp-architecture` from `staging`) vs side-by-side fresh scaffold with module-by-module porting.
+   - **Visual theme:** preserve the existing brand/design system or apply a `shadcn/ui` preset (the starter's active preset in `.agents/rules/project-context.md`, or a custom one from `https://ui.shadcn.com/create`).
    - **Package manager:** keep the repo's current package manager (`bun`, `pnpm`, or `npm`) or migrate to `bun`.
 4. **Mandatory Closing Recommendation:** Once the audit and migration decisions are approved, conclude by explicitly recommending `/strategy-handoff-breakdown` to split the migration into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-mvp-migration/`.
 
@@ -33,18 +52,18 @@ Before migrating features against live staging:
    - Click **Authenticate** once in Antigravity (**Customizations → Installed → MCP Servers** in Antigravity App, or **Additional Options (`...`) → MCP Servers** in Antigravity IDE) for any newly added MCP servers.
    - Take a database backup/snapshot of staging and production before applying additive migrations.
    - Verify Supabase Auth settings (`Authentication → Sign In / Providers` and `Authentication → URL Configuration`): always read the repo's actual local web port from `apps/web/vite.config.ts` / `WEB_ORIGIN` (default `http://localhost:3760`, never assume `:5173`), and specify exact **Site URL** and **Redirect URLs** (`http://localhost:<port>/**` plus preview/production domains) alongside `enable_signup`.
-   - **Recommended fast path:** If `scripts/setup-infra.mjs` is present in the migrated repo, instruct the user to run `<pm> run setup:cloudflare` (if Wrangler auth / multi-account profile is not yet configured for the repo) followed by `<pm> run setup:staging` in their own terminal to populate local env files (`apps/web/.env.local`, `apps/api/.dev.vars`, `apps/api/.env.local`), create/reuse Cloudflare Hyperdrive and patch `apps/api/wrangler.jsonc`, and optionally create R2 buckets without pasting secrets in chat—then verify with `<pm> run setup:check`. Otherwise fall back to the manual dashboard/CLI steps in `docs/ENVIRONMENT_SETUP.md`.
+   - **Recommended fast path:** If `scripts/setup-infra.mjs` is present in the migrated repo, instruct the user to run `<pm> run setup:cloudflare` (if Wrangler auth / multi-account profile is not yet configured for the repo) followed by `<pm> run setup:staging` in their own terminal to populate local env files (`apps/web/.env.local`, `apps/api/.dev.vars`, `apps/api/.env.local`), create/reuse Cloudflare Hyperdrive and patch `apps/api/wrangler.jsonc`, and optionally create R2 buckets, plus an opt-in push of staging Worker runtime secrets and GitHub Actions staging secrets and variables (`STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_MIGRATE_DATABASE_URL`) when `gh` is authenticated, all without pasting secrets in chat. For CI/CD, use an **Account API Token** (`Manage Account -> Account API Tokens -> Create Token`, template *Edit Cloudflare Workers*) for `CLOUDFLARE_API_TOKEN`, not a User API Token—then verify with `<pm> run setup:check`. Otherwise fall back to the manual dashboard/CLI steps in `docs/ENVIRONMENT_SETUP.md`.
    - **Docs-First Third-Party Integration Protocol:** Before writing code or setup steps for any external service, check its current official documentation (auth scheme, sandbox vs production split, webhooks, and Cloudflare Workers `workerd` compatibility), wrap it behind a service interface with a safe dry-run/console fallback, declare its env keys in `.env.example` first (`KEY=` required, `# KEY=` optional), and instruct the user to add secrets to `apps/api/.dev.vars` **after** running `setup:staging`.
 
 ## Phase 3: Migration Breakdown (`/strategy-handoff-breakdown`)
 
-Break the approved migration plan into atomic, wave-ordered task files with disjoint file ownership:
+Break the approved migration plan into atomic, wave-ordered task files with disjoint file ownership. The wave layout below is illustrative only, so adapt it to the audit's findings:
 
 - **Wave 1 — Workspace & Tooling:** align package manager, `oxlint`, `prettier`, `scripts/lint-tailwind.mjs`, `packages/shared` (`zod/v4-mini`, subpath exports), and `.agents/rules/project-context.md`.
 - **Wave 2 — Additive Database & Storage:** write idempotent additive SQL migrations (RLS, `audit_logs`, profile/avatar columns if missing), register them in Drizzle `_journal.json`, and wire Cloudflare R2 + lossy WebP compression.
 - **Wave 3 — API, Auth & Query Efficiency:** refactor to modular Drizzle repositories (`db.query.*`), ES256 JWKS + `HttpOnly` cookie session bridge (no `service_role` key), server-side pagination, `/summary` endpoints, and tab-scoped fetching.
 - **Wave 4 — Frontend UI, Zero CLS & Responsiveness:** adopt reusable UI primitives, layout-matched skeletons, `Dynamic Island` page loader, sticky portal dialogs, bottom-center toasts, and responsive Desktop/Tablet/Mobile layouts.
-- **Wave 5 — CI/CD & Feature Parity:** wire `ci.yml`, `preview.yml`, `deploy.yml`, and full regression tests.
+- **Wave 5 — CI/CD & Feature Parity:** wire `ci.yml`, `preview.yml`, `deploy-staging.yml`, `deploy.yml`, and full regression tests.
 - **GitHub Repo, Issues, & Commit Gate:** Once all handoff files are verified conflict-free, guide the user to work with **GitHub + GitHub Issues** and confirm the target branch (default: `staging`) and GitHub readiness: if ready, commit & push `docs/handoff/...` (use `<pm> run setup:github` in the user's terminal if SSH, full-access `gh auth`, multi-account switching, or `main`/`staging` branch protection rulesets are needed), create GitHub Issues (`gh issue create`), and recommend `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`; if not ready yet, commit locally and instruct the user to run `<pm> run setup:github` (or the manual `gh auth login` + SSH `origin` setup).
 
 ## Phase 4: Parallel Execution & Parity Verification (`/swarm`)
@@ -61,5 +80,5 @@ Break the approved migration plan into atomic, wave-ordered task files with disj
 1. Merge the migration branch → `staging`, open a Pull Request `staging` → `main`, wait for all CI checks to pass, and merge to `main`.
 2. Present the final **Human-Only Production Cutover Checklist**:
    - Apply additive production migrations via `supabase-*-prod` MCP (after verifying staging parity).
-   - Run `<pm> run setup:prod` in your own terminal (or configure manually) to push production Worker runtime secrets and GitHub Repository Secrets, and verify Hyperdrive binding, R2 bucket, and custom domain/DNS routing.
+   - Run `<pm> run setup:prod` in your own terminal (or configure manually) to push production Worker runtime secrets and GitHub Repository Secrets (`CLOUDFLARE_API_TOKEN` as an **Account API Token**, `CLOUDFLARE_ACCOUNT_ID`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_PUBLISHABLE_KEY`, `PROD_MIGRATE_DATABASE_URL`), and verify Hyperdrive binding, R2 bucket, and custom domain/DNS routing.
    - Run a post-cutover smoke check on production login and critical workflows.

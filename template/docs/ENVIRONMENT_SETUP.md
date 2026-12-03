@@ -15,10 +15,10 @@ Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, 
 > **Catatan Password Database:** Saat diminta password oleh `setup:staging` atau `setup:prod`, masukkan **password mentah** (belum di-URL-encode). Anda bisa menempel URI Session Pooler dari Supabase apa adanya beserta `[YOUR-PASSWORD]` atau `[YOUR-DATABASE-PASSWORD]`. CLI akan men-URL-encode karakter khusus secara otomatis.
 
 ```bash
-# Gate #1 — Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc, R2)
+# Gate #1: Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc env.staging, R2 staging/prod, serta opsi push GitHub Actions & Worker staging secrets)
 __PACKAGE_MANAGER__ run setup:staging
 
-# Gate #2 — Setup Production (Cloudflare Worker runtime secrets + GitHub Actions secrets/variables)
+# Gate #2: Setup Production (Cloudflare Worker runtime secrets + GitHub Actions production secrets/variables, termasuk PROD_MIGRATE_DATABASE_URL)
 __PACKAGE_MANAGER__ run setup:prod
 
 # Verifikasi kesiapan lokal (read-only, tidak mencetak nilai secret)
@@ -166,13 +166,23 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 ### Repository Secrets (Wajib untuk Production Deploy `main`)
 
-| Secret                          | Cara Mendapatkan                                                                                       |
-| :------------------------------ | :----------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard → My Profile → API Tokens → Create Token** (template _Edit Cloudflare Workers_) |
-| `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard → Workers & Pages → Overview** (panel kanan **Account ID**)                     |
-| `PROD_SUPABASE_URL`             | **Supabase Production → Project Settings → API Keys → Project URL**                                    |
-| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production → Project Settings → API Keys → Publishable key (`sb_publishable_...`)**         |
-| `PROD_DATABASE_URL`             | **Supabase Production → Connect → Session pooler (`:5432`)** (password sudah di-URL-encode)            |
+| Secret                          | Cara Mendapatkan                                                                                                                                                                                                                                                                                                                                                                                         |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard → Manage Account → Account API Tokens → Create Token** (template _Edit Cloudflare Workers_, [docs resmi](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)). Untuk deploy Worker baru pertama kali, gunakan scope account atau product-level Admin. Jika deploy mengubah route/custom domain, tambahkan izin `Zone -> Workers Routes: Write`. |
+| `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard → Workers & Pages → Overview** (panel kanan **Account ID**)                                                                                                                                                                                                                                                                                                                       |
+| `PROD_SUPABASE_URL`             | **Supabase Production → Project Settings → API Keys → Project URL**                                                                                                                                                                                                                                                                                                                                      |
+| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production → Project Settings → API Keys → Publishable key (`sb_publishable_...`)**                                                                                                                                                                                                                                                                                                           |
+| `PROD_MIGRATE_DATABASE_URL`     | **Supabase Production → Connect → Session pooler (`:5432`)** (password sudah di-URL-encode)                                                                                                                                                                                                                                                                                                              |
+
+### Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)
+
+| Nama                               | Jenis    | Keterangan                                                                                               |
+| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging (fallback ke Variable `PREVIEW_VITE_SUPABASE_URL` jika belum diset)                 |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) Supabase Staging (fallback ke `PREVIEW_SUPABASE_PUBLISHABLE_KEY`) |
+| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | URI Session Pooler (`:5432`) Supabase Staging (wajib jika `ENABLE_DB_MIGRATE` bernilai `'true'`)         |
+| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional, default `/api` via Service Binding)                                           |
+| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy pada workflow staging/production                |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 

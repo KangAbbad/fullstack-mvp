@@ -5,11 +5,13 @@ import { describe, it } from 'node:test'
 
 import {
   buildBranchProtectionRulesetPayload,
+  buildNoDeleteRulesetPayload,
   buildRepositorySettingsPayload,
   buildSshHostAlias,
   buildSshKeyPath,
   buildSshRemoteUrl,
   classifyRulesetApiError,
+  DEFAULT_NO_DELETE_RULESET_NAME,
   DEFAULT_RULESET_NAME,
   detectCiCheckContexts,
   FULL_ACCESS_SCOPES,
@@ -206,6 +208,19 @@ jobs:
     assert.deepEqual(buildRepositorySettingsPayload(), {
       delete_branch_on_merge: true,
     })
+  })
+
+  it('buildNoDeleteRulesetPayload forbids deleting main & staging with zero bypass actors', () => {
+    const ruleset = buildNoDeleteRulesetPayload()
+    assert.equal(ruleset.name, DEFAULT_NO_DELETE_RULESET_NAME)
+    assert.equal(ruleset.target, 'branch')
+    assert.equal(ruleset.enforcement, 'active')
+    assert.deepEqual(ruleset.conditions.ref_name.include, [
+      'refs/heads/main',
+      'refs/heads/staging',
+    ])
+    assert.deepEqual(ruleset.bypass_actors, [])
+    assert.deepEqual(ruleset.rules, [{ type: 'deletion' }])
   })
 
   it('classifyRulesetApiError distinguishes plan restrictions from generic API errors', () => {
