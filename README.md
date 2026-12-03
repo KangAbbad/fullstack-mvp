@@ -19,6 +19,19 @@ agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
 agy plugin install https://github.com/miqdadbadjuber/anti-slop
 ```
 
+Existing users can check for and install plugin updates from GitHub at any time:
+
+```bash
+bunx github:KangAbbad/fullstack-mvp update-plugin --check
+bunx github:KangAbbad/fullstack-mvp update-plugin --all
+```
+
+Manual `agy` fallback:
+
+```bash
+agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
+```
+
 ### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
 
 If you want a custom color palette, font, or radius, visit [ui.shadcn.com/create](https://ui.shadcn.com/create), customize your theme, and copy the preset code (`--preset <CODE>`). If you skip this step, the starter uses the built-in default preset **`b3Z4MR346a`**.
@@ -61,6 +74,10 @@ bunx github:KangAbbad/fullstack-mvp my-saas --locale en --type saas --yes --no-g
 
 # Inspect all CLI options
 bunx github:KangAbbad/fullstack-mvp --help
+
+# Check or update installed Antigravity plugins from GitHub
+bunx github:KangAbbad/fullstack-mvp update-plugin --check
+bunx github:KangAbbad/fullstack-mvp update-plugin --all
 ```
 
 For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, `SUPABASE_PROD_REF`, `STARTER_PM`, or `STARTER_NON_INTERACTIVE=1`.

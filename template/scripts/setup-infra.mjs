@@ -14,6 +14,7 @@ import { dirname, join, resolve } from 'node:path'
 import readline from 'node:readline'
 import { Writable } from 'node:stream'
 import { pathToFileURL } from 'node:url'
+import { parseGhAuthStatus, parseGitRemoteRepo, withCanonicalTty } from './setup-github.mjs'
 
 const PLACEHOLDER_PATTERN =
   /REPLACE_WITH_|__SUPABASE_|YOUR[-_ ]?(?:DATABASE[-_ ]?)?PASSWORD|\[YOUR[^\]]*PASSWORD\]/i
@@ -680,6 +681,20 @@ function writeEnvFile(absPath, updates, headerComment) {
 }
 
 /**
+ * Format a single-line masked secret redraw string that never exceeds terminal width
+ * (preventing `\r` line-wrap duplication when prompts or pasted tokens are long).
+ */
+export function formatMaskedSecretLine(prompt, valueLength, columns = 80) {
+  const maxWidth = Math.max(20, (Number(columns) || 80) - 1)
+  if (prompt.length + valueLength <= maxWidth) {
+    return `${prompt}${'*'.repeat(valueLength)}`
+  }
+  const suffix = ` [${valueLength} chars]`
+  const availableStars = Math.max(0, maxWidth - prompt.length - suffix.length)
+  return `${prompt}${'*'.repeat(availableStars)}${suffix}`
+}
+
+/**
  * Create a single-readline prompter with a mutable stdout stream that masks
  * secret input with `*` and strips bracketed-paste delimiters without closing/re-opening stdin.
  */
@@ -692,8 +707,12 @@ export function createPrompter() {
     write(chunk, encoding, callback) {
       if (muted) {
         const cleanLine = (rl?.line ?? '').replaceAll('\x1b[200~', '').replaceAll('\x1b[201~', '')
-        const stars = '*'.repeat([...cleanLine].length)
-        process.stdout.write(`\r${secretPrompt}${stars}\x1b[K`)
+        const line = formatMaskedSecretLine(
+          secretPrompt,
+          [...cleanLine].length,
+          process.stdout.columns || 80,
+        )
+        process.stdout.write(`\r${line}\x1b[K`)
       } else {
         process.stdout.write(chunk, encoding)
       }
@@ -738,11 +757,20 @@ export function createPrompter() {
     secret(question) {
       const activeRl = ensureRl()
       return new Promise((resolveAnswer) => {
-        secretPrompt = `${question}: `
         const isTTY = Boolean(process.stdin.isTTY)
+        const cols = process.stdout.columns || 80
+        const fullPrompt = `${question}: `
         if (isTTY) {
+          if (fullPrompt.length > Math.max(20, cols - 20)) {
+            process.stdout.write(`${question}\n`)
+            secretPrompt = '  > '
+          } else {
+            secretPrompt = fullPrompt
+          }
           process.stdout.write(secretPrompt)
           muted = true
+        } else {
+          secretPrompt = fullPrompt
         }
         activeRl.question(isTTY ? '' : secretPrompt, (answer) => {
           const clean = answer
@@ -750,14 +778,27 @@ export function createPrompter() {
             .replaceAll('\x1b[201~', '')
             .replace(/[\r\n]+$/, '')
           if (isTTY) {
-            const stars = '*'.repeat([...clean].length)
-            process.stdout.write(`\r${secretPrompt}${stars}\x1b[K\n`)
+            const line = formatMaskedSecretLine(
+              secretPrompt,
+              [...clean].length,
+              process.stdout.columns || 80,
+            )
+            process.stdout.write(`\r${line}\x1b[K\n`)
             muted = false
           }
           secretPrompt = ''
           resolveAnswer(clean)
         })
       })
+    },
+    runInteractive(fn) {
+      if (rl) {
+        rl.close()
+        rl = null
+      }
+      muted = false
+      secretPrompt = ''
+      return withCanonicalTty(fn)
     },
     close() {
       if (rl) {
@@ -871,6 +912,144 @@ function hasGithubRemote(rootDir) {
 }
 
 /**
+ * Build numbered `gh` account choices and compute the 1-based default index
+ * (preferring an account that matches the repository owner, then the active account).
+ */
+export function buildGhAccountChoices(accounts, repoOwner = '') {
+  const normalizedOwner = (repoOwner || '').trim().toLowerCase()
+  const options = (accounts || []).map((account) => {
+    const matchesOwner = Boolean(
+      normalizedOwner && account.username.toLowerCase() === normalizedOwner,
+    )
+    const tags = []
+    if (account.active) tags.push('active')
+    if (matchesOwner) tags.push('matches repo owner')
+    const suffix = tags.length > 0 ? ` (${tags.join(', ')})` : ''
+    return {
+      type: 'account',
+      username: account.username,
+      active: Boolean(account.active),
+      matchesOwner,
+      label: `${account.username}${suffix}`,
+    }
+  })
+
+  options.push({
+    type: 'login',
+    label: 'Login with a different GitHub account (gh auth login)',
+  })
+
+  const ownerIdx = options.findIndex((opt) => opt.type === 'account' && opt.matchesOwner)
+  const activeIdx = options.findIndex((opt) => opt.type === 'account' && opt.active)
+  const defaultIndex = ownerIdx >= 0 ? ownerIdx + 1 : activeIdx >= 0 ? activeIdx + 1 : 1
+
+  return { options, defaultIndex }
+}
+
+/**
+ * Ensure the right GitHub CLI account is active before pushing repository secrets/variables.
+ * Lists logged-in accounts (defaulting to repo owner match) or runs `gh auth login` on the fly.
+ */
+async function ensureGhAccountForSecrets(rootDir, prompter) {
+  const remoteRes = spawnSync('git', ['remote', 'get-url', 'origin'], {
+    cwd: rootDir,
+    encoding: 'utf8',
+  })
+  const parsedRemote = remoteRes.status === 0 ? parseGitRemoteRepo(remoteRes.stdout.trim()) : null
+  if (!parsedRemote) {
+    console.log(
+      `\n${C.dim}No GitHub \`origin\` remote found in this directory. Skipping GitHub Actions secrets push.${C.reset}`,
+    )
+    return null
+  }
+
+  const runInteractiveLogin = () =>
+    prompter.runInteractive(() =>
+      spawnSync(
+        'gh',
+        ['auth', 'login', '-h', 'github.com', '-p', 'ssh', '-w', '-s', 'repo,workflow'],
+        { cwd: rootDir, stdio: 'inherit' },
+      ),
+    )
+
+  const readAccounts = () => {
+    const res = runGh(rootDir, ['auth', 'status'])
+    return parseGhAuthStatus(`${res.stdout || ''}\n${res.stderr || ''}`)
+  }
+
+  let accounts = readAccounts()
+  if (accounts.length === 0) {
+    const doLogin = await prompter.confirm(
+      `\nNo GitHub CLI (gh) account is logged in for ${parsedRemote.owner}/${parsedRemote.repo}. Run \`gh auth login\` now?`,
+      true,
+    )
+    if (!doLogin) return null
+    const loginRes = runInteractiveLogin()
+    if (loginRes.status !== 0) {
+      console.log(`${C.yellow}gh auth login did not complete. Skipping GitHub secrets.${C.reset}`)
+      return null
+    }
+    accounts = readAccounts()
+    if (accounts.length === 0) {
+      console.log(`${C.yellow}No active gh account detected after login.${C.reset}`)
+      return null
+    }
+    const activeAfterLogin = accounts.find((a) => a.active) || accounts[0]
+    return {
+      username: activeAfterLogin.username,
+      owner: parsedRemote.owner,
+      repo: parsedRemote.repo,
+    }
+  }
+
+  const { options, defaultIndex } = buildGhAccountChoices(accounts, parsedRemote.owner)
+  console.log(`\n${C.bold}GitHub target:${C.reset} ${parsedRemote.owner}/${parsedRemote.repo}`)
+  options.forEach((opt, idx) => {
+    console.log(`  ${C.cyan}${idx + 1}.${C.reset} ${opt.label}`)
+  })
+
+  const rawChoice = await prompter.text(
+    'Select GitHub account for secrets push',
+    String(defaultIndex),
+  )
+  const parsedChoice = Number.parseInt(rawChoice, 10)
+  const selectedIndex =
+    Number.isFinite(parsedChoice) && parsedChoice >= 1 && parsedChoice <= options.length
+      ? parsedChoice - 1
+      : defaultIndex - 1
+  const selected = options[selectedIndex]
+
+  if (selected.type === 'login') {
+    const loginRes = runInteractiveLogin()
+    if (loginRes.status !== 0) {
+      console.log(`${C.yellow}gh auth login did not complete. Skipping GitHub secrets.${C.reset}`)
+      return null
+    }
+    const updatedAccounts = readAccounts()
+    const activeAfterLogin = updatedAccounts.find((a) => a.active) || updatedAccounts[0]
+    if (!activeAfterLogin) return null
+    return {
+      username: activeAfterLogin.username,
+      owner: parsedRemote.owner,
+      repo: parsedRemote.repo,
+    }
+  }
+
+  if (!selected.active) {
+    const switchRes = runGh(rootDir, ['auth', 'switch', '-u', selected.username])
+    if (switchRes.status !== 0) {
+      console.error(
+        `${C.red}Failed to switch gh account to ${selected.username}:${C.reset} ${(switchRes.stderr || switchRes.stdout).trim()}`,
+      )
+      return null
+    }
+    console.log(`${C.green}Switched active gh account to ${selected.username}.${C.reset}`)
+  }
+
+  return { username: selected.username, owner: parsedRemote.owner, repo: parsedRemote.repo }
+}
+
+/**
  * Optional final step of `setup:staging`: push Worker staging runtime secrets (`--env staging`)
  * and GitHub Actions staging secrets/variables. Values travel via stdin or `--body`, never logged.
  */
@@ -884,7 +1063,7 @@ async function offerStagingSecretPush(
 
   const pushWorkerSecrets = await prompter.confirm(
     '\nPush SUPABASE_URL and DATABASE_URL to the Cloudflare staging Worker runtime secrets (--env staging)?',
-    false,
+    true,
   )
   if (pushWorkerSecrets) {
     if (!accountId) {
@@ -918,23 +1097,26 @@ async function offerStagingSecretPush(
     }
   }
 
-  const ghAuth = runGh(rootDir, ['auth', 'status'])
-  if (ghAuth.status !== 0 || !hasGithubRemote(rootDir)) {
+  if (!hasGithubRemote(rootDir)) {
     console.log(
-      `\n${C.dim}Skipping GitHub Actions staging secrets (gh not authenticated or no git remote). Run \`gh auth login\` and re-run \`setup:staging\`, or set them manually.${C.reset}`,
+      `\n${C.dim}Skipping GitHub Actions staging secrets (no git remote configured).${C.reset}`,
     )
     return
   }
 
   const pushGh = await prompter.confirm(
     '\nPush Staging secrets and variables to GitHub Actions via `gh secret set` / `gh variable set`?',
-    false,
+    true,
   )
   if (!pushGh) return
 
-  const cfApiToken = await prompter.secret(
-    'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
+  const ghTarget = await ensureGhAccountForSecrets(rootDir, prompter)
+  if (!ghTarget) return
+
+  console.log(
+    `\n${C.dim}Tip: Create an Account API Token in Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token (template "Edit Cloudflare Workers"). Leave empty to skip updating token.${C.reset}`,
   )
+  const cfApiToken = await prompter.secret('CLOUDFLARE_API_TOKEN (masked, optional)')
   if (!accountId) {
     accountId = await prompter.text(
       'Cloudflare Account ID (leave blank to skip CLOUDFLARE_ACCOUNT_ID)',
@@ -1223,7 +1405,7 @@ async function runStagingSetup(rootDir) {
     if (meta.buckets.length > 0) {
       const setupR2 = await prompter.confirm(
         `Create missing Cloudflare staging R2 bucket(s) now (${meta.buckets.join(', ')})?`,
-        false,
+        true,
       )
       if (setupR2) {
         if (!accountId) {
@@ -1340,22 +1522,17 @@ async function runProdSetup(rootDir) {
     }
 
     // 2. GitHub Actions Repository Secrets
-    const ghAuth = runGh(rootDir, ['auth', 'status'])
-    if (ghAuth.status !== 0) {
-      console.log(
-        `\n${C.yellow}GitHub CLI (gh) is not authenticated.${C.reset} Run \`gh auth login\` then re-run \`setup:prod\`, or set GitHub Actions secrets manually.`,
-      )
-      return
-    }
-
     const pushGhSecrets = await prompter.confirm(
       '\nPush Production Repository Secrets to GitHub Actions via `gh secret set`?',
       true,
     )
     if (pushGhSecrets) {
-      const cfApiToken = await prompter.secret(
-        'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
+      const ghTarget = await ensureGhAccountForSecrets(rootDir, prompter)
+      if (!ghTarget) return
+      console.log(
+        `\n${C.dim}Tip: Create an Account API Token in Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token (template "Edit Cloudflare Workers"). Leave empty to skip updating token.${C.reset}`,
       )
+      const cfApiToken = await prompter.secret('CLOUDFLARE_API_TOKEN (masked, optional)')
 
       const ghSecrets = buildProdGithubSecrets({
         cloudflareApiToken: cfApiToken,

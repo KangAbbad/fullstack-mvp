@@ -90,6 +90,19 @@ describe('hooks.json integrity', () => {
       const scriptPath = resolve(ROOT, match[1])
       assert.ok(existsSync(scriptPath), `Hook script not found: ${match[1]}`)
     }
+
+    assert.ok(hooksConfig['update-notifier'], 'update-notifier entry must exist')
+    const sessionStart = hooksConfig['update-notifier'].SessionStart
+    assert.ok(Array.isArray(sessionStart) && sessionStart.length > 0, 'SessionStart must be non-empty')
+
+    for (const hook of sessionStart) {
+      assert.equal(hook.type, 'command')
+      assert.equal(typeof hook.command, 'string')
+      const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
+      assert.ok(match, `Expected node script path in command: ${hook.command}`)
+      const scriptPath = resolve(ROOT, match[1])
+      assert.ok(existsSync(scriptPath), `SessionStart hook script not found: ${match[1]}`)
+    }
   })
 })
 
