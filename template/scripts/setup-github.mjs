@@ -456,6 +456,56 @@ export function withCanonicalTty(rl, fn) {
   }
 }
 
+export function resolveActiveAccountGitEmail(username, run = runCmd, rootDir = process.cwd()) {
+  const emailsRes = run('gh', ['api', 'user/emails'], { cwd: rootDir })
+  if (emailsRes.status === 0 && emailsRes.stdout) {
+    try {
+      const emails = JSON.parse(emailsRes.stdout)
+      if (Array.isArray(emails) && emails.length > 0) {
+        const primary =
+          emails.find((entry) => entry && entry.primary && entry.email) ||
+          emails.find((entry) => entry && entry.verified && entry.email) ||
+          emails.find((entry) => entry && entry.email)
+        if (primary?.email) return primary.email
+      }
+    } catch {
+      // Fall through to user profile lookup
+    }
+  }
+
+  const userRes = run('gh', ['api', 'user'], { cwd: rootDir })
+  if (userRes.status === 0 && userRes.stdout) {
+    try {
+      const user = JSON.parse(userRes.stdout)
+      const login = user?.login || username
+      if (user?.id && login) {
+        return `${user.id}+${login}@users.noreply.github.com`
+      }
+    } catch {
+      // Fall through to noreply fallback
+    }
+  }
+
+  return `${username}@users.noreply.github.com`
+}
+
+export function resolveLocalGitIdentityDefaults({
+  localName = '',
+  localEmail = '',
+  activeUsername,
+  activeEmail = '',
+}) {
+  const trimmedName = localName.trim()
+  const trimmedEmail = localEmail.trim()
+  const defaultName = trimmedName || activeUsername
+  const defaultEmail =
+    trimmedEmail || activeEmail.trim() || `${activeUsername}@users.noreply.github.com`
+  const shouldPromptDefault =
+    !trimmedName || !trimmedEmail || trimmedName.toLowerCase() !== activeUsername.toLowerCase()
+
+  return { defaultName, defaultEmail, shouldPromptDefault }
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
   return new Promise((resolveAnswer) => {
@@ -953,24 +1003,30 @@ async function runInteractiveSetup(rootDir) {
         }
       }
 
+      const localName = (
+        runCmd('git', ['config', '--local', 'user.name'], { cwd: rootDir }).stdout || ''
+      ).trim()
+      const localEmail = (
+        runCmd('git', ['config', '--local', 'user.email'], { cwd: rootDir }).stdout || ''
+      ).trim()
+      const activeEmail = localEmail
+        ? ''
+        : resolveActiveAccountGitEmail(activeAccount.username, runCmd, rootDir)
+      const { defaultName, defaultEmail, shouldPromptDefault } = resolveLocalGitIdentityDefaults({
+        localName,
+        localEmail,
+        activeUsername: activeAccount.username,
+        activeEmail,
+      })
+
       const setLocalIdentity = await promptConfirm(
         rl,
         'Configure repo-local git user.name and user.email?',
-        false,
+        shouldPromptDefault,
       )
       if (setLocalIdentity) {
-        const currentName = (
-          runCmd('git', ['config', 'user.name'], { cwd: rootDir }).stdout || ''
-        ).trim()
-        const currentEmail = (
-          runCmd('git', ['config', 'user.email'], { cwd: rootDir }).stdout || ''
-        ).trim()
-        const gitName = await promptText(rl, 'git user.name', currentName || activeAccount.username)
-        const gitEmail = await promptText(
-          rl,
-          'git user.email',
-          currentEmail || `${activeAccount.username}@users.noreply.github.com`,
-        )
+        const gitName = await promptText(rl, 'git user.name', defaultName)
+        const gitEmail = await promptText(rl, 'git user.email', defaultEmail)
         runCmd('git', ['config', '--local', 'user.name', gitName], { cwd: rootDir })
         runCmd('git', ['config', '--local', 'user.email', gitEmail], { cwd: rootDir })
         console.log(`${C.green}Updated repo-local git identity.${C.reset}`)
