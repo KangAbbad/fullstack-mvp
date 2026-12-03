@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.18-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.17-beta.2...v0.1.18-beta.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cli:** default repo-local git identity to active GitHub account in setup-github ([#138](https://github.com/KangAbbad/fullstack-mvp/issues/138)) ([8c9a0cb](https://github.com/KangAbbad/fullstack-mvp/commit/8c9a0cb829307fa322c9cc25efcad17b0ce0b8ed))
+
 ## [0.1.17-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.16-beta.2...v0.1.17-beta.2) (2026-12-03)
 
 
