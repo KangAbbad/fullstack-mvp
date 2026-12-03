@@ -129,7 +129,10 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
 2. **If ready with GitHub (or `origin` already exists):**
    - Format the generated handoff files first (for example, illustrative: `npx prettier --write docs/handoff/{YYYYMMDD}-{title}/` or `<pm> run format` when Prettier is configured) so CI `format:check` never fails, then commit only `docs/handoff/{YYYYMMDD}-{title}/` on the confirmed branch (`docs(handoff): add {title} task breakdown`).
    - If `origin` is missing, guide the user (or create via `gh repo create` using SSH) to add the SSH remote and push `staging`.
-   - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`) so commits and PRs can reference `Closes #<issue>`, **populating all GitHub Issue filters cleanly**:
+   - Mirror the handoff tasks/waves into **GitHub Issues** (`gh issue create`)
+     so commits can `Refs #<issue>` and PRs can list `Closes #<issue>` for every
+     completed task (see `engineering-workflow` / `AGENTS.md` GitHub Issue
+     discipline), **populating all GitHub Issue filters cleanly**:
      - **Labels (`--label`):** Create standard labels idempotently first (`gh label create ... --force`) covering **Wave**, **Area**, and **Kind** (for example, illustrative: `wave-1`, `api`, `type:task`; adapt the Area labels to the project's modules).
      - **Milestones (`--milestone`):** Create the target milestone first via `gh api repos/{owner}/{repo}/milestones` (for example, illustrative: `MVP v0.1.0`, or one per release or phase) and attach `--milestone "<title>"`.
      - **Assignees (`--assignee`):** Assign `--assignee "@me"` by default (or the user-specified GitHub login).
@@ -137,7 +140,7 @@ Before starting implementation (`/swarm` or manual execution), guide the user to
        1. Ask them to run `gh auth refresh -s project` (complete the browser/device-code auth).
        2. Explicitly tell them what to do right after: reply in chat (for example, illustrative: _"sudah refresh scope project"_; match the user's language) so the agent automatically continues by checking or creating the GitHub Project (`gh project list --owner @me` / `gh project create --owner @me --title "<Project Name>"`), linking it to the repository (`gh project link <number> --owner @me --repo <owner>/<repo>`), adding all open handoff issues (`gh project item-add <number> --owner @me --url <issue-url>`), and verifying the **Projects** filter is populated.
      - **Types (`Feature`, `Task`, `Bug`):** When supported by the repository (GitHub Organization Issue Types), set `type` via `gh api -X PATCH repos/{owner}/{repo}/issues/{number} -f type="Task"` (or `"Feature"` / `"Bug"`); on personal repos where native Issue Types are unavailable, rely on the `type:*` labels above.
-   - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging` (where each completed wave is verified, committed with `Refs #N`, pushed, PR'd to `staging` with `Closes #N`, and merged after CI passes so issues close automatically per wave).
+   - Recommend starting `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging` (where each completed wave is verified, committed with `Refs #N`, pushed, PR'd to `staging` with `Closes #N` for **every** completed task issue—not only an umbrella—and merged after CI passes). After each staging merge that completes issues, MUST `gh issue close` those issues immediately: GitHub keyword auto-close generally does not run when the PR base is a non-default branch such as `staging`.
 3. **If the user confirms they are not ready to use a GitHub repo yet:**
    - Save and commit `docs/handoff/{YYYYMMDD}-{title}/` locally on the confirmed branch (`staging`).
    - Provide a complete, end-to-end copy-pasteable setup guide so they can connect later without guessing the next step:
