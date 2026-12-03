@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
 
 import {
+  buildGhAccountChoices,
   buildHyperdriveCreateArgs,
   buildPostgresPoolerUri,
   classifyHyperdriveError,
@@ -611,5 +612,22 @@ print(json.dumps({"rc": rc, "out": text}))
     assert.ok(longLine.length <= 79, `expected <= 79 chars, got ${longLine.length}`)
     assert.match(longLine, /\[64 chars\]$/)
     assert.ok(!longLine.includes('\n'))
+  })
+
+  it('builds gh account choices defaulting to repo owner match or active account', () => {
+    const accounts = [
+      { username: 'KangAbbad', active: true },
+      { username: 'babehwash-laundry', active: false },
+    ]
+
+    const ownerMatch = buildGhAccountChoices(accounts, 'babehwash-laundry')
+    assert.equal(ownerMatch.defaultIndex, 2)
+    assert.equal(ownerMatch.options.length, 3)
+    assert.match(ownerMatch.options[1].label, /matches repo owner/)
+    assert.equal(ownerMatch.options[2].type, 'login')
+
+    const orgFallback = buildGhAccountChoices(accounts, 'some-org')
+    assert.equal(orgFallback.defaultIndex, 1)
+    assert.match(orgFallback.options[0].label, /\(active\)/)
   })
 })
