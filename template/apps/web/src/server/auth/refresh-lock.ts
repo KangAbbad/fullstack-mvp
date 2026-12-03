@@ -55,18 +55,11 @@ export function isAccessTokenNearExpiry(
  */
 function readRefreshToken(request: Request, override?: string): string | undefined {
   if (override) return override
-  return (
-    readRefreshTokenCookie()
-    ?? readRefreshTokenFromHeader(request.headers.get('cookie'))
-  )
+  return readRefreshTokenCookie() ?? readRefreshTokenFromHeader(request.headers.get('cookie'))
 }
 
 function readAccessToken(request: Request): string | null {
-  return (
-    readAccessTokenCookie()
-    ?? readAccessTokenFromHeader(request.headers.get('cookie'))
-    ?? null
-  )
+  return readAccessTokenCookie() ?? readAccessTokenFromHeader(request.headers.get('cookie')) ?? null
 }
 
 function safeClearSessionCookies(request: Request) {
@@ -85,7 +78,7 @@ function safeApplyTokenCookies(tokens: AuthTokenSuccess, request: Request) {
     const expiresAt =
       typeof tokens.expires_at === 'number' && Number.isFinite(tokens.expires_at)
         ? Math.floor(tokens.expires_at)
-        : claims?.exp ?? Math.floor(Date.now() / 1000) + (tokens.expires_in ?? 3600)
+        : (claims?.exp ?? Math.floor(Date.now() / 1000) + (tokens.expires_in ?? 3600))
     return { expiresAt }
   }
 }

@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { proxyToApi } from './api'
 import { readSsrAccessTokenFromCookieHeader } from './ssr-data'
-import {
-  ACCESS_COOKIE_HOST,
-  ACCESS_COOKIE_LOCAL,
-} from '@/server/auth/cookie-parse'
+import { ACCESS_COOKIE_HOST, ACCESS_COOKIE_LOCAL } from '@/server/auth/cookie-parse'
 
 function encodeJwtPayload(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload)
@@ -149,11 +146,11 @@ describe('proxyToApi auth inject', () => {
 describe('SSR access cookie names', () => {
   it('reads __Host- and local BFF access cookies (not app_access_token)', () => {
     expect(readSsrAccessTokenFromCookieHeader('app_access_token=legacy')).toBeNull()
-    expect(
-      readSsrAccessTokenFromCookieHeader(`${ACCESS_COOKIE_LOCAL}=local-access`),
-    ).toBe('local-access')
-    expect(
-      readSsrAccessTokenFromCookieHeader(`${ACCESS_COOKIE_HOST}=host-access`),
-    ).toBe('host-access')
+    expect(readSsrAccessTokenFromCookieHeader(`${ACCESS_COOKIE_LOCAL}=local-access`)).toBe(
+      'local-access',
+    )
+    expect(readSsrAccessTokenFromCookieHeader(`${ACCESS_COOKIE_HOST}=host-access`)).toBe(
+      'host-access',
+    )
   })
 })

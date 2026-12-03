@@ -41,11 +41,13 @@ async function assertNoClientSupabaseExposure(page: Page) {
   expect(html).not.toMatch(/VITE_SUPABASE_/i)
   expect(html).not.toMatch(/sb_publishable_/i)
 
-  const scriptUrls = await page.locator('script[src]').evaluateAll((nodes) =>
-    nodes
-      .map((node) => (node as HTMLScriptElement).src)
-      .filter((src) => Boolean(src) && !src.includes('chrome-extension')),
-  )
+  const scriptUrls = await page
+    .locator('script[src]')
+    .evaluateAll((nodes) =>
+      nodes
+        .map((node) => (node as HTMLScriptElement).src)
+        .filter((src) => Boolean(src) && !src.includes('chrome-extension')),
+    )
 
   for (const src of scriptUrls.slice(0, 12)) {
     const response = await page.request.get(src)

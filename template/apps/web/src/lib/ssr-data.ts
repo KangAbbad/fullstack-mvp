@@ -21,8 +21,7 @@ export function readSsrAccessTokenFromCookieHeader(
   cookieHeader: string | undefined,
 ): string | null {
   return (
-    parseCookie(cookieHeader, ACCESS_COOKIE_HOST)
-    ?? parseCookie(cookieHeader, ACCESS_COOKIE_LOCAL)
+    parseCookie(cookieHeader, ACCESS_COOKIE_HOST) ?? parseCookie(cookieHeader, ACCESS_COOKIE_LOCAL)
   )
 }
 

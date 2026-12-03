@@ -45,7 +45,10 @@ async function parseAuthJson(response: Response): Promise<unknown> {
   }
 }
 
-function authErrorKind(response: Response, payload: unknown): 'credentials' | 'network' | 'config' | 'unknown' {
+function authErrorKind(
+  response: Response,
+  payload: unknown,
+): 'credentials' | 'network' | 'config' | 'unknown' {
   if (response.status === 503) return 'config'
   if (response.status === 401 || response.status === 400) return 'credentials'
   if (response.status === 0) return 'network'
@@ -226,7 +229,9 @@ export async function updateAuthEmail(email: string): Promise<{ requiresConfirma
   const payload = await parseAuthJson(response)
   if (!response.ok) {
     const message =
-      payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
+      payload &&
+      typeof payload === 'object' &&
+      typeof (payload as { error?: unknown }).error === 'string'
         ? (payload as { error: string }).error
         : 'Gagal memperbarui email autentikasi.'
     throw new Error(message)
@@ -261,7 +266,9 @@ export async function updateAuthPassword(password: string): Promise<void> {
   if (!response.ok) {
     const payload = await parseAuthJson(response)
     const message =
-      payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string'
+      payload &&
+      typeof payload === 'object' &&
+      typeof (payload as { error?: unknown }).error === 'string'
         ? (payload as { error: string }).error
         : 'Gagal memperbarui kata sandi.'
     throw new Error(message)

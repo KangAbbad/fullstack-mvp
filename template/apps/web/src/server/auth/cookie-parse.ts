@@ -61,16 +61,20 @@ export function parseNamedCookie(
   return undefined
 }
 
-export function readAccessTokenFromHeader(cookieHeader: string | null | undefined): string | undefined {
+export function readAccessTokenFromHeader(
+  cookieHeader: string | null | undefined,
+): string | undefined {
   return (
-    parseNamedCookie(cookieHeader, ACCESS_COOKIE_HOST)
-    ?? parseNamedCookie(cookieHeader, ACCESS_COOKIE_LOCAL)
+    parseNamedCookie(cookieHeader, ACCESS_COOKIE_HOST) ??
+    parseNamedCookie(cookieHeader, ACCESS_COOKIE_LOCAL)
   )
 }
 
-export function readRefreshTokenFromHeader(cookieHeader: string | null | undefined): string | undefined {
+export function readRefreshTokenFromHeader(
+  cookieHeader: string | null | undefined,
+): string | undefined {
   return (
-    parseNamedCookie(cookieHeader, REFRESH_COOKIE_HOST)
-    ?? parseNamedCookie(cookieHeader, REFRESH_COOKIE_LOCAL)
+    parseNamedCookie(cookieHeader, REFRESH_COOKIE_HOST) ??
+    parseNamedCookie(cookieHeader, REFRESH_COOKIE_LOCAL)
   )
 }

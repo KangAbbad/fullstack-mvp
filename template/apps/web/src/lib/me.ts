@@ -17,7 +17,9 @@ const meSnapshotSchema = z.object({
 type SnapshotStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 /** Decode JWT payload claims without verifying the signature (cookie bridge / diagnostics only). */
-export function decodeJwtClaims(token: string): { sub?: string; exp?: number; email?: string } | null {
+export function decodeJwtClaims(
+  token: string,
+): { sub?: string; exp?: number; email?: string } | null {
   const parts = token.split('.')
   if (parts.length !== 3 || !parts[1]) return null
   try {

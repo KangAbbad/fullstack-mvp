@@ -85,7 +85,10 @@ export function setAccessTokenCookie(token: string, maxAgeSec: number, security:
 
 export function setRefreshTokenCookie(token: string, security: CookieSecurity) {
   const name = refreshCookieName(security.secure)
-  deleteCookie(security.secure ? REFRESH_COOKIE_LOCAL : REFRESH_COOKIE_HOST, baseCookieOptions(false))
+  deleteCookie(
+    security.secure ? REFRESH_COOKIE_LOCAL : REFRESH_COOKIE_HOST,
+    baseCookieOptions(false),
+  )
   setCookie(name, token, {
     ...baseCookieOptions(security.secure),
     maxAge: REFRESH_COOKIE_MAX_AGE_SEC,

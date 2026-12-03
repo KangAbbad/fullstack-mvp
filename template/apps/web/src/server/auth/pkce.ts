@@ -16,8 +16,7 @@ function bytesToBase64Url(bytes: ArrayBuffer | Uint8Array): string {
   for (let i = 0; i < view.length; i += 1) {
     binary += String.fromCharCode(view[i]!)
   }
-  const base64 =
-    typeof btoa === 'function' ? btoa(binary) : Buffer.from(view).toString('base64')
+  const base64 = typeof btoa === 'function' ? btoa(binary) : Buffer.from(view).toString('base64')
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 

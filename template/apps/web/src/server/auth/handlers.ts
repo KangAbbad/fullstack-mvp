@@ -14,11 +14,7 @@ import { createPkcePair, randomUrlSafeString, safeAppRedirectPath } from './pkce
 import { clientIpFromRequest, consumeRateLimit } from './rate-limit'
 import { jsonNoStore, noContentNoStore, redirectNoStore } from './responses'
 import { refreshSessionSerialized } from './refresh-lock'
-import {
-  applyTokenCookies,
-  clearSessionCookies,
-  readPublicAuthSession,
-} from './session'
+import { applyTokenCookies, clearSessionCookies, readPublicAuthSession } from './session'
 
 const emailSchema = z.string().check(z.trim(), z.email())
 const passwordSchema = z.string().check(z.minLength(8), z.maxLength(128))
@@ -61,21 +57,16 @@ function csrfRejected(): Response {
 }
 
 function rateLimited(retryAfterSec: number): Response {
-  return jsonNoStore(
-    { error: 'Too many attempts. Try again later.' },
-    429,
-    { 'Retry-After': String(retryAfterSec) },
-  )
+  return jsonNoStore({ error: 'Too many attempts. Try again later.' }, 429, {
+    'Retry-After': String(retryAfterSec),
+  })
 }
 
 function configMissing(): Response {
   return jsonNoStore({ error: 'Authentication is not configured' }, 503)
 }
 
-function assertMutatingGuards(
-  request: Request,
-  rateLimitBucket?: string,
-): Response | null {
+function assertMutatingGuards(request: Request, rateLimitBucket?: string): Response | null {
   if (!isSameOriginRequest(request)) return csrfRejected()
   if (rateLimitBucket) {
     const ip = clientIpFromRequest(request)
@@ -101,10 +92,10 @@ function isTokenPayload(data: unknown): data is AuthTokenSuccess {
   if (!data || typeof data !== 'object') return false
   const record = data as Record<string, unknown>
   return (
-    typeof record.access_token === 'string'
-    && typeof record.refresh_token === 'string'
-    && record.access_token.length > 0
-    && record.refresh_token.length > 0
+    typeof record.access_token === 'string' &&
+    typeof record.refresh_token === 'string' &&
+    record.access_token.length > 0 &&
+    record.refresh_token.length > 0
   )
 }
 
@@ -125,7 +116,10 @@ export async function handleAuthLogin({ request }: { request: Request }): Promis
   const email = parsed.data.email.trim().toLowerCase()
   const result = await client.passwordGrant(email, parsed.data.password)
   if (!result.ok) {
-    const status = result.error.status === 400 || result.error.status === 401 ? 401 : mapAuthFailureStatus(result.error.status)
+    const status =
+      result.error.status === 400 || result.error.status === 401
+        ? 401
+        : mapAuthFailureStatus(result.error.status)
     return jsonNoStore(
       { error: status === 401 ? 'Invalid email or password' : result.error.message },
       status,
@@ -159,10 +153,7 @@ export async function handleAuthSignup({ request }: { request: Request }): Promi
   const redirectPath = safeAppRedirectPath(parsed.data.redirectTo, '/login')
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
-  setPkceCookie(
-    { state, verifier: pkce.verifier, redirect: redirectPath },
-    security,
-  )
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
 
   const client = createAuthRestClient(env)
   const result = await client.signup({
@@ -224,10 +215,7 @@ export async function handleAuthRefresh({ request }: { request: Request }): Prom
   const result = await refreshSessionSerialized(request)
   if (!result.ok) {
     if (result.status === 503) return configMissing()
-    return jsonNoStore(
-      { error: result.message, authenticated: false },
-      result.status,
-    )
+    return jsonNoStore({ error: result.message, authenticated: false }, result.status)
   }
 
   return jsonNoStore({
@@ -242,7 +230,11 @@ export async function handleAuthSession(): Promise<Response> {
   return jsonNoStore(readPublicAuthSession())
 }
 
-export async function handleAuthForgotPassword({ request }: { request: Request }): Promise<Response> {
+export async function handleAuthForgotPassword({
+  request,
+}: {
+  request: Request
+}): Promise<Response> {
   const guard = assertMutatingGuards(request, 'recover')
   if (guard) return guard
 
@@ -260,10 +252,7 @@ export async function handleAuthForgotPassword({ request }: { request: Request }
   const redirectPath = safeAppRedirectPath(parsed.data.redirectTo, '/reset-password')
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
-  setPkceCookie(
-    { state, verifier: pkce.verifier, redirect: redirectPath },
-    security,
-  )
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
 
   const client = createAuthRestClient(env)
   // Anti-enumeration: always return the same success shape.
@@ -277,7 +266,11 @@ export async function handleAuthForgotPassword({ request }: { request: Request }
   return jsonNoStore({ ok: true })
 }
 
-export async function handleAuthResetPassword({ request }: { request: Request }): Promise<Response> {
+export async function handleAuthResetPassword({
+  request,
+}: {
+  request: Request
+}): Promise<Response> {
   const guard = assertMutatingGuards(request)
   if (guard) return guard
 
@@ -376,10 +369,7 @@ export async function handleGoogleOAuthStart({ request }: { request: Request }):
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
 
-  setPkceCookie(
-    { state, verifier: pkce.verifier, redirect: redirectPath },
-    security,
-  )
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
 
   const authorizeUrl = buildOAuthAuthorizeUrl({
     supabaseUrl: env.supabaseUrl,
@@ -401,9 +391,7 @@ export async function handleAuthCallback({ request }: { request: Request }): Pro
   const code = url.searchParams.get('code')
   const state = url.searchParams.get('state')
   const errorDescription =
-    url.searchParams.get('error_description')
-    || url.searchParams.get('error')
-    || null
+    url.searchParams.get('error_description') || url.searchParams.get('error') || null
 
   const security = cookieSecurityFromRequest(request)
   const pkce = readPkceCookie()
@@ -440,7 +428,9 @@ export async function handleAuthCallback({ request }: { request: Request }): Pro
   clearPkceCookie(security)
 
   if (!result.ok) {
-    return redirectNoStore(`/login?error=${encodeURIComponent(result.error.message || 'callback_failed')}`)
+    return redirectNoStore(
+      `/login?error=${encodeURIComponent(result.error.message || 'callback_failed')}`,
+    )
   }
 
   applyTokenCookies(result.data, request)

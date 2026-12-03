@@ -18,9 +18,7 @@ export type AuthRestError = {
   code?: string
 }
 
-export type AuthRestResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: AuthRestError }
+export type AuthRestResult<T> = { ok: true; data: T } | { ok: false; error: AuthRestError }
 
 type AuthRestClientOptions = {
   fetchImpl?: typeof fetch
@@ -61,10 +59,10 @@ function isTokenSuccess(data: unknown): data is AuthTokenSuccess {
   if (!data || typeof data !== 'object') return false
   const record = data as Record<string, unknown>
   return (
-    typeof record.access_token === 'string'
-    && record.access_token.length > 0
-    && typeof record.refresh_token === 'string'
-    && record.refresh_token.length > 0
+    typeof record.access_token === 'string' &&
+    record.access_token.length > 0 &&
+    typeof record.refresh_token === 'string' &&
+    record.refresh_token.length > 0
   )
 }
 
@@ -124,11 +122,14 @@ export function createAuthRestClient(env: AuthServerEnv, options: AuthRestClient
   }
 
   return {
-    async passwordGrant(email: string, password: string): Promise<AuthRestResult<AuthTokenSuccess>> {
-      const result = await postJson<AuthTokenSuccess>(
-        '/token?grant_type=password',
-        { email, password },
-      )
+    async passwordGrant(
+      email: string,
+      password: string,
+    ): Promise<AuthRestResult<AuthTokenSuccess>> {
+      const result = await postJson<AuthTokenSuccess>('/token?grant_type=password', {
+        email,
+        password,
+      })
       if (!result.ok) return result
       if (!isTokenSuccess(result.data)) {
         return {
@@ -153,7 +154,10 @@ export function createAuthRestClient(env: AuthServerEnv, options: AuthRestClient
       return result
     },
 
-    async exchangePkce(authCode: string, codeVerifier: string): Promise<AuthRestResult<AuthTokenSuccess>> {
+    async exchangePkce(
+      authCode: string,
+      codeVerifier: string,
+    ): Promise<AuthRestResult<AuthTokenSuccess>> {
       const result = await postJson<AuthTokenSuccess>('/token?grant_type=pkce', {
         auth_code: authCode,
         code_verifier: codeVerifier,
@@ -174,7 +178,11 @@ export function createAuthRestClient(env: AuthServerEnv, options: AuthRestClient
       emailRedirectTo?: string
       codeChallenge?: string
       codeChallengeMethod?: 's256'
-    }): Promise<AuthRestResult<AuthTokenSuccess | { id?: string; email?: string; confirmation_sent_at?: string }>> {
+    }): Promise<
+      AuthRestResult<
+        AuthTokenSuccess | { id?: string; email?: string; confirmation_sent_at?: string }
+      >
+    > {
       const params = new URLSearchParams()
       if (input.emailRedirectTo) params.set('redirect_to', input.emailRedirectTo)
       const query = params.size > 0 ? `?${params.toString()}` : ''

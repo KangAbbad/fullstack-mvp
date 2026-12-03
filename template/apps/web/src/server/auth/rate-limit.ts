@@ -55,9 +55,10 @@ export function consumeRateLimit(
 }
 
 export function clientIpFromRequest(request: Request): string {
-  const forwarded = request.headers.get('cf-connecting-ip')
-    || request.headers.get('x-forwarded-for')
-    || request.headers.get('x-real-ip')
+  const forwarded =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    request.headers.get('x-real-ip')
   if (forwarded) {
     return forwarded.split(',')[0]?.trim() || 'unknown'
   }

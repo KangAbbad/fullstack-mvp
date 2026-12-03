@@ -26,9 +26,7 @@ describe('auth REST client', () => {
     const result = await client.passwordGrant('sari@example.com', 'password1')
     expect(result.ok).toBe(true)
     expect(calls).toHaveLength(1)
-    expect(calls[0]!.url).toBe(
-      'https://example.supabase.co/auth/v1/token?grant_type=password',
-    )
+    expect(calls[0]!.url).toBe('https://example.supabase.co/auth/v1/token?grant_type=password')
     expect(calls[0]!.init?.method).toBe('POST')
     const headers = new Headers(calls[0]!.init?.headers)
     expect(headers.get('apikey')).toBe('sb_publishable_test')

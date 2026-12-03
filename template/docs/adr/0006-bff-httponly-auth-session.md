@@ -6,7 +6,7 @@
 
 ## Context
 
-ADR 0002 mendefinisikan *cookie bridge* di mana browser tetap login lewat Supabase client (`@supabase/supabase-js`), menyimpan token di `localStorage`/memory, lalu menyalin access token ke cookie `HttpOnly` lewat `POST/DELETE /api/session` agar SSR TanStack Start bisa prefetch. Model itu masih mengekspos access dan refresh token ke JavaScript browser, membutuhkan `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` di bundle client, dan membuat refresh tetap hidup di browser.
+ADR 0002 mendefinisikan _cookie bridge_ di mana browser tetap login lewat Supabase client (`@supabase/supabase-js`), menyimpan token di `localStorage`/memory, lalu menyalin access token ke cookie `HttpOnly` lewat `POST/DELETE /api/session` agar SSR TanStack Start bisa prefetch. Model itu masih mengekspos access dan refresh token ke JavaScript browser, membutuhkan `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` di bundle client, dan membuat refresh tetap hidup di browser.
 
 Dokumentasi resmi Supabase untuk SSR (`@supabase/ssr`) menyatakan cookie `HttpOnly` “tidak diperlukan” / terbatas untuk SPA kaya karena browser perlu membaca refresh token, dan library default menulis cookie session yang dapat dibaca JS. Starter ini memilih arah berlawanan: **true BFF** sesuai kerangka [RFC 10017 (OAuth for Browser-Based Apps)](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-browser-based-apps) dan primitif autentikasi TanStack Start — token **tidak pernah** masuk ke JS browser; refresh hanya di server web worker.
 

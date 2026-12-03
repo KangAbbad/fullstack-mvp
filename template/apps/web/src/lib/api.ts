@@ -49,10 +49,7 @@ function safeClearSession(request: Request, clearSession: (request: Request) => 
   }
 }
 
-function buildUpstreamHeaders(
-  request: Request,
-  accessToken: string | null,
-): Headers {
+function buildUpstreamHeaders(request: Request, accessToken: string | null): Headers {
   const headers = new Headers(request.headers)
   headers.delete('host')
   // NEVER forward browser Cookie jar (refresh token) to the API worker.
@@ -88,9 +85,7 @@ async function fetchUpstream({
   }
 
   if (apiBinding && typeof apiBinding.fetch === 'function') {
-    return apiBinding.fetch(
-      new Request(`${SERVICE_BINDING_ORIGIN}${strippedPath}${search}`, init),
-    )
+    return apiBinding.fetch(new Request(`${SERVICE_BINDING_ORIGIN}${strippedPath}${search}`, init))
   }
 
   return fetch(`${LOCAL_API_ORIGIN}${strippedPath}${search}`, init)

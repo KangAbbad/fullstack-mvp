@@ -12,9 +12,7 @@ import {
 function encodeJwtPayload(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload)
   const base64 =
-    typeof btoa === 'function'
-      ? btoa(json)
-      : Buffer.from(json, 'utf-8').toString('base64')
+    typeof btoa === 'function' ? btoa(json) : Buffer.from(json, 'utf-8').toString('base64')
   const segment = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
   return `hdr.${segment}.sig`
 }
@@ -84,9 +82,7 @@ describe('refreshSessionSerialized', () => {
   })
 
   it('returns 401 when no refresh cookie is present', async () => {
-    const result = await refreshSessionSerialized(
-      new Request('http://localhost:3760/api/me'),
-    )
+    const result = await refreshSessionSerialized(new Request('http://localhost:3760/api/me'))
     expect(result).toEqual({
       ok: false,
       status: 401,

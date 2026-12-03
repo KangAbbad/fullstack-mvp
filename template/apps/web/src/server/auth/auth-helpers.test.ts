@@ -21,9 +21,7 @@ import { resolveExpiresAt } from './session'
 function encodeJwtPayload(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload)
   const base64 =
-    typeof btoa === 'function'
-      ? btoa(json)
-      : Buffer.from(json, 'utf-8').toString('base64')
+    typeof btoa === 'function' ? btoa(json) : Buffer.from(json, 'utf-8').toString('base64')
   const segment = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
   return `hdr.${segment}.sig`
 }
@@ -99,9 +97,9 @@ describe('auth cookie naming', () => {
     expect(cookieSecurityFromRequest(new Request('https://app.example/api/auth/login'))).toEqual({
       secure: true,
     })
-    expect(cookieSecurityFromRequest(new Request('http://localhost:3760/api/auth/login'))).toEqual(
-      { secure: false },
-    )
+    expect(cookieSecurityFromRequest(new Request('http://localhost:3760/api/auth/login'))).toEqual({
+      secure: false,
+    })
     expect(accessCookieName(true)).toBe('__Host-starter_access')
     expect(accessCookieName(false)).toBe('starter_access')
     expect(refreshCookieName(true)).toBe('__Host-starter_refresh')
@@ -149,9 +147,7 @@ describe('auth oauth authorize url', () => {
     const parsed = new URL(url)
     expect(parsed.origin + parsed.pathname).toBe('https://example.supabase.co/auth/v1/authorize')
     expect(parsed.searchParams.get('provider')).toBe('google')
-    expect(parsed.searchParams.get('redirect_to')).toBe(
-      'http://localhost:3760/api/auth/callback',
-    )
+    expect(parsed.searchParams.get('redirect_to')).toBe('http://localhost:3760/api/auth/callback')
     expect(parsed.searchParams.get('code_challenge')).toBe('challenge-abc')
     expect(parsed.searchParams.get('code_challenge_method')).toBe('s256')
     expect(parsed.searchParams.get('apikey')).toBeNull()

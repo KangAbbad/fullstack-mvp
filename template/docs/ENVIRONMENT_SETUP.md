@@ -42,12 +42,12 @@ Langkah manual di bawah tetap disediakan sebagai referensi/fallback apabila Anda
 
 File lokal berikut sudah masuk `.gitignore` dan **tidak boleh di-commit**:
 
-| File                  | Dipakai Oleh                                                        | Sumber Template         |
-| :-------------------- | :------------------------------------------------------------------ | :---------------------- |
-| `apps/web/.env.local` | Vite client only (bukan Supabase keys) + opsional URL API fallback  | `apps/web/.env.example` |
+| File                  | Dipakai Oleh                                                                                        | Sumber Template              |
+| :-------------------- | :-------------------------------------------------------------------------------------------------- | :--------------------------- |
+| `apps/web/.env.local` | Vite client only (bukan Supabase keys) + opsional URL API fallback                                  | `apps/web/.env.example`      |
 | `apps/web/.dev.vars`  | BFF Auth REST: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (server-only; Cloudflare Vite / wrangler) | `apps/web/.dev.vars.example` |
-| `apps/api/.dev.vars`  | Cloudflare `wrangler dev` (`dev:api`)                               | `apps/api/.env.example` |
-| `apps/api/.env.local` | `drizzle-kit`, `db:migrate`, `db:seed`                              | `apps/api/.env.example` |
+| `apps/api/.dev.vars`  | Cloudflare `wrangler dev` (`dev:api`)                                                               | `apps/api/.env.example`      |
+| `apps/api/.env.local` | `drizzle-kit`, `db:migrate`, `db:seed`                                                              | `apps/api/.env.example`      |
 
 ---
 
@@ -193,22 +193,22 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 ### Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)
 
-| Nama                               | Jenis    | Keterangan                                                                                               |
-| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- |
-| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging untuk web BFF + API JWKS (**bukan** `VITE_SUPABASE_*` di client bundle)             |
-| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) untuk **web worker** BFF (fallback preview secrets bila dipakai)  |
-| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | URI Session Pooler (`:5432`) Supabase Staging (wajib jika `ENABLE_DB_MIGRATE` bernilai `'true'`)         |
-| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional; browser default `/api` via Service Binding + Bearer inject)                   |
-| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy pada workflow staging/production                |
+| Nama                               | Jenis    | Keterangan                                                                                              |
+| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------------ |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging untuk web BFF + API JWKS (**bukan** `VITE_SUPABASE_*` di client bundle)            |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) untuk **web worker** BFF (fallback preview secrets bila dipakai) |
+| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | URI Session Pooler (`:5432`) Supabase Staging (wajib jika `ENABLE_DB_MIGRATE` bernilai `'true'`)        |
+| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional; browser default `/api` via Service Binding + Bearer inject)                  |
+| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy pada workflow staging/production               |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 
-| Nama                               | Jenis    | Keterangan                                                                                          |
-| :--------------------------------- | :------- | :-------------------------------------------------------------------------------------------------- |
-| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key Staging untuk **web BFF** runtime (bukan `PREVIEW_VITE_SUPABASE_*` di Vite build) |
-| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk web BFF + API (ganti legasi `PREVIEW_VITE_SUPABASE_URL`)          |
-| `PREVIEW_VITE_API_URL`             | Variable | URL API Preview/Staging (opsional; prefer same-origin `/api`)                                       |
-| `PROD_VITE_API_URL`                | Variable | URL API Production (default `/api` via Service Binding)                                             |
+| Nama                               | Jenis           | Keterangan                                                                                        |
+| :--------------------------------- | :-------------- | :------------------------------------------------------------------------------------------------ |
+| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret          | Publishable key Staging untuk **web BFF** runtime (bukan `PREVIEW_VITE_SUPABASE_*` di Vite build) |
+| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk web BFF + API (ganti legasi `PREVIEW_VITE_SUPABASE_URL`)               |
+| `PREVIEW_VITE_API_URL`             | Variable        | URL API Preview/Staging (opsional; prefer same-origin `/api`)                                     |
+| `PROD_VITE_API_URL`                | Variable        | URL API Production (default `/api` via Service Binding)                                           |
 
 > **CI invariant (ADR 0006):** Jangan set `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `PREVIEW_VITE_SUPABASE_*` pada matrix build Vite. Workflow `deploy-staging.yml` / `deploy.yml` menyuntikkan `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` ke Worker lewat `wrangler secret put` **setelah** deploy (web BFF + API JWKS URL). Preview PR memakai secret runtime staging Worker yang sama — tidak di-bake ke bundle Vite.
 

@@ -32,6 +32,9 @@ export function decodeAccessJwtClaims(token: string): AccessJwtClaims | null {
   }
 }
 
-export function accessCookieMaxAgeSeconds(expiresAt: number, nowSec = Math.floor(Date.now() / 1000)) {
+export function accessCookieMaxAgeSeconds(
+  expiresAt: number,
+  nowSec = Math.floor(Date.now() / 1000),
+) {
   return Math.min(86_400, Math.max(0, Math.floor(expiresAt - nowSec)))
 }
