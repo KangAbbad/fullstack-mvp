@@ -16,6 +16,7 @@ import {
   extractWranglerConfigMeta,
   findWranglerStagingRange,
   findExistingHyperdriveId,
+  formatMaskedSecretLine,
   inspectSetupState,
   isLikelyUrlEncoded,
   mergeEnvContent,
@@ -600,5 +601,15 @@ print(json.dumps({"rc": rc, "out": text}))
     assert.equal(cliRes.status, 0, cliRes.stdout + cliRes.stderr)
     assert.match(cliRes.stdout, /OPTIONAL/)
     assert.doesNotMatch(cliRes.stdout, new RegExp(customSecret))
+  })
+
+  it('caps masked secret redraw lines to terminal width to prevent line-wrap duplication', () => {
+    const shortLine = formatMaskedSecretLine('Token: ', 8, 80)
+    assert.equal(shortLine, 'Token: ********')
+
+    const longLine = formatMaskedSecretLine('CLOUDFLARE_API_TOKEN (masked, optional): ', 64, 80)
+    assert.ok(longLine.length <= 79, `expected <= 79 chars, got ${longLine.length}`)
+    assert.match(longLine, /\[64 chars\]$/)
+    assert.ok(!longLine.includes('\n'))
   })
 })
