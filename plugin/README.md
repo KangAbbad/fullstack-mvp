@@ -21,6 +21,37 @@ ln -sfn "$(pwd)/plugin" ~/.gemini/config/plugins/fullstack-mvp-kit
 
 **Required companion plugin:** [`antislop`](https://github.com/miqdadbadjuber/anti-slop) is a required companion plugin installed automatically alongside `fullstack-mvp-kit` by the `fullstack-mvp` CLI (or manually via `agy plugin install https://github.com/miqdadbadjuber/anti-slop`) so skill names stay cleanly separated.
 
+## Updating
+
+Because this plugin is distributed through GitHub rather than the Antigravity Marketplace, `agy plugin install` copies a static snapshot. Update to the latest release on `main` using the CLI:
+
+```bash
+# Check installed vs latest GitHub version
+bunx github:KangAbbad/fullstack-mvp update-plugin --check
+
+# Update fullstack-mvp-kit from GitHub main
+bunx github:KangAbbad/fullstack-mvp update-plugin
+
+# Update both fullstack-mvp-kit and companion antislop
+bunx github:KangAbbad/fullstack-mvp update-plugin --all
+```
+
+Or run `agy` directly if you prefer not to use the CLI wrapper:
+
+```bash
+agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
+```
+
+To pin a specific release tag instead of tracking `main`:
+
+```bash
+bunx github:KangAbbad/fullstack-mvp update-plugin --ref v0.1.10-beta.2
+# or:
+agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/v0.1.10-beta.2/plugin
+```
+
+A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once every 24 hours (skipping local symlink installs and CI) and notifies you when a newer version is available. Set `FULLSTACK_MVP_NO_UPDATE_CHECK=1` to disable the check.
+
 ## What Is Included
 
 ### Always-On Rules (`rules/AGENTS.md`)
@@ -28,12 +59,13 @@ ln -sfn "$(pwd)/plugin" ~/.gemini/config/plugins/fullstack-mvp-kit
 - Natural writing style & product-facing copy hygiene
 - Reactive, non-blocking delegation for subagents and swarms
 
-### Deterministic Safety Hooks (`hooks.json` + `hooks/safety-guard.mjs`)
-Blocks forbidden shell commands deterministically before `run_command` executes:
-- Bulk `git add -A`, `git add --all`, and bare `git add .` (allows explicit paths and `git add -u`)
-- `git commit --no-verify` / `-n`
-- Direct `git push` to `main` when a `staging` branch exists
-- Unprofiled mutating `wrangler` commands (allows `--profile <name>` and `--dry-run`)
+### Hooks (`hooks.json`)
+- **Safety guard (`PreToolUse`, `hooks/safety-guard.mjs`):** Blocks forbidden shell commands deterministically before `run_command` executes:
+  - Bulk `git add -A`, `git add --all`, and bare `git add .` (allows explicit paths and `git add -u`)
+  - `git commit --no-verify` / `-n`
+  - Direct `git push` to `main` when a `staging` branch exists
+  - Unprofiled mutating `wrangler` commands (allows `--profile <name>` and `--dry-run`)
+- **Update notifier (`SessionStart`, `hooks/check-update.mjs`):** Checks `plugin.json` on `main` at most once every 24 hours (1.5s timeout, silent offline failure) and prints a one-time reminder when a newer version is published.
 
 ### Bundled Skills (`skills/`)
 - **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`

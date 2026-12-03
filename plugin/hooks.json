@@ -12,5 +12,14 @@
         ]
       }
     ]
+  },
+  "update-notifier": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/check-update.mjs",
+        "timeout": 3
+      }
+    ]
   }
 }
