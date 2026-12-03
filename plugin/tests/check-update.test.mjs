@@ -104,13 +104,31 @@ describe('hooks/check-update.mjs', () => {
 
   it('handles prerelease vs stable SemVer ordering correctly', async () => {
     remoteStatus = 200
-    // Current version is 0.1.10-beta.2 -> 0.1.10 (stable) is newer
-    remoteBody = JSON.stringify({ version: '0.1.10' })
-    const { res: stableRes } = await runCheck()
-    assert.equal(stableRes.status, 0)
-    assert.ok(stableRes.stdout.trim().length > 0, '0.1.10 should be newer than 0.1.10-beta.2')
+    const baseSemver = INSTALLED_VERSION.match(/^(\d+\.\d+\.\d+)/)?.[1]
+    assert.ok(baseSemver, `expected valid SemVer in ${INSTALLED_VERSION}`)
 
-    // 99.0.0-beta.1 -> newer than 0.1.10-beta.2
+    if (INSTALLED_VERSION.includes('-')) {
+      // Prerelease (e.g. 0.1.14-beta.2) -> matching stable (0.1.14) is newer
+      remoteBody = JSON.stringify({ version: baseSemver })
+      const { res: stableRes } = await runCheck()
+      assert.equal(stableRes.status, 0)
+      assert.ok(
+        stableRes.stdout.trim().length > 0,
+        `${baseSemver} should be newer than ${INSTALLED_VERSION}`,
+      )
+    } else {
+      // Stable (e.g. 1.0.0) -> matching prerelease (1.0.0-beta.1) is older
+      remoteBody = JSON.stringify({ version: `${baseSemver}-beta.1` })
+      const { res: preOlderRes } = await runCheck()
+      assert.equal(preOlderRes.status, 0)
+      assert.equal(
+        preOlderRes.stdout.trim(),
+        '',
+        `${baseSemver}-beta.1 should be older than ${INSTALLED_VERSION}`,
+      )
+    }
+
+    // 99.0.0-beta.1 -> newer than any 0.x / 1.x version
     remoteBody = JSON.stringify({ version: '99.0.0-beta.1' })
     const { res: preRes } = await runCheck()
     assert.equal(preRes.status, 0)
