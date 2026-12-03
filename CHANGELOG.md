@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.17-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.16-beta.2...v0.1.17-beta.2) (2026-12-03)
+
+
+### Features
+
+* **ci:** add fallback workflow to close staging PR issues ([d44e13a](https://github.com/KangAbbad/fullstack-mvp/commit/d44e13a27624cd537e341224e368d84481409bc9))
+
+
+### Bug Fixes
+
+* **ci:** set CLOUDFLARE_ENV=staging for Vite build in staging and preview workflows ([#135](https://github.com/KangAbbad/fullstack-mvp/issues/135)) ([f2132a3](https://github.com/KangAbbad/fullstack-mvp/commit/f2132a3d4fb4b2460479fc88bb2f491093c1c71b)), closes [#134](https://github.com/KangAbbad/fullstack-mvp/issues/134)
+* **ci:** target --env staging in preview.yml with initial-deploy dry-run fallback ([#132](https://github.com/KangAbbad/fullstack-mvp/issues/132)) ([59c87d6](https://github.com/KangAbbad/fullstack-mvp/commit/59c87d6a1b124934a5724f6b568850bc773e48a6)), closes [#131](https://github.com/KangAbbad/fullstack-mvp/issues/131)
+* **cli:** make setup-infra prompts responsive to terminal viewport ([#128](https://github.com/KangAbbad/fullstack-mvp/issues/128)) ([d37fac4](https://github.com/KangAbbad/fullstack-mvp/commit/d37fac4a772dee9a192bbdac7e329eb0ee9b6d5e)), closes [#127](https://github.com/KangAbbad/fullstack-mvp/issues/127)
+* **release:** promote CLOUDFLARE_ENV=staging Vite build fix to main ([4a3ac55](https://github.com/KangAbbad/fullstack-mvp/commit/4a3ac55057f9fa22a4314653ba0352af1dedee64))
+* **release:** promote preview.yml staging env fix to main ([3e1f9dc](https://github.com/KangAbbad/fullstack-mvp/commit/3e1f9dce38ceb5a9cc04d1ca391ceff87684b563))
+* **release:** promote responsive setup-infra CLI prompts to main ([7a23f11](https://github.com/KangAbbad/fullstack-mvp/commit/7a23f1121dab928b3a1be976994fed2da4e7fb19))
+
 ## [0.1.16-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.15-beta.2...v0.1.16-beta.2) (2026-12-03)
 
 
