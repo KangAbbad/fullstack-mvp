@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.16-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.15-beta.2...v0.1.16-beta.2) (2026-12-03)
+
+
+### Features
+
+* **cli:** add interactive gh account picker and on-the-fly login in setup-infra ([#124](https://github.com/KangAbbad/fullstack-mvp/issues/124)) ([380271e](https://github.com/KangAbbad/fullstack-mvp/commit/380271e1aefdba3a721131527b7671644dc01432)), closes [#123](https://github.com/KangAbbad/fullstack-mvp/issues/123)
+
+
+### Bug Fixes
+
+* **cli:** prevent masked secret prompt wrapping and default staging prompts to Y/n ([#122](https://github.com/KangAbbad/fullstack-mvp/issues/122)) ([8f4a0c3](https://github.com/KangAbbad/fullstack-mvp/commit/8f4a0c35305128c28b19eddcad335dd5f5d14885)), closes [#121](https://github.com/KangAbbad/fullstack-mvp/issues/121)
+
 ## [0.1.15-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.14-beta.2...v0.1.15-beta.2) (2026-12-03)
 
 
