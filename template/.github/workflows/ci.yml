@@ -7,11 +7,29 @@ on:
       - main
       - staging
 
+permissions:
+  contents: read
+  pull-requests: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  branch-policy:
+    name: Branch Policy
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce PR target branch policy for main
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [[ "$HEAD_REF" != "staging" && "$HEAD_REF" != release-please--* ]]; then
+            echo "::error::PRs targeting main must originate from 'staging' or 'release-please--*' (got '$HEAD_REF')."
+            exit 1
+          fi
+
   check:
     name: lint, typecheck, test, build
     runs-on: ubuntu-latest
@@ -51,6 +69,12 @@ jobs:
       - name: Lint
         run: bun run lint
 
+      - name: Lint Tailwind
+        run: bun run lint:tw
+
+      - name: Lint Docs
+        run: bun run lint:docs
+
       - name: Format
         run: bun run format:check
 
@@ -58,11 +82,13 @@ jobs:
         run: bun run typecheck
 
       - name: Check Drizzle migrations
-        run: bun --cwd apps/api drizzle-kit check
+        working-directory: apps/api
+        run: bunx drizzle-kit check
 
       - name: Prepare test databases
+        working-directory: apps/api
         run: |
-          bun --cwd apps/api -e "
+          node --input-type=module -e "
             import postgres from 'postgres';
             const authStubSql = \`
               CREATE SCHEMA IF NOT EXISTS auth;

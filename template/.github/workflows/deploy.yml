@@ -61,7 +61,7 @@ jobs:
 
       - name: Build packages
         env:
-          # Prefer same-origin /api. NEVER bake VITE_SUPABASE_* — BFF secrets go to the web Worker.
+          # Prefer same-origin /api. Never bake client-side Supabase keys — BFF secrets go to the web Worker.
           VITE_API_URL: ${{ vars.PROD_VITE_API_URL || '/api' }}
         run: bun run build
 
@@ -88,18 +88,19 @@ jobs:
           set -euo pipefail
 
           echo "Deploying @starter/api (starter-app-api)..."
-          bun --cwd apps/api wrangler deploy
+          (cd apps/api && bunx wrangler deploy)
 
           echo "Deploying @starter/web (starter-app-web)..."
-          bun --cwd apps/web wrangler deploy
+          (cd apps/web && bunx wrangler deploy)
 
-          # Secrets require an existing Worker; sync after first/subsequent deploy.
+          # Secrets require an existing Worker; batch-sync in one call per Worker.
           echo "Syncing API Worker SUPABASE_URL (JWKS)..."
-          printf '%s' "${PROD_SUPABASE_URL}" | bun --cwd apps/api wrangler secret put SUPABASE_URL
+          node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL }))" \
+            | (cd apps/api && bunx wrangler secret bulk)
 
           echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
-          printf '%s' "${PROD_SUPABASE_URL}" | bun --cwd apps/web wrangler secret put SUPABASE_URL
-          printf '%s' "${PROD_SUPABASE_PUBLISHABLE_KEY}" | bun --cwd apps/web wrangler secret put SUPABASE_PUBLISHABLE_KEY
+          node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: process.env.PROD_SUPABASE_PUBLISHABLE_KEY }))" \
+            | (cd apps/web && bunx wrangler secret bulk)
 
           {
             echo "## Cloudflare Production Deploy Summary"

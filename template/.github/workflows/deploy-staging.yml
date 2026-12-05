@@ -75,7 +75,7 @@ jobs:
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
-          # Prefer same-origin /api. NEVER bake VITE_SUPABASE_* — BFF secrets go to the web Worker.
+          # Prefer same-origin /api. Never bake client-side Supabase keys — BFF secrets go to the web Worker.
           VITE_API_URL: ${{ vars.STAGING_VITE_API_URL || vars.PREVIEW_VITE_API_URL || '/api' }}
         run: bun run build
 
@@ -105,18 +105,19 @@ jobs:
 
           if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
             echo "Deploying @starter/api (starter-app-api-staging)..."
-            bun --cwd apps/api wrangler deploy --env staging
+            (cd apps/api && bunx wrangler deploy --env staging)
 
             echo "Deploying @starter/web (starter-app-web-staging)..."
-            bun --cwd apps/web wrangler deploy --env staging
+            (cd apps/web && bunx wrangler deploy --env staging)
 
-            # Secrets require an existing Worker; sync after first/subsequent deploy.
+            # Secrets require an existing Worker; batch-sync in one call per Worker.
             echo "Syncing API Worker SUPABASE_URL (JWKS)..."
-            printf '%s' "${STAGING_SUPABASE_URL}" | bun --cwd apps/api wrangler secret put SUPABASE_URL --env staging
+            node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.STAGING_SUPABASE_URL }))" \
+              | (cd apps/api && bunx wrangler secret bulk --env staging)
 
             echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
-            printf '%s' "${STAGING_SUPABASE_URL}" | bun --cwd apps/web wrangler secret put SUPABASE_URL --env staging
-            printf '%s' "${STAGING_SUPABASE_PUBLISHABLE_KEY}" | bun --cwd apps/web wrangler secret put SUPABASE_PUBLISHABLE_KEY --env staging
+            node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.STAGING_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: process.env.STAGING_SUPABASE_PUBLISHABLE_KEY }))" \
+              | (cd apps/web && bunx wrangler secret bulk --env staging)
 
             {
               echo "## Cloudflare Staging Deploy Summary"
@@ -129,8 +130,8 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
-            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+            (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+            (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
             {
               echo "## Cloudflare Staging Deploy Summary"
@@ -142,7 +143,7 @@ jobs:
               echo "Tambahkan di **Settings -> Secrets and variables -> Actions**:"
               echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) memakai template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai route/custom domain."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare target."
-              echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`) — diinjeksikan ke **web Worker** (dan API \`SUPABASE_URL\` JWKS) via \`wrangler secret put\`, **bukan** \`VITE_SUPABASE_*\`."
+              echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`) — diinjeksikan ke **web Worker** (dan API \`SUPABASE_URL\` JWKS) via \`wrangler secret bulk\`, **bukan** sebagai build var Vite."
               echo "4. *(Opsional)* \`STAGING_MIGRATE_DATABASE_URL\` (wajib jika \`ENABLE_DB_MIGRATE=true\`) dan Variable \`STAGING_VITE_API_URL\`."
             } >> "$GITHUB_STEP_SUMMARY"
           fi

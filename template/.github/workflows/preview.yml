@@ -38,7 +38,7 @@ jobs:
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
-          # Prefer same-origin /api; optional preview override only. NEVER bake VITE_SUPABASE_*.
+          # Prefer same-origin /api; optional preview override only. Never bake client-side Supabase keys.
           VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || '/api' }}
         run: bun run build
 
@@ -66,11 +66,11 @@ jobs:
               echo "Uploading ${pkg_label} staging preview version (${ALIAS})..."
               set +e
               local output
-              output=$(bun --cwd "${pkg_dir}" wrangler versions upload \
+              output=$( (cd "${pkg_dir}" && bunx wrangler versions upload \
                 --env staging \
                 --preview-alias "${ALIAS}" \
                 --tag "${ALIAS}" \
-                --message "Preview PR #${PR_NUMBER}" 2>&1)
+                --message "Preview PR #${PR_NUMBER}") 2>&1)
               local status=$?
               set -e
               echo "${output}"
@@ -90,8 +90,8 @@ jobs:
 
             if [ "${NEEDS_INITIAL_DEPLOY}" = "true" ]; then
               echo "Staging Worker(s) have not been deployed once yet; falling back to --env staging --dry-run."
-              bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-              bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+              (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+              (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
               {
                 echo "- **Mode**: Initial-Deploy Dry-Run Fallback (\`wrangler deploy --env staging --dry-run\`)"
@@ -109,8 +109,8 @@ jobs:
           else
             echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
 
-            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+            (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+            (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
             {
               echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --dry-run\`)"
