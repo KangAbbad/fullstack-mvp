@@ -102,7 +102,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(cookieParse, /'demo_laundry_org'/)
 
     const sessionFile = readFileSync(join(targetDir, 'apps/web/src/lib/session.ts'), 'utf8')
-    assert.match(sessionFile, /'demo-laundry\.auth\.session'/)
+    assert.match(sessionFile, /'demo_laundry\.auth\.session'/)
 
     const branch = execSync('git symbolic-ref --short HEAD', {
       cwd: targetDir,

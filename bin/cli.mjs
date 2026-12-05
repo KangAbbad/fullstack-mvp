@@ -2,6 +2,7 @@
 
 import { execSync, spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -22,6 +23,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const TEMPLATE_DIR = resolve(__dirname, '../template');
 const PLUGIN_DIR = resolve(__dirname, '../plugin');
+const CURSOR_PLUGIN_DIR = resolve(__dirname, '../plugin-cursor');
+const CURSOR_PLUGIN_NAME = 'fullstack-mvp-kit-cursor';
+const VALID_TARGETS = new Set(['antigravity', 'cursor', 'all']);
+const SYNC_KEEP_MARKER = 'fullstack-mvp:keep';
 const DEFAULT_SHADCN_PRESET = 'b3Z4MR346a';
 const REQUIRED_PLUGINS = [
   {
@@ -105,7 +110,9 @@ ${c.bold('Usage:')}
   bunx github:KangAbbad/fullstack-mvp [project-dir] [options]
   pnpm dlx github:KangAbbad/fullstack-mvp [project-dir] [options]
   npx github:KangAbbad/fullstack-mvp [project-dir] [options]
+  bunx github:KangAbbad/fullstack-mvp install-plugin [options]
   bunx github:KangAbbad/fullstack-mvp update-plugin [options]
+  bunx github:KangAbbad/fullstack-mvp sync-infra [target-dir] [--dry-run]
 
 ${c.bold('Options:')}
   --pm <bun|pnpm|npm>             Override package manager detection (default: auto-detected)
@@ -115,12 +122,22 @@ ${c.bold('Options:')}
   --no-global-mcp                 Skip registering project MCP servers in ~/.gemini/config/mcp_config.json
   -h, --help                      Show this help message and exit
 
-${c.bold('Plugin Update Subcommand:')}
-  update-plugin (alias: plugin update)
+${c.bold('Plugin Subcommands:')}
+  install-plugin | update-plugin (alias: plugin update)
+    --target <antigravity|cursor|all>  Editor to install/update (default: antigravity)
+                                  antigravity → plugin/ + antislop in ~/.gemini/config/plugins/
+                                  cursor      → plugin-cursor/ in ~/.cursor/plugins/local/${CURSOR_PLUGIN_NAME}
     --check                       Check installed vs latest GitHub version without modifying files
     --all                         Also check/update companion antislop plugin
     --force                       Reinstall even if installed version matches or exceeds remote
-    --ref <tag|branch>            Install fullstack-mvp-kit from a specific GitHub tag or branch
+    --ref <tag|branch>            Install fullstack-mvp-kit from a specific GitHub tag or branch (antigravity only)
+
+${c.bold('Infra Sync Subcommand:')}
+  sync-infra [target-dir]         Refresh scripts/setup-*.mjs, scripts/lint-*.mjs, .githooks/pre-commit and
+                                  .github/workflows/*.yml in an existing project from the bundled template,
+                                  preserving slug and package manager (apps/ and packages/ are never touched).
+    --dry-run                     Show a diff preview without writing files
+    Files containing the marker "${SYNC_KEEP_MARKER}" are skipped.
 
 ${c.bold('Examples:')}
   bunx github:KangAbbad/fullstack-mvp my-app
@@ -129,6 +146,9 @@ ${c.bold('Examples:')}
   bunx github:KangAbbad/fullstack-mvp update-plugin
   bunx github:KangAbbad/fullstack-mvp update-plugin --check --all
   bunx github:KangAbbad/fullstack-mvp update-plugin --ref v0.1.10-beta.2
+  bunx github:KangAbbad/fullstack-mvp install-plugin --target cursor
+  bunx github:KangAbbad/fullstack-mvp update-plugin --target all
+  bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app --dry-run
 `);
 }
 
@@ -140,11 +160,30 @@ function isValidGitRef(ref) {
 }
 
 function parseCliArgs(argv) {
+  if (argv[0] === 'sync-infra') {
+    let dir = '';
+    let dryRun = false;
+    let helpFlag = false;
+    for (const arg of argv.slice(1)) {
+      if (arg === '--help' || arg === '-h') helpFlag = true;
+      else if (arg === '--dry-run') dryRun = true;
+      else if (arg.startsWith('-')) {
+        console.error(c.red(`Error: Unknown option "${arg}" for sync-infra.`));
+        process.exit(1);
+      } else if (!dir) dir = arg.trim();
+    }
+    return { command: 'sync-infra', dir, dryRun, helpFlag };
+  }
+
+  const isInstallPlugin =
+    argv[0] === 'install-plugin' || (argv[0] === 'plugin' && argv[1] === 'install');
   const isUpdatePlugin =
     argv[0] === 'update-plugin' || (argv[0] === 'plugin' && argv[1] === 'update');
 
-  if (isUpdatePlugin) {
-    const subArgv = argv[0] === 'update-plugin' ? argv.slice(1) : argv.slice(2);
+  if (isUpdatePlugin || isInstallPlugin) {
+    const subArgv = argv[0] === 'install-plugin' || argv[0] === 'update-plugin' ? argv.slice(1) : argv.slice(2);
+    const cmdName = isInstallPlugin ? 'install-plugin' : 'update-plugin';
+    let target = 'antigravity';
     let checkOnly = false;
     let includeAll = false;
     let force = false;
@@ -155,6 +194,15 @@ function parseCliArgs(argv) {
       const arg = subArgv[i];
       if (arg === '--help' || arg === '-h') {
         helpFlag = true;
+      } else if (arg === '--target') {
+        const next = subArgv[++i];
+        if (!next || next.startsWith('-')) {
+          console.error(c.red('Error: Missing value for --target. Use antigravity, cursor, or all.'));
+          process.exit(1);
+        }
+        target = next.trim().toLowerCase();
+      } else if (arg.startsWith('--target=')) {
+        target = arg.slice('--target='.length).trim().toLowerCase();
       } else if (arg === '--check') {
         checkOnly = true;
       } else if (arg === '--all') {
@@ -171,7 +219,7 @@ function parseCliArgs(argv) {
       } else if (arg.startsWith('--ref=')) {
         ref = arg.slice('--ref='.length).trim();
       } else if (arg.startsWith('-')) {
-        console.error(c.red(`Error: Unknown option "${arg}" for update-plugin.`));
+        console.error(c.red(`Error: Unknown option "${arg}" for ${cmdName}.`));
         process.exit(1);
       }
     }
@@ -181,7 +229,21 @@ function parseCliArgs(argv) {
       process.exit(1);
     }
 
-    return { command: 'update-plugin', checkOnly, includeAll, force, ref, helpFlag };
+    if (!VALID_TARGETS.has(target)) {
+      console.error(c.red(`Error: Unsupported target "${target}". Use antigravity, cursor, or all.`));
+      process.exit(1);
+    }
+
+    return {
+      command: cmdName,
+      installOnly: isInstallPlugin,
+      target,
+      checkOnly,
+      includeAll,
+      force,
+      ref,
+      helpFlag,
+    };
   }
 
   let argDir = '';
@@ -436,31 +498,72 @@ function configurePackageManager(targetDir, slug, pm) {
 
   writeFileSync(rootPkgPath, `${JSON.stringify(rootPkg, null, 2)}\n`, 'utf8');
 
+  sweepPackageScripts(targetDir, pm);
+
   const workflowsDir = join(targetDir, '.github/workflows');
   if (existsSync(workflowsDir) && pm !== 'bun') {
     for (const file of readdirSync(workflowsDir)) {
       if (!file.endsWith('.yml')) continue;
       const wfPath = join(workflowsDir, file);
-      let wf = readFileSync(wfPath, 'utf8');
-      if (pm === 'pnpm') {
-        wf = wf.replace(
-          /      - name: Setup Bun\n        uses: oven-sh\/setup-bun@v2\n        with:\n          bun-version: [^\n]+\n\n      - name: Setup Node\.js\n        uses: actions\/setup-node@v6\n        with:\n          node-version-file: \.node-version/g,
-          `      - name: Setup pnpm\n        uses: pnpm/action-setup@v4\n\n      - name: Setup Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version-file: .node-version\n          cache: pnpm`,
-        );
-        wf = wf.replaceAll('bun install --frozen-lockfile', 'pnpm install --frozen-lockfile');
-        wf = wf.replaceAll('bun run ', 'pnpm run ');
-        wf = wf.replaceAll('bunx ', 'pnpm exec ');
-      } else if (pm === 'npm') {
-        wf = wf.replace(
-          /      - name: Setup Bun\n        uses: oven-sh\/setup-bun@v2\n        with:\n          bun-version: [^\n]+\n\n      - name: Setup Node\.js\n        uses: actions\/setup-node@v6\n        with:\n          node-version-file: \.node-version/g,
-          `      - name: Setup Node.js\n        uses: actions/setup-node@v6\n        with:\n          node-version-file: .node-version\n          cache: npm`,
-        );
-        wf = wf.replaceAll('bun install --frozen-lockfile', 'npm ci');
-        wf = wf.replaceAll('bun run ', 'npm run ');
-        wf = wf.replaceAll('bunx ', 'npx ');
-      }
-      writeFileSync(wfPath, wf, 'utf8');
+      writeFileSync(wfPath, rewriteWorkflowForPm(readFileSync(wfPath, 'utf8'), pm), 'utf8');
     }
+  }
+}
+
+function rewriteBunCommands(text, pm) {
+  const runner = pm === 'pnpm' ? 'pnpm exec ' : 'npx ';
+  const runCmd = pm === 'pnpm' ? 'pnpm run ' : 'npm run ';
+  const install = pm === 'pnpm' ? 'pnpm install --frozen-lockfile' : 'npm ci';
+  return text
+    .replace(/\bbun install --frozen-lockfile\b/g, install)
+    .replace(/\bbun install\b/g, pm === 'pnpm' ? 'pnpm install' : 'npm install')
+    .replace(/\bbun run /g, runCmd)
+    .replace(/\bbunx /g, runner)
+    .replace(/\bbun (?=scripts\/)/g, 'node ');
+}
+
+function rewriteWorkflowForPm(wf, pm) {
+  if (pm === 'bun') return wf;
+  const setupBun =
+    /^([ \t]*)- name: Setup Bun\r?\n\1  uses: oven-sh\/setup-bun@[^\r\n]+\r?\n(?:\1  with:\r?\n(?:\1    [^\r\n]*\r?\n)+)?(\r?\n)?/gm;
+  const replacement =
+    pm === 'pnpm'
+      ? (_m, indent) =>
+          `${indent}- name: Setup pnpm\n${indent}  uses: pnpm/action-setup@v4\n${indent}  with:\n${indent}    version: 10\n\n`
+      : () => '';
+  let out = wf.replace(setupBun, replacement);
+  out = out.replace(
+    /^([ \t]*)uses: actions\/setup-node@v\d+\r?\n\1with:\r?\n((?:\1  [^\r\n]*\r?\n)+)/gm,
+    (m, indent, body) => {
+      if (/^\s*cache:/m.test(body)) return m;
+      return `${m}${indent}  cache: ${pm}\n`;
+    },
+  );
+  out = rewriteBunCommands(out, pm);
+  return out;
+}
+
+function sweepPackageScripts(targetDir, pm) {
+  if (pm === 'bun') return;
+  const pkgPaths = [join(targetDir, 'package.json')];
+  for (const group of ['apps', 'packages']) {
+    const groupDir = join(targetDir, group);
+    if (!existsSync(groupDir)) continue;
+    for (const entry of readdirSync(groupDir)) {
+      const candidate = join(groupDir, entry, 'package.json');
+      if (existsSync(candidate)) pkgPaths.push(candidate);
+    }
+  }
+  for (const pkgPath of pkgPaths) {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    if (!pkg.scripts) continue;
+    let changed = false;
+    for (const [name, cmd] of Object.entries(pkg.scripts)) {
+      if (typeof cmd !== 'string' || !/\bbunx?\b/.test(cmd)) continue;
+      pkg.scripts[name] = rewriteBunCommands(cmd, pm);
+      changed = true;
+    }
+    if (changed) writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
   }
 }
 
@@ -471,37 +574,38 @@ function appendEnvBlock(filePath, block) {
   writeFileSync(filePath, `${current}${separator}${block.trim()}\n`, 'utf8');
 }
 
+function applyEnvValues(filePath, keys, values, header) {
+  if (!existsSync(filePath)) return;
+  let content = readFileSync(filePath, 'utf8');
+  const missing = [];
+  for (const key of keys) {
+    const re = new RegExp(`^([ \\t]*#?[ \\t]*)${key}=.*$`, 'gm');
+    content = content.replace(re, `$1${key}=${values[key]}`);
+    if (!new RegExp(`^[ \\t]*${key}=`, 'm').test(content)) missing.push(key);
+  }
+  if (missing.length > 0) {
+    const sep = content.endsWith('\n') ? '\n' : '\n\n';
+    content = `${content}${sep}${[header, ...missing.map((k) => `${k}=${values[k]}`)].join('\n')}\n`;
+  }
+  writeFileSync(filePath, content, 'utf8');
+}
+
 function configureStarterPreset(targetDir, locale, starterType) {
   const { appLocale, appTimezone } = LOCALE_PRESETS[locale];
 
-  appendEnvBlock(
-    join(targetDir, '.env.example'),
-    [
-      `# Locale & Timezone (preset: ${locale})`,
-      `VITE_APP_LOCALE=${appLocale}`,
-      `VITE_APP_TIMEZONE=${appTimezone}`,
-      `APP_LOCALE=${appLocale}`,
-      `APP_TIMEZONE=${appTimezone}`,
-    ].join('\n'),
-  );
-
-  appendEnvBlock(
-    join(targetDir, 'apps/web/.env.example'),
-    [
-      `# Locale & Timezone (preset: ${locale})`,
-      `VITE_APP_LOCALE=${appLocale}`,
-      `VITE_APP_TIMEZONE=${appTimezone}`,
-    ].join('\n'),
-  );
-
-  appendEnvBlock(
-    join(targetDir, 'apps/api/.env.example'),
-    [
-      `# Locale & Timezone (preset: ${locale})`,
-      `APP_LOCALE=${appLocale}`,
-      `APP_TIMEZONE=${appTimezone}`,
-    ].join('\n'),
-  );
+  const header = `# Locale & Timezone (preset: ${locale})`;
+  const plain = ['APP_LOCALE', 'APP_TIMEZONE'];
+  const vite = ['VITE_APP_LOCALE', 'VITE_APP_TIMEZONE'];
+  const values = {
+    APP_LOCALE: appLocale,
+    APP_TIMEZONE: appTimezone,
+    VITE_APP_LOCALE: appLocale,
+    VITE_APP_TIMEZONE: appTimezone,
+  };
+  applyEnvValues(join(targetDir, '.env.example'), [...vite, ...plain], values, header);
+  applyEnvValues(join(targetDir, 'apps/web/.env.example'), vite, values, header);
+  applyEnvValues(join(targetDir, 'apps/api/.env.example'), plain, values, header);
+  applyEnvValues(join(targetDir, 'apps/web/.dev.vars.example'), plain, values, header);
 
   const projectContextPath = join(targetDir, '.agents/rules/project-context.md');
   if (existsSync(projectContextPath)) {
@@ -648,6 +752,7 @@ function isSymlinkPath(targetPath) {
 function readPluginVersion(pluginDir) {
   const manifestCandidates = [
     join(pluginDir, '.antigravity-plugin', 'plugin.json'),
+    join(pluginDir, '.cursor-plugin', 'plugin.json'),
     join(pluginDir, 'plugin.json'),
     join(pluginDir, '.claude-plugin', 'plugin.json'),
   ];
@@ -830,9 +935,9 @@ function ensureRequiredAntigravityPlugins() {
   return results;
 }
 
-async function runUpdatePlugin({ checkOnly, includeAll, force, ref }) {
+async function runAntigravityPluginCommand({ installOnly, checkOnly, includeAll, force, ref }) {
   const pluginsDir = join(homedir(), '.gemini', 'config', 'plugins');
-  const targets = includeAll ? REQUIRED_PLUGINS : [REQUIRED_PLUGINS[0]];
+  const targets = includeAll || installOnly ? REQUIRED_PLUGINS : [REQUIRED_PLUGINS[0]];
   const ok = c.green('✓');
   let hasFailure = false;
 
@@ -942,9 +1047,261 @@ async function runUpdatePlugin({ checkOnly, includeAll, force, ref }) {
     }
   }
 
-  if (hasFailure) {
+  return !hasFailure;
+}
+
+function runCursorPluginCommand({ installOnly, checkOnly, force }) {
+  const cursorDestDir = join(homedir(), '.cursor', 'plugins', 'local', CURSOR_PLUGIN_NAME);
+  const ok = c.green('✓');
+
+  if (isSymlinkPath(cursorDestDir)) {
+    let target = '';
+    try {
+      target = readlinkSync(cursorDestDir);
+    } catch {
+      target = 'local directory';
+    }
+    console.log(
+      `${ok} ${c.bold(CURSOR_PLUGIN_NAME)} is symlinked locally (${c.dim(target)}). Run ${c.cyan('git pull')} in your repo instead.`,
+    );
+    return true;
+  }
+
+  const installed = existsSync(cursorDestDir);
+  const installedVersion = installed ? readPluginVersion(cursorDestDir) : null;
+  const bundledVersion = existsSync(CURSOR_PLUGIN_DIR)
+    ? readPluginVersion(CURSOR_PLUGIN_DIR)
+    : null;
+
+  if (checkOnly) {
+    if (!installed) {
+      console.log(
+        `${c.yellow('!')} ${c.bold(CURSOR_PLUGIN_NAME)} is not installed (bundled: ${bundledVersion ? `v${bundledVersion}` : 'unknown'}).`,
+      );
+      console.log(`  Run: ${c.cyan('bunx github:KangAbbad/fullstack-mvp install-plugin --target cursor')}`);
+    } else if (
+      installedVersion &&
+      bundledVersion &&
+      compareSemver(installedVersion, bundledVersion) === -1
+    ) {
+      console.log(
+        `${c.yellow('!')} ${c.bold(CURSOR_PLUGIN_NAME)} update available: v${installedVersion} → v${bundledVersion}`,
+      );
+      console.log(`  Run: ${c.cyan('bunx github:KangAbbad/fullstack-mvp update-plugin --target cursor')}`);
+    } else {
+      console.log(
+        `${ok} ${c.bold(CURSOR_PLUGIN_NAME)} is up to date (${installedVersion ? `v${installedVersion}` : 'installed'}).`,
+      );
+    }
+    return true;
+  }
+
+  if (!existsSync(CURSOR_PLUGIN_DIR)) {
+    console.error(
+      `${c.red('✗')} Bundled Cursor plugin directory not found at ${c.dim(CURSOR_PLUGIN_DIR)}.`,
+    );
+    return false;
+  }
+
+  if (installed && !force && installedVersion && bundledVersion) {
+    if (compareSemver(installedVersion, bundledVersion) >= 0) {
+      console.log(`${ok} ${c.bold(CURSOR_PLUGIN_NAME)} is already up to date (v${installedVersion}).`);
+      return true;
+    }
+  }
+
+  if (installed) {
+    rmSync(cursorDestDir, { recursive: true, force: true });
+  }
+  mkdirSync(dirname(cursorDestDir), { recursive: true });
+  cpSync(CURSOR_PLUGIN_DIR, cursorDestDir, { recursive: true });
+  const finalVersion = readPluginVersion(cursorDestDir) ?? bundledVersion;
+  const versionInfo = finalVersion ? ` (v${finalVersion})` : '';
+  const verb = installed && !installOnly ? 'Updated' : installed ? 'Reinstalled' : 'Installed';
+  console.log(`${ok} ${verb} Cursor plugin ${c.bold(CURSOR_PLUGIN_NAME)}${versionInfo} → ${c.dim(cursorDestDir)}`);
+  return true;
+}
+
+async function runPluginCommand(opts) {
+  let ok = true;
+  if (opts.target === 'antigravity' || opts.target === 'all') {
+    const agyOk = await runAntigravityPluginCommand(opts);
+    if (!agyOk) ok = false;
+  }
+  if (opts.target === 'cursor' || opts.target === 'all') {
+    const cursorOk = runCursorPluginCommand(opts);
+    if (!cursorOk) ok = false;
+  }
+  if (!ok) {
     process.exit(1);
   }
+}
+
+function detectProjectPm(targetDir, rootPkg) {
+  if (typeof rootPkg.packageManager === 'string') {
+    if (rootPkg.packageManager.startsWith('bun@')) return 'bun';
+    if (rootPkg.packageManager.startsWith('pnpm@')) return 'pnpm';
+    if (rootPkg.packageManager.startsWith('npm@')) return 'npm';
+  }
+  if (existsSync(join(targetDir, 'pnpm-workspace.yaml')) || existsSync(join(targetDir, 'pnpm-lock.yaml'))) {
+    return 'pnpm';
+  }
+  if (existsSync(join(targetDir, 'bun.lock')) || existsSync(join(targetDir, 'bun.lockb'))) {
+    return 'bun';
+  }
+  if (existsSync(join(targetDir, 'package-lock.json'))) {
+    return 'npm';
+  }
+  const devScript = typeof rootPkg.scripts?.dev === 'string' ? rootPkg.scripts.dev : '';
+  if (devScript.startsWith('pnpm ')) return 'pnpm';
+  if (devScript.startsWith('concurrently ') || devScript.includes('npm run ')) return 'npm';
+  return 'bun';
+}
+
+function collectInfraFiles() {
+  const relPaths = [];
+  const scriptsDir = join(TEMPLATE_DIR, 'scripts');
+  if (existsSync(scriptsDir)) {
+    for (const file of readdirSync(scriptsDir)) {
+      if ((file.startsWith('setup-') || file.startsWith('lint-')) && file.endsWith('.mjs')) {
+        relPaths.push(join('scripts', file));
+      }
+    }
+  }
+  const preCommit = join(TEMPLATE_DIR, '.githooks', 'pre-commit');
+  if (existsSync(preCommit)) {
+    relPaths.push(join('.githooks', 'pre-commit'));
+  }
+  const workflowsDir = join(TEMPLATE_DIR, '.github', 'workflows');
+  if (existsSync(workflowsDir)) {
+    for (const file of readdirSync(workflowsDir)) {
+      if (file.endsWith('.yml')) {
+        relPaths.push(join('.github', 'workflows', file));
+      }
+    }
+  }
+  return relPaths.sort();
+}
+
+function formatLineDiffPreview(oldText, newText, maxLines = 12) {
+  const oldLines = oldText.split('\n');
+  const newLines = newText.split('\n');
+  const out = [];
+  const limit = Math.max(oldLines.length, newLines.length);
+  for (let i = 0; i < limit && out.length < maxLines; i += 1) {
+    if (oldLines[i] !== newLines[i]) {
+      if (oldLines[i] !== undefined) out.push(`    ${c.red(`- ${oldLines[i]}`)}`);
+      if (newLines[i] !== undefined) out.push(`    ${c.green(`+ ${newLines[i]}`)}`);
+    }
+  }
+  if (out.length >= maxLines) {
+    out.push(`    ${c.dim('... (truncated)')}`);
+  }
+  return out;
+}
+
+function runSyncInfra({ dir, dryRun }) {
+  const targetDir = resolve(process.cwd(), dir || '.');
+  const rootPkgPath = join(targetDir, 'package.json');
+  if (!existsSync(targetDir) || !existsSync(rootPkgPath)) {
+    console.error(c.red(`Error: Target directory "${targetDir}" does not contain a package.json.`));
+    process.exit(1);
+  }
+
+  let rootPkg;
+  try {
+    rootPkg = JSON.parse(readFileSync(rootPkgPath, 'utf8'));
+  } catch {
+    console.error(c.red(`Error: Could not parse ${rootPkgPath}.`));
+    process.exit(1);
+  }
+
+  const slug = toSlug(typeof rootPkg.name === 'string' ? rootPkg.name : '') || toSlug(basename(targetDir));
+  if (!slug) {
+    console.error(c.red('Error: Could not determine project slug from package.json or directory name.'));
+    process.exit(1);
+  }
+  const projectName = toTitleCase(slug);
+  const pm = detectProjectPm(targetDir, rootPkg);
+  const replacements = [
+    ['starter-app', slug],
+    ['starter_app', slug.replaceAll('-', '_')],
+    ['__PROJECT_NAME__', projectName],
+    ['**PROJECT_NAME**', projectName],
+    ['@starter/', `@${slug}/`],
+    ['@starter\\/', `@${slug}\\/`],
+    ['__PACKAGE_MANAGER__', pm],
+  ];
+
+  console.log('');
+  console.log(c.boldCyan('fullstack-mvp sync-infra'));
+  console.log(
+    `${c.cyan('→')} Target: ${c.bold(targetDir)} ${c.dim(`(slug: ${slug}, pm: ${pm}${dryRun ? ', dry-run' : ''})`)}`,
+  );
+  console.log('');
+
+  const infraFiles = collectInfraFiles();
+  const counts = { created: 0, updated: 0, unchanged: 0, skipped: 0 };
+
+  for (const rel of infraFiles) {
+    const srcPath = join(TEMPLATE_DIR, rel);
+    const destPath = join(targetDir, rel);
+
+    let nextContent = readFileSync(srcPath, 'utf8');
+    for (const [needle, value] of replacements) {
+      if (nextContent.includes(needle)) {
+        nextContent = nextContent.split(needle).join(value);
+      }
+    }
+    if (rel.startsWith(join('.github', 'workflows')) && pm !== 'bun') {
+      nextContent = rewriteWorkflowForPm(nextContent, pm);
+    }
+
+    const exists = existsSync(destPath);
+    const currentContent = exists ? readFileSync(destPath, 'utf8') : '';
+
+    if (exists && currentContent.includes(SYNC_KEEP_MARKER)) {
+      counts.skipped += 1;
+      console.log(`  ${c.yellow('skip')}      ${rel} ${c.dim(`(${SYNC_KEEP_MARKER})`)}`);
+      continue;
+    }
+
+    if (exists && currentContent === nextContent) {
+      counts.unchanged += 1;
+      continue;
+    }
+
+    if (exists) {
+      counts.updated += 1;
+      console.log(`  ${c.cyan('update')}    ${rel}`);
+      if (dryRun) {
+        for (const line of formatLineDiffPreview(currentContent, nextContent)) {
+          console.log(line);
+        }
+      }
+    } else {
+      counts.created += 1;
+      console.log(`  ${c.green('create')}    ${rel}`);
+    }
+
+    if (!dryRun) {
+      mkdirSync(dirname(destPath), { recursive: true });
+      writeFileSync(destPath, nextContent, 'utf8');
+      if (rel === join('.githooks', 'pre-commit')) {
+        try {
+          chmodSync(destPath, 0o755);
+        } catch {
+          // Ignore chmod errors on non-POSIX filesystems
+        }
+      }
+    }
+  }
+
+  console.log('');
+  console.log(
+    `${c.green('✓')} Sync ${dryRun ? 'preview' : 'complete'}: ${counts.created} created, ${counts.updated} updated, ${counts.unchanged} unchanged, ${counts.skipped} skipped${dryRun ? ' (dry-run — no files written)' : ''}.`,
+  );
+  console.log('');
 }
 
 async function main() {
@@ -953,8 +1310,12 @@ async function main() {
     printHelp();
     process.exit(0);
   }
-  if (parsed.command === 'update-plugin') {
-    await runUpdatePlugin(parsed);
+  if (parsed.command === 'install-plugin' || parsed.command === 'update-plugin') {
+    await runPluginCommand(parsed);
+    return;
+  }
+  if (parsed.command === 'sync-infra') {
+    runSyncInfra(parsed);
     return;
   }
 
@@ -1071,6 +1432,8 @@ async function main() {
     replacePlaceholders(targetDir, [
       ['starter-app', slug],
       ['starter_app', slug.replaceAll('-', '_')],
+      ['starter_access', `${slug.replaceAll('-', '_')}_access`],
+      ['starter_refresh', `${slug.replaceAll('-', '_')}_refresh`],
       ['__PROJECT_NAME__', projectName],
       ['**PROJECT_NAME**', projectName],
       ['@starter/', `@${slug}/`],
@@ -1206,11 +1569,28 @@ async function main() {
       console.log(`${c.dim('- Skipped dependency installation (STARTER_SKIP_INSTALL=1)')}`);
     }
 
+    // Remove legacy setup before the initial commit so it is not tracked.
+    const legacySetupPath = join(targetDir, 'scripts/setup.mjs');
+    if (existsSync(legacySetupPath)) {
+      rmSync(legacySetupPath, { force: true });
+    }
+
     try {
-      execSync('git init -b staging', { cwd: targetDir, stdio: 'ignore' });
-      console.log(`${ok} Initialized git repository ${c.dim('(branch: staging)')}`);
+      const git = (args) => execSync(`git ${args}`, { cwd: targetDir, stdio: 'ignore' });
+      git('init -b main');
+      git('add -A');
+      const hasIdentity = spawnSync('git', ['config', 'user.email'], { cwd: targetDir }).stdout
+        ?.toString()
+        .trim();
+      const identity = hasIdentity
+        ? ''
+        : '-c user.name="fullstack-mvp" -c user.email="fullstack-mvp@users.noreply.github.com" ';
+      git(`${identity}commit --no-verify -q -m "chore: initial scaffold from fullstack-mvp"`);
+      git('branch staging');
+      git('checkout -q staging');
+      console.log(`${ok} Initialized git repository ${c.dim('(branches: main, staging; checked out: staging)')}`);
     } catch {
-      console.log(`${c.dim('- Skipped git init (git not available)')}`);
+      console.log(`${c.dim('- Skipped git init (git not available or initial commit failed)')}`);
     }
 
     const legacySetup = join(targetDir, 'scripts/setup.mjs');
