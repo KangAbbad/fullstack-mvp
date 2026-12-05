@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "cloudflare-starter-app": {
+      "serverUrl": "https://mcp.cloudflare.com/mcp"
+    },
+    "supabase-starter-app-stg": {
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=<STAGING_PROJECT_REF>"
+    },
+    "supabase-starter-app-prod": {
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=<PRODUCTION_PROJECT_REF>&read_only=true"
+    }
+  }
+}

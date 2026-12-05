@@ -2,9 +2,9 @@ import { z } from 'zod/v4-mini'
 import { profileStore } from '../stores/profile'
 import { sessionStore } from '../stores/session'
 
-export const sessionStorageKey = 'starter-app.auth.session'
-export const meSnapshotStorageKey = 'starter-app.auth.me.snapshot'
-export const dashboardSnapshotStorageKey = 'starter-app.dashboard.snapshot'
+export const sessionStorageKey = 'starter_app.auth.session'
+export const meSnapshotStorageKey = 'starter_app.auth.me.snapshot'
+export const dashboardSnapshotStorageKey = 'starter_app.dashboard.snapshot'
 
 /** Non-secret session metadata only — access/refresh tokens stay in HttpOnly BFF cookies. */
 export const ClientSessionDTOSchema = z.object({
