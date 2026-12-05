@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.19-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.18-beta.2...v0.1.19-beta.2) (2026-12-05)
+
+
+### Features
+
+* retrospective systemic hardening Wave 1 (Tasks 01-05) ([#159](https://github.com/KangAbbad/fullstack-mvp/issues/159)) ([b5015cf](https://github.com/KangAbbad/fullstack-mvp/commit/b5015cf9fc2f51314897a4e6da883c99bb727313)), closes [#148](https://github.com/KangAbbad/fullstack-mvp/issues/148)
+* **wave-2:** runtime RLS, BFF auth, setup scripts, template workflows, and Antigravity plugin alignment ([#161](https://github.com/KangAbbad/fullstack-mvp/issues/161)) ([8405443](https://github.com/KangAbbad/fullstack-mvp/commit/8405443ea0a8a4551cef6ec15a63d31b9c899a3d)), closes [#154](https://github.com/KangAbbad/fullstack-mvp/issues/154)
+* **wave-3:** isolated Cursor plugin bundle, CLI sync-infra & PM parity, web polish, and swarm ask_question ([#162](https://github.com/KangAbbad/fullstack-mvp/issues/162)) ([6925393](https://github.com/KangAbbad/fullstack-mvp/commit/6925393b37161885f0e564351440ba21160e485e)), closes [#160](https://github.com/KangAbbad/fullstack-mvp/issues/160)
+
 ## [0.1.18-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.17-beta.2...v0.1.18-beta.2) (2026-12-03)
 
 
