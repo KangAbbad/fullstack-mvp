@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -13,7 +13,15 @@ describe('plugin.json integrity', () => {
     assert.ok(existsSync(manifestPath), 'plugin.json must exist')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
 
-    for (const field of ['name', 'displayName', 'version', 'description', 'logo', 'license', 'repository']) {
+    for (const field of [
+      'name',
+      'displayName',
+      'version',
+      'description',
+      'logo',
+      'license',
+      'repository',
+    ]) {
       assert.equal(typeof manifest[field], 'string', `plugin.json.${field} must be a string`)
       assert.ok(manifest[field].trim().length > 0, `plugin.json.${field} must be non-empty`)
     }
@@ -22,11 +30,11 @@ describe('plugin.json integrity', () => {
     assert.match(
       manifest.version,
       /^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/i,
-      'plugin.json.version must follow SemVer'
+      'plugin.json.version must follow SemVer',
     )
     assert.ok(
       Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length > 0,
-      'plugin.json.suggestedPrompts must be a non-empty array'
+      'plugin.json.suggestedPrompts must be a non-empty array',
     )
   })
 
@@ -61,7 +69,7 @@ describe('plugin.json integrity', () => {
     assert.deepEqual(
       unknownKeys,
       [],
-      `plugin.json contains unrecognized top-level keys: ${unknownKeys.join(', ')}`
+      `plugin.json contains unrecognized top-level keys: ${unknownKeys.join(', ')}`,
     )
     assert.equal(manifest.$schema, 'https://antigravity.google/schemas/v1/plugin.json')
   })
@@ -92,10 +100,13 @@ describe('hooks.json integrity', () => {
     }
 
     assert.ok(hooksConfig['update-notifier'], 'update-notifier entry must exist')
-    const sessionStart = hooksConfig['update-notifier'].SessionStart
-    assert.ok(Array.isArray(sessionStart) && sessionStart.length > 0, 'SessionStart must be non-empty')
+    const sessionStartHooks = hooksConfig['update-notifier'].SessionStart
+    assert.ok(
+      Array.isArray(sessionStartHooks) && sessionStartHooks.length > 0,
+      'SessionStart must be non-empty',
+    )
 
-    for (const hook of sessionStart) {
+    for (const hook of sessionStartHooks) {
       assert.equal(hook.type, 'command')
       assert.equal(typeof hook.command, 'string')
       const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
@@ -115,7 +126,7 @@ describe('rules/AGENTS.md constraints', () => {
     assert.ok(stats.size > 0, 'rules/AGENTS.md must not be empty')
     assert.ok(
       stats.size < AGENTS_MAX_BYTES,
-      `rules/AGENTS.md is ${stats.size} bytes, exceeding ${AGENTS_MAX_BYTES} bytes (24 KB)`
+      `rules/AGENTS.md is ${stats.size} bytes, exceeding ${AGENTS_MAX_BYTES} bytes (24 KB)`,
     )
   })
 
@@ -164,15 +175,115 @@ describe('skills/ frontmatter integrity', () => {
       assert.match(
         frontmatter,
         /^description:\s*\S+/m,
-        `skills/${dir}/SKILL.md missing frontmatter description`
+        `skills/${dir}/SKILL.md missing frontmatter description`,
       )
 
       const body = content.slice(fmMatch[0].length)
       const bodyBytes = Buffer.byteLength(body, 'utf8')
       assert.ok(
         bodyBytes <= 24000,
-        `skills/${dir}/SKILL.md body is ${bodyBytes} bytes, exceeding Antigravity's 24000-byte load limit`
+        `skills/${dir}/SKILL.md body is ${bodyBytes} bytes, exceeding Antigravity's 24000-byte load limit`,
       )
     })
   }
+})
+
+describe('plugin content & link integrity', () => {
+  const REPO_ROOT = resolve(ROOT, '..')
+
+  function walkFiles(dir) {
+    const out = []
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'tests') continue
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        out.push(...walkFiles(full))
+      } else if (entry.isFile() && /\.(md|json|mjs|js)$/i.test(entry.name)) {
+        out.push(full)
+      }
+    }
+    return out.sort()
+  }
+
+  it('contains zero VITE_SUPABASE_* instructions, zero action:"channel", and zero 13px contradictions', () => {
+    const pluginFiles = walkFiles(ROOT)
+    const viteSupabaseHits = []
+    const channelActionHits = []
+    const thirteenPxHits = []
+
+    for (const file of pluginFiles) {
+      const content = readFileSync(file, 'utf8')
+      const rel = file.slice(ROOT.length + 1)
+      if (/VITE_SUPABASE_/i.test(content)) viteSupabaseHits.push(rel)
+      if (/action\s*:\s*["']channel["']/i.test(content)) channelActionHits.push(rel)
+      if (/\b13px\b/i.test(content)) thirteenPxHits.push(rel)
+    }
+
+    assert.deepEqual(
+      viteSupabaseHits,
+      [],
+      `Found VITE_SUPABASE_* in plugin/: ${viteSupabaseHits.join(', ')}`,
+    )
+    assert.deepEqual(
+      channelActionHits,
+      [],
+      `Found action:"channel" in plugin/: ${channelActionHits.join(', ')}`,
+    )
+    assert.deepEqual(
+      thirteenPxHits,
+      [],
+      `Found 13px floor contradiction in plugin/: ${thirteenPxHits.join(', ')}`,
+    )
+  })
+
+  it('contains zero dead relative or root-slash markdown links across plugin/', () => {
+    const mdFiles = walkFiles(ROOT).filter((file) => file.endsWith('.md'))
+    const broken = []
+
+    for (const file of mdFiles) {
+      const rel = file.slice(ROOT.length + 1)
+      const lines = readFileSync(file, 'utf8').split(/\r?\n/)
+      let fence = null
+
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i]
+        const fenceMatch = line.match(/^\s*(```+|~~~+)/)
+        if (fenceMatch) {
+          const marker = fenceMatch[1][0]
+          if (!fence) fence = marker
+          else if (fence === marker) fence = null
+          continue
+        }
+        if (fence) continue
+
+        const stripped = line.replace(/`[^`]*`/g, '')
+        for (const match of stripped.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+          const rawTarget = match[1].trim()
+          const cleanTarget = rawTarget.split('#')[0].split('?')[0].trim()
+          if (
+            !cleanTarget ||
+            /^(https?:|mailto:|tel:|#)/i.test(cleanTarget) ||
+            cleanTarget.startsWith('//') ||
+            /[{}<>]|\bNNNN\b/.test(cleanTarget)
+          ) {
+            continue
+          }
+
+          if (cleanTarget.startsWith('/')) {
+            const targetPath = resolve(REPO_ROOT, cleanTarget.slice(1))
+            if (!existsSync(targetPath)) {
+              broken.push(`${rel}:${i + 1} -> ${rawTarget}`)
+            }
+          } else {
+            const targetPath = resolve(dirname(file), cleanTarget)
+            if (!existsSync(targetPath)) {
+              broken.push(`${rel}:${i + 1} -> ${rawTarget}`)
+            }
+          }
+        }
+      }
+    }
+
+    assert.deepEqual(broken, [], `Found broken links in plugin/: ${broken.join('; ')}`)
+  })
 })
