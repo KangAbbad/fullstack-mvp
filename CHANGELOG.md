@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.22-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.21-beta.2...v0.1.22-beta.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** support RELEASE_PLEASE_TOKEN in release and sync workflows ([#179](https://github.com/KangAbbad/fullstack-mvp/issues/179)) ([d17b662](https://github.com/KangAbbad/fullstack-mvp/commit/d17b6629555016f07cf58a16b1e2fed8536c4c78)), closes [#178](https://github.com/KangAbbad/fullstack-mvp/issues/178)
+
 ## [0.1.21-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.20-beta.2...v0.1.21-beta.2) (2026-12-05)
 
 
