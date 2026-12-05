@@ -318,13 +318,10 @@ describe('template/scripts/setup-infra.mjs', () => {
 
     const superSecret = 'SUPER_SECRET_DB_PASS_999'
     writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
-    writeFileSync(
-      join(dir, 'apps/web/.dev.vars'),
-      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
-    )
     const apiEnv = [
       'ENVIRONMENT=staging',
       'SUPABASE_URL=https://demo.supabase.co',
+      'SUPABASE_PUBLISHABLE_KEY=sb_publishable_123',
       `DATABASE_URL=postgresql://postgres.demo:${superSecret}@aws-0.pooler.supabase.com:5432/postgres`,
       `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:${superSecret}@aws-0.pooler.supabase.com:5432/postgres`,
     ].join('\n')
@@ -336,8 +333,8 @@ describe('template/scripts/setup-infra.mjs', () => {
     )
 
     const checks = inspectSetupState(dir)
-    // web/.env.local, web/.dev.vars, api/.dev.vars, api/.env.local, wrangler HYPERDRIVE
-    assert.equal(checks.length, 5)
+    // web/.env.local, api/.dev.vars, api/.env.local, wrangler HYPERDRIVE
+    assert.equal(checks.length, 4)
     assert.ok(checks.every((c) => c.status === 'ok'))
     assert.doesNotMatch(JSON.stringify(checks), new RegExp(superSecret))
 
@@ -374,13 +371,10 @@ describe('template/scripts/setup-infra.mjs', () => {
       mkdirSync(join(dir, 'apps/web'), { recursive: true })
       mkdirSync(join(dir, 'apps/api'), { recursive: true })
       writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
-      writeFileSync(
-        join(dir, 'apps/web/.dev.vars'),
-        'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
-      )
       const apiEnv = [
         'ENVIRONMENT=staging',
         'SUPABASE_URL=https://demo.supabase.co',
+        'SUPABASE_PUBLISHABLE_KEY=sb_publishable_123',
         `DATABASE_URL=postgresql://postgres.demo:${placeholderPass}@aws-1.pooler.supabase.com:5432/postgres`,
         `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:${placeholderPass}@aws-1.pooler.supabase.com:5432/postgres`,
       ].join('\n')
@@ -570,20 +564,13 @@ print(json.dumps({"rc": rc, "out": text}))
 
     writeFileSync(join(dir, 'apps/web/.env.example'), '# VITE_API_URL=http://localhost:3761\n')
     writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
-    writeFileSync(
-      join(dir, 'apps/web/.dev.vars.example'),
-      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_STG_SB_PUBLISHABLE_KEY\n',
-    )
-    writeFileSync(
-      join(dir, 'apps/web/.dev.vars'),
-      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
-    )
 
     writeFileSync(
       join(dir, 'apps/api/.env.example'),
       [
         'ENVIRONMENT=staging',
         'SUPABASE_URL=https://demo.supabase.co',
+        'SUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_STG_SB_PUBLISHABLE_KEY',
         'DATABASE_URL=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
         'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
         'CUSTOM_GATEWAY_TOKEN=REPLACE_WITH_GATEWAY_TOKEN',
@@ -594,6 +581,7 @@ print(json.dumps({"rc": rc, "out": text}))
     const baseApiVars = [
       'ENVIRONMENT=staging',
       'SUPABASE_URL=https://demo.supabase.co',
+      'SUPABASE_PUBLISHABLE_KEY=sb_publishable_123',
       'DATABASE_URL=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
       'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:secret123@aws-1.pooler.supabase.com:5432/postgres',
     ]

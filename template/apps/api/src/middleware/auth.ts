@@ -1,5 +1,6 @@
 import {
   BearerAuthorizationDTOSchema,
+  isAuthRoutePath,
   type MeResponseDTO,
   type RoleDTO,
 } from '@starter/shared/auth'
@@ -15,6 +16,15 @@ import {
   type PrincipalCacheOptions,
   type PrincipalLookup,
 } from '../auth/jwt'
+import { AUTH_NO_STORE_HEADERS } from '../auth/responses'
+import {
+  createAuthCookieContext,
+  readAccessTokenCookie,
+  readRefreshTokenCookie,
+} from '../auth/cookies'
+import { resolveAllowedWebOrigins } from '../auth/env'
+import { resolvePublicWebOrigin } from '../auth/csrf'
+import { resolveSessionAccessToken } from '../auth/refresh-lock'
 import { createDatabase } from '../db/client'
 import type { ApiEnv } from '../env'
 import { errorBody } from '../http/errors'
@@ -78,24 +88,69 @@ export function createEnvironmentAccessTokenVerifier(
   })
 }
 
+/**
+ * Cookie fallback for callers that reach the API through the `apps/web` same-origin proxy without
+ * an explicit `Authorization` header (ADR 0008). Reads the HttpOnly access/refresh cookies, runs
+ * the serialized auto-refresh when the access token is missing or near expiry, and returns the
+ * bearer token plus any new `Set-Cookie` values to attach to the response.
+ */
+async function resolveCookieBearer(
+  c: Context<ApiEnv>,
+): Promise<{ bearer: string | null; setCookies: string[] }> {
+  const request = c.req.raw
+  if (!readAccessTokenCookie(request) && !readRefreshTokenCookie(request)) {
+    return { bearer: null, setCookies: [] }
+  }
+
+  const webOrigin = resolvePublicWebOrigin(request, resolveAllowedWebOrigins(c.env?.WEB_ORIGIN))
+  const ctx = createAuthCookieContext(request, webOrigin)
+  const resolved = await resolveSessionAccessToken(ctx, { bindings: c.env })
+  return {
+    bearer: resolved.accessToken ? `Bearer ${resolved.accessToken}` : null,
+    setCookies: ctx.jar,
+  }
+}
+
 export function captureAuthorization(
   verifyAccessToken?: VerifyAccessToken,
   options?: { lookupPrincipal?: PrincipalLookup },
 ): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    c.set('authorization', c.req.header('Authorization') ?? null)
+    let authorization = c.req.header('Authorization') ?? null
+    let setCookies: string[] = []
+
+    // Explicit Bearer wins. `/auth/*` handlers manage their own cookies and refresh.
+    if (!authorization && c.req.method !== 'OPTIONS' && !isAuthRoutePath(c.req.path)) {
+      const fromCookies = await resolveCookieBearer(c)
+      setCookies = fromCookies.setCookies
+      if (fromCookies.bearer) {
+        authorization = fromCookies.bearer
+        // Downstream resource handlers read `Authorization` from the request.
+        const headers = new Headers(c.req.raw.headers)
+        headers.set('Authorization', authorization)
+        c.req.raw = new Request(c.req.raw, { headers })
+      }
+    }
+
+    c.set('authorization', authorization)
     c.set(
       'verifyAccessToken',
       verifyAccessToken ?? createEnvironmentAccessTokenVerifier(c, options),
     )
     await next()
+
+    if (setCookies.length > 0) {
+      for (const cookie of setCookies) c.header('Set-Cookie', cookie, { append: true })
+      c.header('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control'])
+      c.header('Pragma', AUTH_NO_STORE_HEADERS.Pragma)
+    }
   }
 }
 
 export function requirePrincipal(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
     const messages = messagesOf(c)
-    const header = c.req.header('Authorization')
+    const header = c.req.header('Authorization') ?? c.get('authorization')
     if (!header) {
       return c.json(errorBody('unauthorized', messages.api.unauthorized), 401)
     }

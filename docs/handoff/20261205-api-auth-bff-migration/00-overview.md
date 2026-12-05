@@ -24,18 +24,18 @@
 
 ### Wave 1 (Start Immediately in Parallel)
 
-- [ ] [01-adr-and-auth-contracts.md](./01-adr-and-auth-contracts.md) - Tulis ADR `0008-api-worker-auth-bff.md` di template dan selaraskan kontrak `packages/shared/src/auth.ts`
-- [ ] [02-plugin-standards-update.md](./02-plugin-standards-update.md) - Perbarui skill `plugin/` dan `plugin-cursor/` agar standar Auth BFF menunjuk ke `apps/api`
+- [x] [01-adr-and-auth-contracts.md](./01-adr-and-auth-contracts.md) - Tulis ADR `0008-api-worker-auth-bff.md` di template dan selaraskan kontrak `packages/shared/src/auth.ts`
+- [x] [02-plugin-standards-update.md](./02-plugin-standards-update.md) - Perbarui skill `plugin/` dan `plugin-cursor/` agar standar Auth BFF menunjuk ke `apps/api`
 
 ### Wave 2 (After Wave 1)
 
-- [ ] [03-template-api-auth-bff.md](./03-template-api-auth-bff.md) - Pindahkan Auth BFF dan route `/auth/*` ke `template/apps/api` (Depends on: `01`)
-- [ ] [04-template-web-thin-proxy-and-ssr.md](./04-template-web-thin-proxy-and-ssr.md) - Sederhanakan `template/apps/web` menjadi UI + SSR + same-origin proxy `Cookie`/`Set-Cookie` (Depends on: `01`)
-- [ ] [05-template-infra-env-and-workflows.md](./05-template-infra-env-and-workflows.md) - Perbarui `.env.example`, `wrangler.jsonc`, `deploy*.yml`, `setup-infra.mjs`, docs, dan test CLI/infra (Depends on: `01`, `02`)
+- [x] [03-template-api-auth-bff.md](./03-template-api-auth-bff.md) - Pindahkan Auth BFF dan route `/auth/*` ke `template/apps/api` (Depends on: `01`)
+- [x] [04-template-web-thin-proxy-and-ssr.md](./04-template-web-thin-proxy-and-ssr.md) - Sederhanakan `template/apps/web` menjadi UI + SSR + same-origin proxy `Cookie`/`Set-Cookie` (Depends on: `01`)
+- [x] [05-template-infra-env-and-workflows.md](./05-template-infra-env-and-workflows.md) - Perbarui `.env.example`, `wrangler.jsonc`, `deploy*.yml`, `setup-infra.mjs`, docs, dan test CLI/infra (Depends on: `01`, `02`)
 
 ### Wave 3 (After Wave 2)
 
-- [ ] [06-e2e-verification-and-gate.md](./06-e2e-verification-and-gate.md) - Jalankan seluruh quality gate `fullstack-mvp` (`lint:docs`, `test:docs`, `test:cli`, `test:plugin`, `test:template`) (Depends on: `03`, `04`, `05`)
+- [x] [06-e2e-verification-and-gate.md](./06-e2e-verification-and-gate.md) - Jalankan seluruh quality gate `fullstack-mvp` (`lint:docs`, `test:docs`, `test:cli`, `test:plugin`, `test:template`) (Depends on: `03`, `04`, `05`)
 
 ## Cross-Task Conflict & Semantic Audit
 

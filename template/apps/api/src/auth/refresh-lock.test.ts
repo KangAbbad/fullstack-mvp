@@ -1,6 +1,7 @@
 import { getMessages } from '@starter/shared/i18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AuthRestClient } from './auth-rest'
+import { createAuthCookieContext, type AuthCookieContext } from './cookies'
 import type { AuthServerEnv } from './env'
 import {
   ACCESS_NEAR_EXPIRY_SKEW_SEC,
@@ -8,7 +9,7 @@ import {
   isAccessTokenNearExpiry,
   refreshSessionSerialized,
   resetRefreshLockForTests,
-  resolveProxyAccessToken,
+  resolveSessionAccessToken,
 } from './refresh-lock'
 
 function encodeJwtPayload(payload: Record<string, unknown>): string {
@@ -17,6 +18,10 @@ function encodeJwtPayload(payload: Record<string, unknown>): string {
     typeof btoa === 'function' ? btoa(json) : Buffer.from(json, 'utf-8').toString('base64')
   const segment = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
   return `hdr.${segment}.sig`
+}
+
+function ctxFor(url: string, init?: RequestInit): AuthCookieContext {
+  return createAuthCookieContext(new Request(url, init))
 }
 
 afterEach(() => {
@@ -50,7 +55,7 @@ describe('refreshSessionSerialized', () => {
     }
 
     const refreshGrant = vi.fn(async () => ({ ok: true as const, data: tokens }))
-    const applyCookies = vi.fn((_tokens, _request: Request) => ({
+    const applyCookies = vi.fn((_tokens, _ctx: AuthCookieContext) => ({
       security: { secure: false },
       expiresAt: 2_000_000,
       accessMaxAge: 86_400,
@@ -66,10 +71,10 @@ describe('refreshSessionSerialized', () => {
       publishableKey: 'sb_publishable_test',
     })
 
-    const request1 = new Request('http://localhost:3760/api/me', {
+    const request1 = ctxFor('http://localhost:3760/api/me', {
       headers: { cookie: 'starter_app_refresh=refresh-shared' },
     })
-    const request2 = new Request('http://localhost:3760/api/members', {
+    const request2 = ctxFor('http://localhost:3760/api/members', {
       headers: { cookie: 'starter_app_refresh=refresh-shared' },
     })
 
@@ -101,7 +106,7 @@ describe('refreshSessionSerialized', () => {
     }
 
     clockMs += REFRESH_REUSE_CACHE_TTL_MS
-    const request3 = new Request('http://localhost:3760/api/me', {
+    const request3 = ctxFor('http://localhost:3760/api/me', {
       headers: { cookie: 'starter_app_refresh=refresh-shared' },
     })
     await refreshSessionSerialized(request3, {
@@ -127,7 +132,7 @@ describe('refreshSessionSerialized', () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
       return { ok: true as const, data: tokens }
     })
-    const applyCookies = vi.fn((_tokens, _request: Request) => ({
+    const applyCookies = vi.fn((_tokens, _ctx: AuthCookieContext) => ({
       security: { secure: false },
       expiresAt: 2_000_000,
       accessMaxAge: 86_400,
@@ -143,10 +148,10 @@ describe('refreshSessionSerialized', () => {
       publishableKey: 'sb_publishable_test',
     })
 
-    const reqA = new Request('http://localhost:3760/api/me', {
+    const reqA = ctxFor('http://localhost:3760/api/me', {
       headers: { cookie: 'starter_app_refresh=refresh-concurrent' },
     })
-    const reqB = new Request('http://localhost:3760/api/members', {
+    const reqB = ctxFor('http://localhost:3760/api/members', {
       headers: { cookie: 'starter_app_refresh=refresh-concurrent' },
     })
 
@@ -165,7 +170,7 @@ describe('refreshSessionSerialized', () => {
   })
 
   it('returns localized 401 when no refresh cookie is present', async () => {
-    const result = await refreshSessionSerialized(new Request('http://localhost:3760/api/me'))
+    const result = await refreshSessionSerialized(ctxFor('http://localhost:3760/api/me'))
     expect(result).toEqual({
       ok: false,
       status: 401,
@@ -189,7 +194,7 @@ describe('refreshSessionSerialized', () => {
     })
 
     const result = await refreshSessionSerialized(
-      new Request('http://localhost:3760/api/me', {
+      ctxFor('http://localhost:3760/api/me', {
         headers: { cookie: 'starter_app_refresh=refresh-rate-limited' },
       }),
       { getEnv, createClient },
@@ -203,15 +208,15 @@ describe('refreshSessionSerialized', () => {
   })
 })
 
-describe('resolveProxyAccessToken', () => {
+describe('resolveSessionAccessToken', () => {
   it('returns a fresh starter_app_access cookie without refreshing', async () => {
     const now = Math.floor(Date.now() / 1000)
     const access = encodeJwtPayload({ exp: now + 3_600 })
-    const request = new Request('http://localhost:3760/api/me', {
+    const request = ctxFor('http://localhost:3760/api/me', {
       headers: { cookie: `starter_app_access=${access}` },
     })
 
-    const resolved = await resolveProxyAccessToken(request)
+    const resolved = await resolveSessionAccessToken(request)
     expect(resolved).toEqual({
       accessToken: access,
       didRefresh: false,
@@ -223,19 +228,19 @@ describe('resolveProxyAccessToken', () => {
     const now = Math.floor(Date.now() / 1000)
     const staleAccess = encodeJwtPayload({ exp: now + 10 })
     const rotatedAccess = encodeJwtPayload({ exp: now + 3_600 })
-    const applyCookies = vi.fn((_tokens: unknown, _request: Request) => ({
+    const applyCookies = vi.fn((_tokens: unknown, _ctx: AuthCookieContext) => ({
       security: { secure: false },
       expiresAt: now + 3_600,
       accessMaxAge: 3_600,
     }))
 
-    const request = new Request('http://localhost:3760/api/me', {
+    const request = ctxFor('http://localhost:3760/api/me', {
       headers: {
         cookie: `starter_app_access=${staleAccess}; starter_app_refresh=refresh-near-expiry`,
       },
     })
 
-    const resolved = await resolveProxyAccessToken(request, {
+    const resolved = await resolveSessionAccessToken(request, {
       getEnv: async () => ({
         supabaseUrl: 'https://auth.example',
         publishableKey: 'sb_publishable_test',
