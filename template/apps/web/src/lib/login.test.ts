@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   classifyLoginError,
   classifyThrown,
+  loginCallbackErrorMessage,
+  parseLoginCallbackError,
   loginCopy,
   loginFailureMessage,
   loginFieldErrors,
@@ -50,6 +52,30 @@ describe('login messages and classification', () => {
     expect(classifyLoginError({ message: 'Email not confirmed', status: 400 })).toBe('unknown')
     expect(classifyThrown(new TypeError('Failed to fetch'))).toBe('network')
     expect(classifyThrown(new LoginError('config'))).toBe('config')
+  })
+})
+
+describe('rate limit and validation kinds', () => {
+  it('maps 429 and Supabase rate-limit codes to rateLimit', () => {
+    expect(classifyLoginError({ status: 429 })).toBe('rateLimit')
+    for (const code of ['over_email_send_rate_limit', 'over_request_rate_limit', 'rate_limited']) {
+      expect(classifyLoginError({ code, status: 400 })).toBe('rateLimit')
+      expect(classifyLoginError({ message: code })).toBe('rateLimit')
+    }
+    expect(loginFailureMessage('rateLimit')).toBe(
+      'Terlalu banyak percobaan. Coba lagi beberapa saat lagi.',
+    )
+    expect(loginFailureMessage('validation')).toBe('Data yang dikirim tidak valid.')
+    expect(new LoginError('rateLimit').message).toBe(loginCopy.rateLimit)
+    expect(classifyThrown(new LoginError('validation'))).toBe('validation')
+  })
+
+  it('parses callback errors and renders localized copy', () => {
+    expect(parseLoginCallbackError('rate_limited')).toBe('rate_limited')
+    expect(parseLoginCallbackError('otp_expired')).toBe('otp_expired')
+    expect(parseLoginCallbackError('nope')).toBeUndefined()
+    expect(loginCallbackErrorMessage('rate_limited')).toBe(loginCopy.rateLimit)
+    expect(loginCallbackErrorMessage('pkce_missing')).toContain('Sesi masuk')
   })
 })
 

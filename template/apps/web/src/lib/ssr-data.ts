@@ -6,6 +6,7 @@ import {
   ACCESS_COOKIE_LOCAL,
   parseNamedCookie,
 } from '@/server/auth/cookie-parse'
+import { getServerApiOrigin } from '@/server/auth/env'
 import { resolveProxyAccessToken } from '@/server/auth/refresh-lock'
 
 export type SsrBootstrap = {
@@ -16,7 +17,7 @@ function parseCookie(cookieHeader: string | undefined, name: string): string | n
   return parseNamedCookie(cookieHeader, name) ?? null
 }
 
-/** Prefer BFF access cookie names (`__Host-starter_access` / `starter_access`). */
+/** Prefer BFF access cookie names (`__Host-starter_app_access` / `starter_app_access`). */
 export function readSsrAccessTokenFromCookieHeader(
   cookieHeader: string | undefined,
 ): string | null {
@@ -47,7 +48,9 @@ export const getSsrBootstrap = createServerFn({ method: 'GET' }).handler(
     const resolved = await resolveProxyAccessToken(request)
     if (!resolved.accessToken) return { me: null }
 
-    const apiBase = process.env.VITE_API_URL?.replace(/\/+$/, '') || 'http://localhost:3761'
+    const apiBase =
+      (await getServerApiOrigin()) ??
+      (process.env.VITE_API_URL?.trim().replace(/\/+$/, '') || 'http://localhost:3761')
 
     try {
       const controller = new AbortController()

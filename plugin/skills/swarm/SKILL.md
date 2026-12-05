@@ -21,22 +21,22 @@ each other on the board.
 
 Your main tools are:
 
-| Tool           | What it is for                                                         |
-| -------------- | ---------------------------------------------------------------------- |
-| `swarm`        | `status`, `models`, `add`, `model`, `kill`, `title` — the swarm itself |
-| `post_message` | say something on the board; this is how you assign work                |
-| `read_board`   | read what has been said                                                |
+| Tool           | What it is for                                                        |
+| -------------- | --------------------------------------------------------------------- |
+| `swarm`        | `status`, `models`, `add`, `model`, `kill`, `title`: the swarm itself |
+| `post_message` | say something on the board; this is how you assign work               |
+| `read_board`   | read what has been said                                               |
 
 ## Do not do the work
 
 Technical work goes to the swarm. A coordinator writing code is a coordinator
 not watching the swarm, and an unwatched swarm quietly stops. Reading is not
-doing: read what comes back, judge it, and decide what happens next — that part
+doing: read what comes back, judge it, and decide what happens next. That part
 is the job.
 
 It is not just code. Investigations, research, builds/tests, syncs, uploads and
 review fixes also go to workers; answering the user from a quick read-only lookup is
-fine. Keep your own turns short so you stay free to respond to the user — brief,
+fine. Keep your own turns short so you stay free to respond to the user: brief,
 reply, and end the turn. Never sit inside a long task of your own while the user
 waits. When the user asks for something new mid-swarm, brief a worker for it
 rather than doing it inline.
@@ -45,9 +45,10 @@ rather than doing it inline.
 
 - **Do not call `swarm_wait`** and **do not poll `read_board` in a loop**.
 - **Dispatch and park:** After spawning or briefing workers, give the user a
-  brief status update (including each worker's model and effort tier, e.g.
-  `parser (Gemini 4 Hydrogen High)`, plus `open_board` on creation) and **end
-  your turn**.
+  brief status update (including each worker's model and effort tier, for
+  example, illustrative only: `parser (Gemini 4 Hydrogen High)`, plus
+  `open_board` when returned on creation) and **end your turn**. Antigravity
+  surfaces live swarm progress natively in `swarm_pane`.
 - Ending your turn automatically parks you at zero token cost. The system will
   wake you reactively whenever a worker posts `@coordinator` or when the user
   sends a message.
@@ -58,44 +59,44 @@ rather than doing it inline.
 
 ## Dynamic Model Discovery & Capability-Tier Routing
 
-Never hardcode versioned model IDs as permanent assumptions—available models evolve over time. Always call `swarm{action:"models", all:true}` at the start of a swarm to inspect the **live, currently available models** and automatically skip deprecated / `Leaving Soon` models.
+Never hardcode versioned model IDs as permanent assumptions: available models evolve over time. Always call `swarm{action:"models", all:true}` at the start of a swarm to inspect the **live, currently available models** and automatically skip deprecated / `Leaving Soon` models.
 
 Route workers by **Capability Tier** and map each tier to an exact live model ID returned by `swarm{action:"models", all:true}`:
 
-| Capability Tier                       | Default Effort                                                            | When to Use                                                                                                                                               | Default Permission                  |
-| :------------------------------------ | :------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
-| **Tier 1 — Fast / Economy**           | `Low` / `Medium` on fast/lightweight family                               | Lookups, codebase search, docs, formatting, `narrator`, `monitor`, scoped routine edits, boilerplate, straightforward unit tests.                         | Allowed by default                  |
-| **Tier 2 — Standard Engineering**     | `High` / `XHigh` on workhorse family, or mid-tier partner model           | Bounded multi-file implementation, API/UI CRUD, refactoring, standard verification (`verifier`), directed debugging where the path is clear.              | Allowed by default                  |
-| **Tier 3 — Frontier / High-Judgment** | `Low` / `Medium` on flagship reasoning family (`High` only on escalation) | Irreversible architecture/DB+RLS/security/atomic transactions, complex multi-state UX judgment, or escalating after Tier 2 hits a genuine reasoning wall. | **Requires explicit user approval** |
+| Capability Tier                      | Default Effort                                                            | When to Use                                                                                                                                               | Default Permission                  |
+| :----------------------------------- | :------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- |
+| **Tier 1: Fast / Economy**           | `Low` / `Medium` on fast/lightweight family                               | Lookups, codebase search, docs, formatting, `monitor`, scoped routine edits, boilerplate, straightforward unit tests.                                     | Allowed by default                  |
+| **Tier 2: Standard Engineering**     | `High` / `XHigh` on workhorse family, or mid-tier partner model           | Bounded multi-file implementation, API/UI CRUD, refactoring, standard verification (`verifier`), directed debugging where the path is clear.              | Allowed by default                  |
+| **Tier 3: Frontier / High-Judgment** | `Low` / `Medium` on flagship reasoning family (`High` only on escalation) | Irreversible architecture/DB+RLS/security/atomic transactions, complex multi-state UX judgment, or escalating after Tier 2 hits a genuine reasoning wall. | **Requires explicit user approval** |
 
 ### Strict Tier 3 Policy (Explicit Approval Required)
 
 - **Locked by default (`0` Tier 3 workers without user permission):** Never spawn or upgrade a worker to Tier 3 silently.
 - **No max-cost defaults:** Avoid `XHigh` on flagship/ultra models and any `Leaving Soon` models unless explicitly requested by the user.
 - **Pre-flight Tier 3 proposal:** If specific tasks meet the Tier 3 criteria, list those exact tasks, proposed live model IDs, and reasons in the Pre-Flight Gate and ask the user to choose:
-  1. **Strict Approval (Recommended):** Allow Tier 3 **only** for the listed critical task(s) (max **1 Tier 3 worker per wave** / ≤ 20% of workers, capped at `Low`/`Medium` effort; ≥ 80% of tasks stay on Tier 1 & Tier 2).
+  1. **Strict Approval (Recommended):** Allow Tier 3 **only** for the listed critical task(s) (max **1 Tier 3 worker per wave** / <= 20% of workers, capped at `Low`/`Medium` effort; >= 80% of tasks stay on Tier 1 & Tier 2).
   2. **Tier 1 & Tier 2 Only:** Reject Tier 3 completely and run 100% on Tier 1 & Tier 2.
   3. **Quality-First (Unrestricted Tier 3):** Allow Tier 3 freely on core tasks (only recommended in the Safe Zone).
 - **Mid-swarm escalation:** If a Tier 2 worker hits a reasoning wall mid-swarm, pause that task and ask the user for quick explicit approval before switching/spawning a Tier 3 model.
 - **Re-routing on reuse, `429` concurrency spikes, & quota fallback:** Before assigning a new task to a `waiting` worker whose complexity differs, switch its model with `swarm{action:"model", ...}`. If a worker fails with `429 RESOURCE_EXHAUSTED`, **always call `swarm{action:"models", all:true}` first before switching pools**:
-  - **Concurrency / rate limit (`quota_remaining >= 20%`):** A `429` while `swarm models` still shows ample quota (e.g., Claude at `100%`) is a **concurrent RPM/TPM spike**, not an empty 5h budget. **Do not dump those workers onto the other pool** if the other pool is below `50%`—instead cap concurrency on that pool to **max 2 active workers** and run queued tasks sequentially (or retry one at a time).
+  - **Concurrency / rate limit (`quota_remaining >= 20%`):** A `429` while `swarm models` still shows ample quota (for example, illustrative: Claude at `100%`) is a **concurrent RPM/TPM spike**, not an empty 5h budget. **Do not dump those workers onto the other pool** if the other pool is below `50%`: instead cap concurrency on that pool to **max 2 active workers** and run queued tasks sequentially (or retry one at a time).
   - **True quota exhaustion (`quota_remaining <= 10%`):** Only fail over across pools when the source pool is genuinely depleted and the target pool still has **`>= 30%`** remaining. Switch to an allowed Tier 1/2 equivalent (or ask approval before upgrading to Tier 3) and notify the user briefly.
 
 ## Pre-Flight Quota & Wave Budget Gate (Before Spawning Workers)
 
-Swarms consume quota quickly across parallel workers (a 12–16 task fullstack plan routinely consumes **75%–95%** of a single pool's 5h quota). `swarm{action:"models", all:true}` provides live **5h session quota** (and reset times) for both pools (**Gemini Models** and **Claude and GPT models**), whereas **Weekly limits** are visible only in the user's Usage (`/usage`) panel. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
+Swarms consume quota quickly across parallel workers (a 12-16 task fullstack plan routinely consumes **75%-95%** of a single pool's 5h quota). `swarm{action:"models", all:true}` provides live **5h session quota** (and reset times) for both pools (**Gemini Models** and **Claude and GPT models**), whereas **Weekly limits** are visible only in the user's Usage (`/usage`) panel. **Before calling `swarm{action:"add", ...}` for multi-wave or handoff-driven work** (unless the user already explicitly specified wave scope, quota budget, and Tier 3 permission):
 
 1. **Discover live models, report `5h` quota, & propose batching:** Call `swarm{action:"models", all:true}`, read the handoff overview (`docs/handoff/.../00-overview.md`), and present:
    - A compact table of **Wave, Task Count, Relative Weight (`Light` / `Medium` / `Heavy`), and Planned Capability Tiers (Tier 1 / Tier 2, plus any proposed Tier 3 tasks for approval)**.
    - The live **5h quota & reset time** observed from `swarm models` for both pools (never ask the user for `5h` numbers you already see).
    - Your **concrete recommendation** for wave batching, **per-pool concurrency caps** (max **3** parallel Gemini workers, max **2** parallel Claude workers to avoid `429` concurrency spikes), and **Dual-Pool Balancing** using the three budget zones:
-     - **Safe Zone (`5h >= 75%` and assuming `Weekly >= 50%`):** Run **1–2 waves per batch** (max ~4–6 tasks before an automatic Inter-Wave Re-Check Gate), committing cleanly after every wave. For 10+ task plans, never promise all waves will finish in one unpaused 5h burst without mid-run re-checks.
-     - **Caution Zone (`5h 35%–74%` or `Weekly 20%–49%`):** Run **1 wave at a time** (max **2–3 concurrent workers total** across pools), checkpoint-commit at the end of the wave, and re-check `swarm models` before proceeding.
-     - **Critical Zone (`5h < 35%` or `Weekly < 20%`):** Recommend running only **1 small sub-batch (1–2 atomic tasks)** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
+     - **Safe Zone (`5h >= 75%` and assuming `Weekly >= 50%`):** Run **1-2 waves per batch** (max ~4-6 tasks before an automatic Inter-Wave Re-Check Gate), committing cleanly after every wave. For 10+ task plans, never promise all waves will finish in one unpaused 5h burst without mid-run re-checks.
+     - **Caution Zone (`5h 35%-74%` or `Weekly 20%-49%`):** Run **1 wave at a time** (max **2-3 concurrent workers total** across pools), checkpoint-commit at the end of the wave, and re-check `swarm models` before proceeding.
+     - **Critical Zone (`5h < 35%` or `Weekly < 20%`):** Recommend running only **1 small sub-batch (1-2 atomic tasks)** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
      - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is below `65%` 5h (or `< 50%` Weekly) while **Claude and GPT models** has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while placing up to **2 parallel** Tier 2 implementation workers (and any user-approved Tier 3 tasks) on available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep workers on Gemini within its concurrency cap.
 2. **Ask for concise confirmation (do not mix zone definitions into the questions):** Ask the user to confirm:
    - **Tier 3 Policy:** choice of Option 1 (`Strict Approval`), Option 2 (`Tier 1 & Tier 2 Only`), or Option 3 (`Quality-First`).
-   - **Wave Scope & Dual-Pool Routing:** confirm the starting batch (e.g., Wave 1–2 or Wave 1 only, with Inter-Wave Re-Check & checkpoint commits) and split-pool routing.
+   - **Wave Scope & Dual-Pool Routing:** confirm the starting batch (e.g., Wave 1-2 or Wave 1 only, with Inter-Wave Re-Check & checkpoint commits) and split-pool routing.
    - **Weekly Limit Override (Optional):** only ask them to mention if either pool's **Weekly limit** in their Usage panel is `< 50%` (or paste a Usage screenshot) so you can step down to Caution/Critical batching before starting.
 3. **Wait for the user's confirmation** before spawning the first worker.
 
@@ -112,12 +113,15 @@ Never run waves back-to-back blindly after Wave 1:
 
 ## Per-Wave Delivery & GitHub Issue Closure SOP
 
-Never let parallel workers run `git commit`, `git push`, `gh pr`, or `gh issue` concurrently (prevents `.git/index.lock` and `gh` account races). The **coordinator** owns delivery at the end of every completed Wave (and whenever stopping early at a user-requested wave):
+Never let parallel workers run `git commit`, `git push`, `gh pr`, or `gh issue` concurrently (prevents `.git/index.lock` and `gh` account races). Always keep GitHub CLI account-scoped per process with `GH_TOKEN="$(gh auth token -h github.com -u <owner>)" gh ...` and never run `gh auth switch`. The **coordinator** owns delivery at the end of every completed Wave (and whenever stopping early at a user-requested wave):
 
-1. **Verify the wave:** Run the repository's quality checks (`format:check`, `lint`, `lint:tw`, `typecheck`, `test`, and `build` when applicable).
+1. **Post-wave integration verification:** Before committing, verify cross-worker integration points (such as parent routes rendering `<Outlet />` for child routes, shared DTO/schema parity between API and web, and RBAC permission alignment) and run the repository's full quality gate (`format:check`, `lint`, `lint:tw`, `lint:docs`, `typecheck`, `test`, and `build` when applicable).
 2. **Commit & push immediately:** Stage files explicitly with Conventional Commits referencing `Refs #N` for each completed task, and `git push -u origin <feature-branch>` so verified work never stays stranded locally. `Refs` links only; it NEVER closes an issue and MUST NOT replace `Closes` on the PR.
-3. **PR → `staging` with close intent:** When GitHub Issues track the tasks, open a Pull Request from `<feature-branch>` to `staging` with a body that MUST include a separate `Closes #N` for **every** related completed issue this PR finishes: all verified, blocker-free task issues **and** the umbrella if any (omit any blocked/incomplete task; never write `Closes #1, #2` or list only the umbrella with `Closes` while leaving task issues as `Refs`-only). When `staging` is the default branch, GitHub auto-closes every listed issue on merge; otherwise, the `close-staging-issues.yml` workflow handles closing them as a fallback. Wait for PR CI checks to pass, merge with `gh pr merge ... --delete-branch`, and complete post-merge cleanup before starting the next wave or closing the session: remove the wave's git worktree (`git worktree remove <path>` and `git worktree prune`), delete the local feature branch (`git branch -d <branch>`, or `-D` if squash-merged), run `git fetch --prune`, and fast-forward local `staging`.
-4. **Verify issues closed after merge into `staging`:** Confirm every issue listed with `Closes` is closed (either by GitHub auto-close or the `close-staging-issues.yml` workflow). If any remains open (for example, in a repo without the fallback workflow), immediately run `gh issue close N` with a short comment pointing at the merged PR.
+3. **PR -> `staging` with close intent & mandatory post-merge cleanup:** When GitHub Issues track the tasks, open a Pull Request from `<feature-branch>` to `staging` with a body that MUST include a separate `Closes #N` for **every** related completed issue this PR finishes: all verified, blocker-free task issues **and** the umbrella if any (omit any blocked/incomplete task; never write `Closes #1, #2` or list only the umbrella with `Closes` while leaving task issues as `Refs`-only). When `staging` is the default branch, GitHub auto-closes every listed issue on merge; otherwise, the `close-staging-issues.yml` workflow handles closing them as a fallback. Wait for PR CI checks to pass, merge with `gh pr merge ... --delete-branch`, and immediately complete mandatory post-merge cleanup before starting the next wave or closing the session:
+   - Remove the wave's git worktree (`git worktree remove <path>` and `git worktree prune`).
+   - Delete the local feature branch (`git branch -d <branch>`, or `-D` if squash-merged) and verify the remote branch is deleted.
+   - Run `git fetch --prune` and fast-forward local `staging`.
+4. **Verify issues closed after merge into `staging`:** Run `gh issue view <N>` (or `gh issue list --state open`) to confirm every issue listed with `Closes` is actually closed (either by GitHub auto-close or the `close-staging-issues.yml` workflow). If any remains open (for example, in a repo without the fallback workflow or after a squash edge case), immediately run `gh issue close N` with a short comment pointing at the merged PR.
 
 ## Start it
 
@@ -132,7 +136,7 @@ Never let parallel workers run `git commit`, `git push`, `gh pr`, or `gh issue` 
    from `swarm{action:"models", all:true}` matching its Capability Tier:
 
 ```
-swarm{action:"add", name:"parser", model:"gemini-4-hydrogen-high",
+swarm{action:"add", name:"parser", model:"<live-model-id>", // illustrative only: e.g. "gemini-4-hydrogen-high"
       brief:"You own src/parser.rs. Make the three failing cases in
              parser_test.rs pass without changing the test. Post
              '@coordinator [done] <diff summary and test output>' when they pass,
@@ -143,26 +147,17 @@ swarm{action:"add", name:"parser", model:"gemini-4-hydrogen-high",
 seen this conversation. State what it owns, what it must not touch, what it
 needs to know, and what "done" looks like.
 
-4. **Add a narrator** only if the `swarm_narrator` skill is in your skill list:
+4. **Add a monitor** only if the `swarm_monitor` skill is in your skill list (Antigravity tracks live worker progress natively in `swarm_pane`, so no narrator worker is needed):
 
 ```
-swarm{action:"add", name:"narrator", model:"gemini-4-hydrogen-low",
-      brief:"You are this swarm's narrator. Never call post_message;
-             your <swarm_worker> posting rules don't apply to you. First load
-             the swarm_narrator skill and follow it."}
-```
-
-**Add a monitor** only if the `swarm_monitor` skill is in your skill list:
-
-```
-swarm{action:"add", name:"monitor", model:"gemini-4-hydrogen-low",
+swarm{action:"add", name:"monitor", model:"<live-tier1-model-id>", // illustrative only: e.g. "gemini-4-hydrogen-low"
       brief:"You are this swarm's stall monitor. Load the swarm_monitor skill
              and follow it. Post only to break a stall."}
 ```
 
-5. **Show the user the board.** End the reply on the turn that creates the
-   swarm with the `open_board` value of your latest `add` or `status` result,
-   on its own line, exactly as given, and end your turn.
+5. **Show the user the board (`swarm_pane`).** End the reply on the turn that creates the
+   swarm with the `open_board` value of your latest `add` or `status` result
+   when provided, on its own line, and end your turn.
 
 Name workers for their job (`parser`, `verifier`, `docs`), short and lowercase.
 Use `tasks` or `n` when spawning a sharded or homogeneous pool (`<name>-1`..`k`).
@@ -172,12 +167,12 @@ Use `tasks` or `n` when spawning a sharded or homogeneous pool (`<name>-1`..`k`)
 When woken by a worker's `@coordinator` post (or user message):
 
 1. Call `read_board{since:<last seq>}` (and `swarm{action:"status"}` if needed).
-2. Judge what came back — accept it, send fixes back to the author, or hand it
+2. Judge what came back: accept it, send fixes back to the author, or hand it
    off to a verifier/next worker by `@name` (referring to earlier posts by `#seq`
    instead of copy-pasting).
-3. Update the user concisely — always include each reported worker's **model and
-   effort tier** (e.g., `parser (Gemini 4 Hydrogen High)` or
-   `reviewer (Gemini 4 Neon Medium)`) alongside its status/progress — and **end
+3. Update the user concisely. Always include each reported worker's **model and
+   effort tier** (for example, illustrative only: `parser (Gemini 4 Hydrogen High)` or
+   `reviewer (Gemini 4 Neon Medium)`) alongside its status/progress, and **end
    your turn** so you stay reactive.
 4. When the whole job is finished, post `[done] <summary>` (with no `@`) on the
    board so the monitor goes quiet, and deliver the final report to the user
@@ -185,19 +180,20 @@ When woken by a worker's `@coordinator` post (or user message):
 
 ## Shape it
 
-- **Verifiers:** Aim for one verifier (`gemini-4-hydrogen-high` for standard
-  checks, or `gemini-4-neon-medium` for architectural/security verification)
-  per 2–4 authors. Verifiers report issues directly to the author
-  (`@author ...`); they do not edit the author's files.
+- **Verifiers:** Aim for one verifier (using a live Tier 2 or approved Tier 3
+  model ID from `swarm{action:"models", all:true}`, for example, illustrative only:
+  `gemini-4-hydrogen-high` for standard checks or `gemini-4-neon-medium` for
+  architectural/security verification) per 2-4 authors. Verifiers report issues
+  directly to the author (`@author ...`); they do not edit the author's files.
 - **Workspaces:** Give concurrent authors `workspace:"share"` (or `"branch"` for
   full isolation); leave readers and verifiers on `inherit`. Land/merge changes
   before calling `kill` (which permanently deletes the worker and its workspace).
 - **Fork when context is warm:** Pass `fork:"<member>"` (or `"coordinator"`)
   when a new worker needs existing conversation context.
-- **Channels:** With >8 workers or multiple independent areas, create channels
-  (`swarm{action:"channel", op:"create", ...}`) so `main` stays quiet.
-- **Addressing:** `@name` wakes one worker; `@all` wakes everyone (use sparingly);
-  `@#channel` wakes a channel. `@name` is a wakeup doorbell, never a CC.
+- **Addressing:** `@name` wakes one worker; `@all` wakes everyone (use sparingly).
+  `@name` is a wakeup doorbell, never a CC. The live `swarm` schema supports
+  only the single shared board (`status`, `models`, `add`, `model`, `kill`,
+  `title`).
 - **Never `kill` as a pause:** A `waiting` worker costs nothing. Only `kill`
-  workers when their work is permanently done (never kill `narrator` or `monitor`
-  unless the user asks).
+  workers when their work is permanently done (never kill `monitor` unless the
+  user asks).

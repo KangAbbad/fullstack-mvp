@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sessionStore } from '@/stores/session'
 import {
   applyPublicSession,
+  fetchOauthGoogleEnabled,
   requestPasswordReset,
   restoreSession,
   signIn,
@@ -177,5 +178,55 @@ describe('auth-client BFF transport', () => {
       }),
     ).toBeNull()
     expect(sessionStore.current.peek()).toBeNull()
+  })
+})
+
+describe('auth-client rate limit, context, and oauth flag', () => {
+  it('signIn maps 429 to rateLimit', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 429 }))
+    await expect(signIn('sari@example.com', 'password12')).rejects.toMatchObject({
+      kind: 'rateLimit',
+    })
+  })
+
+  it('signUp maps 400 to validation and 429 to rateLimit', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{}', { status: 400 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 429 }))
+    await expect(signUp('sari@example.com', 'password12')).rejects.toMatchObject({
+      kind: 'validation',
+    })
+    await expect(signUp('sari@example.com', 'password12')).rejects.toMatchObject({
+      kind: 'rateLimit',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('signIn keeps 400 as credentials', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 400 }))
+    await expect(signIn('sari@example.com', 'password12')).rejects.toMatchObject({
+      kind: 'credentials',
+    })
+  })
+
+  it('requestPasswordReset throws rateLimit on 429', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 429 }))
+    await expect(requestPasswordReset('sari@example.com')).rejects.toMatchObject({
+      kind: 'rateLimit',
+    })
+  })
+
+  it('fetchOauthGoogleEnabled is true only when the session reports it', async () => {
+    const base = { authenticated: false, email: null, expiresAt: null, organizationId: null }
+    const spy = vi.spyOn(globalThis, 'fetch')
+    spy.mockResolvedValueOnce(new Response(JSON.stringify(base), { status: 200 }))
+    expect(await fetchOauthGoogleEnabled()).toBe(false)
+    spy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...base, oauthGoogleEnabled: true }), { status: 200 }),
+    )
+    expect(await fetchOauthGoogleEnabled()).toBe(true)
+    spy.mockResolvedValueOnce(new Response('{}', { status: 500 }))
+    expect(await fetchOauthGoogleEnabled()).toBe(false)
   })
 })

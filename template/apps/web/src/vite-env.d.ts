@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string
+  /** UI locale for auth pages: `id` (default) or `en`. */
+  readonly VITE_APP_LOCALE?: string
 }
 
 interface ImportMeta {

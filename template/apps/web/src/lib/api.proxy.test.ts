@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { proxyToApi } from './api'
+import { proxyToApi, resolveProxyApiOrigin } from './api'
 import { readSsrAccessTokenFromCookieHeader } from './ssr-data'
-import { ACCESS_COOKIE_HOST, ACCESS_COOKIE_LOCAL } from '@/server/auth/cookie-parse'
+import {
+  ACCESS_COOKIE_HOST,
+  ACCESS_COOKIE_LOCAL,
+  REFRESH_COOKIE_LOCAL,
+} from '@/server/auth/cookie-parse'
+
+const originalEnv = { ...process.env }
 
 function encodeJwtPayload(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload)
@@ -10,6 +16,8 @@ function encodeJwtPayload(payload: Record<string, unknown>): string {
 }
 
 afterEach(() => {
+  process.env = { ...originalEnv }
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -30,7 +38,7 @@ describe('proxyToApi auth inject', () => {
     const incoming = new Request('https://web.example.com/api/me', {
       method: 'GET',
       headers: {
-        cookie: `starter_access=${access}; starter_refresh=secret-refresh`,
+        cookie: `${ACCESS_COOKIE_LOCAL}=${access}; ${REFRESH_COOKIE_LOCAL}=secret-refresh`,
         Authorization: 'Bearer client-should-not-win',
       },
     })
@@ -152,5 +160,44 @@ describe('SSR access cookie names', () => {
     expect(readSsrAccessTokenFromCookieHeader(`${ACCESS_COOKIE_HOST}=host-access`)).toBe(
       'host-access',
     )
+  })
+})
+
+describe('proxy API_ORIGIN resolution', () => {
+  it('prefers override then process.env.API_ORIGIN before localhost:3761 fallback', async () => {
+    delete process.env.API_ORIGIN
+    expect(await resolveProxyApiOrigin()).toBe('http://localhost:3761')
+
+    process.env.API_ORIGIN = 'http://127.0.0.1:4100/'
+    expect(await resolveProxyApiOrigin()).toBe('http://127.0.0.1:4100')
+
+    expect(await resolveProxyApiOrigin('https://api-override.example/')).toBe(
+      'https://api-override.example',
+    )
+  })
+
+  it('forwards HTTP fallback requests to process.env.API_ORIGIN when no service binding is present', async () => {
+    process.env.API_ORIGIN = 'http://127.0.0.1:4200/'
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+      const target =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      return Response.json({ target })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const res = await proxyToApi({
+      request: new Request('http://localhost:3760/api/health?verbose=1', { method: 'GET' }),
+      authHooks: {
+        resolveAccess: async () => ({
+          accessToken: null,
+          didRefresh: false,
+          refreshFailed: null,
+        }),
+      },
+    })
+
+    expect(res.status).toBe(200)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(await res.json()).toEqual({ target: 'http://127.0.0.1:4200/health?verbose=1' })
   })
 })

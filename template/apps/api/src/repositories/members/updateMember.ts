@@ -7,6 +7,7 @@ import {
   writeAuditLog,
   type DbExecutor,
 } from '../../db/repository-helpers'
+import { runAsOwner, withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { memberships, users, type CreateUserRowDTO } from '../../db/schema'
 import { buildAvatarFields, memberSnapshot, type AuditActor } from '../../db/types'
 import { isConstraintError, RepositoryError } from '../../http/errors'
@@ -37,19 +38,21 @@ export async function assertAnotherOwnerRemains({
 /** Updates a member's role, profile, and auth credentials while preserving at least one owner. */
 export async function updateMember({
   db,
+  principal,
   organizationId,
   memberId,
   input,
   actor,
 }: {
   db: Database
+  principal: RlsPrincipal
   organizationId: string
   memberId: string
   input: UpdateMemberRequestBodyDTO
   actor?: AuditActor | undefined
 }): Promise<MemberDTO | null> {
-  const actorUserId = actorUserIdOf({ actor })
-  return db.transaction(async (tx) => {
+  const actorUserId = actorUserIdOf({ actor, fallbackUserId: principal.userId })
+  return withRlsContext(db, principal, async (tx) => {
     const current = await tx.query.memberships.findFirst({
       where: and(eq(memberships.organizationId, organizationId), eq(memberships.id, memberId)),
       columns: {
@@ -80,27 +83,30 @@ export async function updateMember({
     const trimmedFullName = input.fullName !== undefined ? input.fullName.trim() : undefined
 
     if (normalizedEmail !== undefined) {
-      const duplicatePublic = await tx.query.users.findFirst({
-        where: and(
-          sql`lower(btrim(${users.email})) = ${normalizedEmail}`,
-          ne(users.id, current.userId),
-        ),
-        columns: { id: true },
-      })
-      if (duplicatePublic) {
-        throw new RepositoryError('conflict', 'Email sudah terdaftar')
-      }
+      // PRIVILEGED OWNER STEP: email uniqueness must see every account, not only org peers.
+      await runAsOwner(tx, async () => {
+        const duplicatePublic = await tx.query.users.findFirst({
+          where: and(
+            sql`lower(btrim(${users.email})) = ${normalizedEmail}`,
+            ne(users.id, current.userId),
+          ),
+          columns: { id: true },
+        })
+        if (duplicatePublic) {
+          throw new RepositoryError('conflict', 'Email sudah terdaftar')
+        }
 
-      const duplicateAuthRowList = await tx.execute(sql`
-        SELECT id
-        FROM auth.users
-        WHERE lower(btrim(email)) = ${normalizedEmail}
-          AND id <> ${current.userId}::uuid
-        LIMIT 1
-      `)
-      if (duplicateAuthRowList[0]) {
-        throw new RepositoryError('conflict', 'Email sudah terdaftar')
-      }
+        const duplicateAuthRowList = await tx.execute(sql`
+          SELECT id
+          FROM auth.users
+          WHERE lower(btrim(email)) = ${normalizedEmail}
+            AND id <> ${current.userId}::uuid
+          LIMIT 1
+        `)
+        if (duplicateAuthRowList[0]) {
+          throw new RepositoryError('conflict', 'Email sudah terdaftar')
+        }
+      })
     }
 
     try {
@@ -123,73 +129,76 @@ export async function updateMember({
 
       await tx.update(users).set(userUpdatePayload).where(eq(users.id, current.userId))
 
-      if (
-        normalizedEmail !== undefined ||
-        input.password !== undefined ||
-        trimmedFullName !== undefined
-      ) {
-        const fullAuthSchema = await hasFullAuthSchema(tx)
-        if (fullAuthSchema) {
-          const authSetList: SQL[] = [sql`updated_at = now()`]
-          if (normalizedEmail !== undefined) {
-            authSetList.push(
-              sql`email = ${normalizedEmail}, email_confirmed_at = COALESCE(email_confirmed_at, now())`,
-            )
-          }
-          if (input.password !== undefined) {
-            authSetList.push(
-              sql`encrypted_password = extensions.crypt(${input.password}, extensions.gen_salt('bf'))`,
-            )
-          }
-          if (trimmedFullName !== undefined) {
-            authSetList.push(
-              sql`raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', ${trimmedFullName}::text)`,
-            )
-          }
-          await tx.execute(
-            sql`UPDATE auth.users SET ${sql.join(authSetList, sql`, `)} WHERE id = ${current.userId}::uuid`,
-          )
-
-          if (normalizedEmail !== undefined) {
-            await tx.execute(sql`
-              UPDATE auth.identities
-              SET identity_data = identity_data || jsonb_build_object('email', ${normalizedEmail}::text),
-                  updated_at = now()
-              WHERE user_id = ${current.userId}::uuid
-                AND provider = 'email'
-            `)
-          }
-
-          if (input.password !== undefined) {
-            const sessionCheckRowList = await tx.execute(sql`
-              SELECT to_regclass('auth.sessions') IS NOT NULL AS has_sessions
-            `)
-            const hasSessions = Boolean(
-              (sessionCheckRowList[0] as { has_sessions?: boolean } | undefined)?.has_sessions,
-            )
-            if (hasSessions) {
-              await tx.execute(
-                sql`DELETE FROM auth.sessions WHERE user_id = ${current.userId}::uuid`,
+      // PRIVILEGED OWNER STEP: sync credentials and metadata into auth.users only.
+      await runAsOwner(tx, async () => {
+        if (
+          normalizedEmail !== undefined ||
+          input.password !== undefined ||
+          trimmedFullName !== undefined
+        ) {
+          const fullAuthSchema = await hasFullAuthSchema(tx)
+          if (fullAuthSchema) {
+            const authSetList: SQL[] = [sql`updated_at = now()`]
+            if (normalizedEmail !== undefined) {
+              authSetList.push(
+                sql`email = ${normalizedEmail}, email_confirmed_at = COALESCE(email_confirmed_at, now())`,
               )
             }
-          }
-        } else {
-          const authSetList: SQL[] = []
-          if (normalizedEmail !== undefined) {
-            authSetList.push(sql`email = ${normalizedEmail}`)
-          }
-          if (trimmedFullName !== undefined) {
-            authSetList.push(
-              sql`raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', ${trimmedFullName}::text)`,
-            )
-          }
-          if (authSetList.length > 0) {
+            if (input.password !== undefined) {
+              authSetList.push(
+                sql`encrypted_password = extensions.crypt(${input.password}, extensions.gen_salt('bf'))`,
+              )
+            }
+            if (trimmedFullName !== undefined) {
+              authSetList.push(
+                sql`raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', ${trimmedFullName}::text)`,
+              )
+            }
             await tx.execute(
               sql`UPDATE auth.users SET ${sql.join(authSetList, sql`, `)} WHERE id = ${current.userId}::uuid`,
             )
+
+            if (normalizedEmail !== undefined) {
+              await tx.execute(sql`
+                UPDATE auth.identities
+                SET identity_data = identity_data || jsonb_build_object('email', ${normalizedEmail}::text),
+                    updated_at = now()
+                WHERE user_id = ${current.userId}::uuid
+                  AND provider = 'email'
+              `)
+            }
+
+            if (input.password !== undefined) {
+              const sessionCheckRowList = await tx.execute(sql`
+                SELECT to_regclass('auth.sessions') IS NOT NULL AS has_sessions
+              `)
+              const hasSessions = Boolean(
+                (sessionCheckRowList[0] as { has_sessions?: boolean } | undefined)?.has_sessions,
+              )
+              if (hasSessions) {
+                await tx.execute(
+                  sql`DELETE FROM auth.sessions WHERE user_id = ${current.userId}::uuid`,
+                )
+              }
+            }
+          } else {
+            const authSetList: SQL[] = []
+            if (normalizedEmail !== undefined) {
+              authSetList.push(sql`email = ${normalizedEmail}`)
+            }
+            if (trimmedFullName !== undefined) {
+              authSetList.push(
+                sql`raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('full_name', ${trimmedFullName}::text)`,
+              )
+            }
+            if (authSetList.length > 0) {
+              await tx.execute(
+                sql`UPDATE auth.users SET ${sql.join(authSetList, sql`, `)} WHERE id = ${current.userId}::uuid`,
+              )
+            }
           }
         }
-      }
+      })
 
       const profile = await tx.query.users.findFirst({
         where: eq(users.id, current.userId),

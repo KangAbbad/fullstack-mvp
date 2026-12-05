@@ -382,7 +382,9 @@ describe('createDatabasePrincipalLookup', () => {
     avatarObjectKey?: string | null
     onQuery?: () => void
   }) {
-    return {
+    const mockDb = {
+      execute: async () => [],
+      transaction: async (callback: (tx: unknown) => Promise<unknown>) => callback(mockDb),
       query: {
         users: {
           findFirst: async () => {
@@ -418,7 +420,8 @@ describe('createDatabasePrincipalLookup', () => {
           },
         },
       },
-    } as unknown as Parameters<typeof createDatabasePrincipalLookup>[0]
+    }
+    return mockDb as unknown as Parameters<typeof createDatabasePrincipalLookup>[0]
   }
 
   it('loads user profile with organization membership list', async () => {

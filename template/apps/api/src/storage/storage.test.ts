@@ -261,7 +261,7 @@ describe('storage/r2', () => {
     expect(await storage.get(key)).toBeNull()
   })
 
-  it('wraps R2Bucket and resolves injected storage before RECEIPTS_BUCKET', async () => {
+  it('wraps R2Bucket and resolves injected storage before UPLOADS_BUCKET', async () => {
     const sample = new Uint8Array([1, 2, 3, 4])
     const put = vi.fn().mockResolvedValue({})
     const get = vi.fn().mockResolvedValue({
@@ -296,8 +296,8 @@ describe('storage/r2', () => {
     expect(del).toHaveBeenCalledWith(['org/txn/a.pdf'])
 
     const memory = createMemoryAttachmentStorage()
-    expect(resolveAttachmentStorage({ RECEIPTS_BUCKET: bucket }, memory)).toBe(memory)
-    expect(resolveAttachmentStorage({ RECEIPTS_BUCKET: bucket })).not.toBeNull()
+    expect(resolveAttachmentStorage({ UPLOADS_BUCKET: bucket }, memory)).toBe(memory)
+    expect(resolveAttachmentStorage({ UPLOADS_BUCKET: bucket })).not.toBeNull()
     expect(resolveAttachmentStorage({})).toBeNull()
   })
 })

@@ -17,7 +17,8 @@ import {
 } from '../auth/jwt'
 import { createDatabase } from '../db/client'
 import type { ApiEnv } from '../env'
-import { errorBody, formatZodError } from '../http/errors'
+import { errorBody } from '../http/errors'
+import { messagesOf } from '../http/messages'
 
 /**
  * Titik pasang verifikasi JWT. Bila custom verifier disediakan di `createApp`,
@@ -52,7 +53,7 @@ export function createEnvironmentAccessTokenVerifier(
 
   const cacheOptions: PrincipalCacheOptions = {
     cacheScope: derivePrincipalCacheScope({ jwksUrl, databaseUrl }),
-    bypassCache: c.req.path === '/me' || c.req.path === '/finance/me',
+    bypassCache: c.req.path === '/me',
   }
 
   const lookupPrincipal =
@@ -93,20 +94,21 @@ export function captureAuthorization(
 
 export function requirePrincipal(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
+    const messages = messagesOf(c)
     const header = c.req.header('Authorization')
     if (!header) {
-      return c.json(errorBody('unauthorized', 'Header Authorization wajib'), 401)
+      return c.json(errorBody('unauthorized', messages.api.unauthorized), 401)
     }
 
     const parsed = BearerAuthorizationDTOSchema.safeParse(header)
     if (!parsed.success) {
-      return c.json(errorBody('unauthorized', formatZodError(parsed.error)), 401)
+      return c.json(errorBody('unauthorized', messages.api.unauthorized), 401)
     }
 
     const token = parsed.data.replace(/^Bearer\s+/, '')
     const principal = await c.get('verifyAccessToken')(token)
     if (!principal) {
-      return c.json(errorBody('unauthorized', 'Token tidak sah'), 401)
+      return c.json(errorBody('unauthorized', messages.api.unauthorized), 401)
     }
 
     c.set('principal', principal)
@@ -116,9 +118,10 @@ export function requirePrincipal(): MiddlewareHandler<ApiEnv> {
 
 export function requireOrganizationMember(): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
+    const messages = messagesOf(c)
     const principal = c.get('principal')
     if (!principal) {
-      return c.json(errorBody('unauthorized', 'Token tidak sah'), 401)
+      return c.json(errorBody('unauthorized', messages.api.unauthorized), 401)
     }
 
     const organizationId = c.req.param('organizationId')
@@ -126,7 +129,7 @@ export function requireOrganizationMember(): MiddlewareHandler<ApiEnv> {
       (membershipEntry) => membershipEntry.organizationId === organizationId,
     )
     if (!membership) {
-      return c.json(errorBody('forbidden', 'Anda tidak memiliki akses ke organisasi ini'), 403)
+      return c.json(errorBody('forbidden', messages.rbac.notMember), 403)
     }
 
     c.set('organizationRole', membership.role)
@@ -138,7 +141,7 @@ export function requireOrganizationRole(
   allowedRoles: readonly RoleDTO[],
   options?: {
     readOnlyAllowed?: boolean
-    forbiddenMessage?: string
+    forbiddenMessage?: (messages: ReturnType<typeof messagesOf>) => string
   },
 ): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
@@ -152,7 +155,7 @@ export function requireOrganizationRole(
       return c.json(
         errorBody(
           'forbidden',
-          options?.forbiddenMessage ?? 'Anda tidak memiliki izin untuk aksi ini',
+          options?.forbiddenMessage?.(messagesOf(c)) ?? messagesOf(c).api.forbidden,
         ),
         403,
       )
@@ -165,14 +168,13 @@ export function requireOrganizationRole(
 export function requireWritableMember(): MiddlewareHandler<ApiEnv> {
   return requireOrganizationRole(['owner', 'admin'], {
     readOnlyAllowed: true,
-    forbiddenMessage: 'Peran viewer hanya dapat melihat data',
+    forbiddenMessage: (messages) => messages.rbac.adminRequired,
   })
 }
 
-export function requireOwnerWrite(): MiddlewareHandler<ApiEnv> {
+export function requireOwner(): MiddlewareHandler<ApiEnv> {
   return requireOrganizationRole(['owner'], {
-    readOnlyAllowed: true,
-    forbiddenMessage: 'Hanya owner yang dapat mengubah modal pemilik',
+    forbiddenMessage: (messages) => messages.rbac.ownerRequired,
   })
 }
 

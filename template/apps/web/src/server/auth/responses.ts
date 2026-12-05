@@ -29,3 +29,9 @@ export function redirectNoStore(location: string, status = 302): Response {
   headers.set('Location', location)
   return new Response(null, { status, headers })
 }
+
+export function rateLimitedNoStore(message: string, retryAfterSec: number): Response {
+  return jsonNoStore({ error: message }, 429, {
+    'Retry-After': String(retryAfterSec),
+  })
+}

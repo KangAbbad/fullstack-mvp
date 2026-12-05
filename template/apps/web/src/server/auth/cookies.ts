@@ -76,7 +76,11 @@ export function readPkceCookie(): PkceCookiePayload | null {
 export function setAccessTokenCookie(token: string, maxAgeSec: number, security: CookieSecurity) {
   const name = accessCookieName(security.secure)
   // Clear the other variant so local↔HTTPS switches do not leave stale cookies.
-  deleteCookie(security.secure ? ACCESS_COOKIE_LOCAL : ACCESS_COOKIE_HOST, baseCookieOptions(false))
+  // RFC 6265bis requires `__Host-*` deletions to always include `secure: true`.
+  deleteCookie(
+    security.secure ? ACCESS_COOKIE_LOCAL : ACCESS_COOKIE_HOST,
+    baseCookieOptions(!security.secure),
+  )
   setCookie(name, token, {
     ...baseCookieOptions(security.secure),
     maxAge: Math.max(0, Math.floor(maxAgeSec)),
@@ -87,7 +91,7 @@ export function setRefreshTokenCookie(token: string, security: CookieSecurity) {
   const name = refreshCookieName(security.secure)
   deleteCookie(
     security.secure ? REFRESH_COOKIE_LOCAL : REFRESH_COOKIE_HOST,
-    baseCookieOptions(false),
+    baseCookieOptions(!security.secure),
   )
   setCookie(name, token, {
     ...baseCookieOptions(security.secure),
@@ -104,30 +108,34 @@ export function setOrgCookie(organizationId: string, maxAgeSec: number, security
 
 export function setPkceCookie(payload: PkceCookiePayload, security: CookieSecurity) {
   const name = pkceCookieName(security.secure)
-  deleteCookie(security.secure ? PKCE_COOKIE_LOCAL : PKCE_COOKIE_HOST, baseCookieOptions(false))
+  deleteCookie(
+    security.secure ? PKCE_COOKIE_LOCAL : PKCE_COOKIE_HOST,
+    baseCookieOptions(!security.secure),
+  )
   setCookie(name, serializePkceCookiePayload(payload), {
     ...baseCookieOptions(security.secure),
     maxAge: PKCE_COOKIE_MAX_AGE_SEC,
   })
 }
 
-export function clearAuthCookies(security: CookieSecurity) {
-  const opts = baseCookieOptions(security.secure)
-  const insecureOpts = baseCookieOptions(false)
-  deleteCookie(ACCESS_COOKIE_HOST, opts)
-  deleteCookie(ACCESS_COOKIE_LOCAL, insecureOpts)
-  deleteCookie(REFRESH_COOKIE_HOST, opts)
-  deleteCookie(REFRESH_COOKIE_LOCAL, insecureOpts)
-  deleteCookie(PKCE_COOKIE_HOST, opts)
-  deleteCookie(PKCE_COOKIE_LOCAL, insecureOpts)
-  deleteCookie(ORG_COOKIE_NAME, opts)
-  deleteCookie(ORG_COOKIE_NAME, insecureOpts)
+export function clearAuthCookies(_security?: CookieSecurity) {
+  // RFC 6265bis: `__Host-*` cookies must always set `secure: true`, even on deletion.
+  const hostOpts = baseCookieOptions(true)
+  const localOpts = baseCookieOptions(false)
+  deleteCookie(ACCESS_COOKIE_HOST, hostOpts)
+  deleteCookie(ACCESS_COOKIE_LOCAL, localOpts)
+  deleteCookie(REFRESH_COOKIE_HOST, hostOpts)
+  deleteCookie(REFRESH_COOKIE_LOCAL, localOpts)
+  deleteCookie(PKCE_COOKIE_HOST, hostOpts)
+  deleteCookie(PKCE_COOKIE_LOCAL, localOpts)
+  deleteCookie(ORG_COOKIE_NAME, hostOpts)
+  deleteCookie(ORG_COOKIE_NAME, localOpts)
   // ADR 0002 `starter_app_session` / org bridge leftovers after BFF migration.
-  deleteCookie(LEGACY_SESSION_COOKIE_NAME, opts)
-  deleteCookie(LEGACY_SESSION_COOKIE_NAME, insecureOpts)
+  deleteCookie(LEGACY_SESSION_COOKIE_NAME, hostOpts)
+  deleteCookie(LEGACY_SESSION_COOKIE_NAME, localOpts)
 }
 
-export function clearPkceCookie(security: CookieSecurity) {
-  deleteCookie(PKCE_COOKIE_HOST, baseCookieOptions(security.secure))
+export function clearPkceCookie(_security?: CookieSecurity) {
+  deleteCookie(PKCE_COOKIE_HOST, baseCookieOptions(true))
   deleteCookie(PKCE_COOKIE_LOCAL, baseCookieOptions(false))
 }

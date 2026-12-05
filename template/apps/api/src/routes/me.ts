@@ -14,6 +14,7 @@ import { invalidatePrincipalCache } from '../auth/jwt'
 import { buildAvatarFields, type AppRepository, type UserAvatarRecord } from '../db/types'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
+import { messagesOf, repositoryErrorMessage, repositoryErrorStatus } from '../http/messages'
 import {
   createAvatarObjectKey,
   resolveAttachmentStorage,
@@ -26,8 +27,6 @@ import {
 } from '../storage/webp'
 import { actorFromContext } from './core'
 
-const AVATAR_MIME_ERROR = 'Format avatar harus JPEG, PNG, atau WebP'
-
 function isAllowedAvatarMimeType(value: string): boolean {
   return (ATTACHMENT_IMAGE_MIME_TYPES as readonly string[]).includes(value)
 }
@@ -35,11 +34,12 @@ function isAllowedAvatarMimeType(value: string): boolean {
 async function authenticatePrincipal(
   c: Context<ApiEnv>,
 ): Promise<{ ok: true; principal: MeResponseDTO } | { ok: false; response: Response }> {
+  const messages = messagesOf(c)
   const header = c.req.header('Authorization')
   if (!header) {
     return {
       ok: false,
-      response: c.json(errorBody('unauthorized', 'Header Authorization wajib'), 401),
+      response: c.json(errorBody('unauthorized', messages.api.unauthorized), 401),
     }
   }
 
@@ -47,7 +47,7 @@ async function authenticatePrincipal(
   if (!parsed.success) {
     return {
       ok: false,
-      response: c.json(errorBody('unauthorized', formatZodError(parsed.error)), 401),
+      response: c.json(errorBody('unauthorized', messages.api.unauthorized), 401),
     }
   }
 
@@ -56,7 +56,7 @@ async function authenticatePrincipal(
   if (!principal) {
     return {
       ok: false,
-      response: c.json(errorBody('unauthorized', 'Token tidak sah'), 401),
+      response: c.json(errorBody('unauthorized', messages.api.unauthorized), 401),
     }
   }
 
@@ -107,7 +107,10 @@ async function resolveMeContext(
   if (!repository) {
     return {
       ok: false,
-      response: c.json(errorBody('database_unavailable', 'DATABASE_URL belum diisi'), 503),
+      response: c.json(
+        errorBody('database_unavailable', messagesOf(c).api.databaseUnavailable),
+        503,
+      ),
     }
   }
 
@@ -115,7 +118,7 @@ async function resolveMeContext(
   if (options?.requireStorage && !storage) {
     return {
       ok: false,
-      response: c.json(errorBody('internal_error', 'Storage lampiran belum dikonfigurasi'), 503),
+      response: c.json(errorBody('internal_error', messagesOf(c).avatar.storageUnavailable), 503),
     }
   }
 
@@ -161,13 +164,44 @@ async function deleteAvatarObjectSafely({
 
 export const meRoutes = new Hono<ApiEnv>()
 
+/**
+ * First authenticated lookup of a user with zero memberships provisions a default personal
+ * organization with an `owner` membership, so new signups never hit a dead end.
+ */
+async function ensureOnboardedPrincipal(
+  c: Context<ApiEnv>,
+  principal: MeResponseDTO,
+): Promise<MeResponseDTO> {
+  if (principal.memberships.length > 0) return principal
+
+  const repository = c.var.repository
+  if (!repository) return principal
+
+  const created = await repository.ensureDefaultOrganization(
+    principal.user.id,
+    messagesOf(c).organization.defaultWorkspaceName,
+    actorFromContext(c),
+  )
+  if (!created) return principal
+
+  invalidatePrincipalCache(principal.user.id)
+  const onboarded: MeResponseDTO = {
+    ...principal,
+    memberships: [created.membership],
+    activeOrganizationId: principal.activeOrganizationId ?? created.activeOrganizationId,
+  }
+  c.set('principal', onboarded)
+  return onboarded
+}
+
 meRoutes.get(mePath, async (c) => {
   const auth = await authenticatePrincipal(c)
   if (!auth.ok) return auth.response
 
-  const body = MeResponseDTOSchema.safeParse(auth.principal)
+  const principal = await ensureOnboardedPrincipal(c, auth.principal)
+  const body = MeResponseDTOSchema.safeParse(principal)
   if (!body.success) {
-    return c.json(errorBody('internal_error', 'Respons API tidak sesuai kontrak'), 500)
+    return c.json(errorBody('internal_error', messagesOf(c).api.internal), 500)
   }
 
   return c.json(body.data)
@@ -181,12 +215,18 @@ meRoutes.patch(mePath, async (c) => {
   try {
     rawBody = await c.req.json()
   } catch {
-    return c.json(errorBody('validation_error', 'JSON tidak valid'), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).api.validation), 400)
   }
 
   const parsed = UpdateProfileRequestBodyDTOSchema.safeParse(rawBody)
   if (!parsed.success) {
-    return c.json(errorBody('validation_error', formatZodError(parsed.error)), 400)
+    return c.json(
+      errorBody(
+        'validation_error',
+        `${messagesOf(c).api.validation} ${formatZodError(parsed.error)}`,
+      ),
+      400,
+    )
   }
 
   const clearCustomAvatar = Boolean(parsed.data.avatarPreset)
@@ -203,13 +243,16 @@ meRoutes.patch(mePath, async (c) => {
     )
   } catch (error) {
     if (error instanceof RepositoryError) {
-      return c.json(errorBody(error.code, error.message), error.code === 'not_found' ? 404 : 409)
+      return c.json(
+        errorBody(error.code, repositoryErrorMessage(messagesOf(c), error)),
+        repositoryErrorStatus(error),
+      )
     }
     throw error
   }
 
   if (!updated) {
-    return c.json(errorBody('not_found', 'Pengguna tidak ditemukan'), 404)
+    return c.json(errorBody('not_found', messagesOf(c).api.notFound), 404)
   }
 
   if (clearCustomAvatar && updated.previousAvatarObjectKey) {
@@ -231,29 +274,29 @@ meRoutes.post(`${mePath}/avatar`, async (c) => {
   try {
     formBody = await c.req.parseBody()
   } catch {
-    return c.json(errorBody('validation_error', 'Payload multipart/form-data tidak valid'), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).api.validation), 400)
   }
 
   const uploaded = formBody.file
   if (!(uploaded instanceof File)) {
-    return c.json(errorBody('validation_error', 'File avatar wajib diisi'), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.fileRequired), 400)
   }
   if (uploaded.size === 0) {
-    return c.json(errorBody('validation_error', 'File avatar kosong'), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.fileEmpty), 400)
   }
   if (uploaded.size > AVATAR_MAX_BYTES) {
-    return c.json(errorBody('validation_error', 'Ukuran avatar melebihi 2 MB'), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.tooLarge), 400)
   }
 
   const declaredMime = uploaded.type.trim().toLowerCase()
   if (declaredMime.length > 0 && !isAllowedAvatarMimeType(declaredMime)) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.mimeType), 400)
   }
 
   const rawBytes = new Uint8Array(await uploaded.arrayBuffer())
   const detectedMime = detectAttachmentMimeType(rawBytes)
   if (!detectedMime || !isAllowedAvatarMimeType(detectedMime)) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.mimeType), 400)
   }
 
   const rawFileName = uploaded.name.trim().split(/[/\\]/).pop()?.slice(0, 180) ?? 'avatar'
@@ -267,13 +310,13 @@ meRoutes.post(`${mePath}/avatar`, async (c) => {
     })
   } catch (error) {
     if (error instanceof AttachmentValidationError) {
-      return c.json(errorBody('validation_error', error.message), 400)
+      return c.json(errorBody('validation_error', messagesOf(c).avatar.mimeType), 400)
     }
     throw error
   }
 
   if (prepared.mimeType !== 'image/webp' || prepared.sizeBytes > AVATAR_MAX_BYTES) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
+    return c.json(errorBody('validation_error', messagesOf(c).avatar.mimeType), 400)
   }
 
   const objectKey = createAvatarObjectKey({ userId: ctx.principal.user.id })
@@ -298,7 +341,7 @@ meRoutes.post(`${mePath}/avatar`, async (c) => {
 
   if (!updated) {
     await deleteAvatarObjectSafely({ storage: ctx.storage, key: objectKey })
-    return c.json(errorBody('not_found', 'Pengguna tidak ditemukan'), 404)
+    return c.json(errorBody('not_found', messagesOf(c).api.notFound), 404)
   }
 
   if (updated.previousAvatarObjectKey && updated.previousAvatarObjectKey !== objectKey) {
@@ -322,7 +365,7 @@ meRoutes.delete(`${mePath}/avatar`, async (c) => {
     actorFromContext(c),
   )
   if (!updated) {
-    return c.json(errorBody('not_found', 'Pengguna tidak ditemukan'), 404)
+    return c.json(errorBody('not_found', messagesOf(c).api.notFound), 404)
   }
 
   await deleteAvatarObjectSafely({
@@ -339,12 +382,12 @@ meRoutes.get(`${mePath}/avatar`, async (c) => {
 
   const record = await ctx.repository.getUserAvatar(ctx.principal.user.id)
   if (!record?.avatarObjectKey) {
-    return c.json(errorBody('not_found', 'Avatar tidak ditemukan'), 404)
+    return c.json(errorBody('not_found', messagesOf(c).api.notFound), 404)
   }
 
   const stored = await ctx.storage.get(record.avatarObjectKey)
   if (!stored) {
-    return c.json(errorBody('not_found', 'File avatar tidak ditemukan'), 404)
+    return c.json(errorBody('not_found', messagesOf(c).api.notFound), 404)
   }
 
   return new Response(stored.body, {

@@ -4,7 +4,7 @@ The system is a set of **roles**. Each role has a default value. Components are 
 
 **Recipes use tokens only.** Sizes, radii, colours, type and shadows come from variables; spacing comes from the 4px scale (`px-3.5`, `gap-1.5`). A literal px or hex in a recipe is a bug, because a remap can't reach it.
 
-Defaults: Radix **sand** as the neutral, Inter as the sans, a 13px base.
+Defaults: Radix **sand** as the neutral, Inter as the sans, a 14px minimum text floor.
 
 ## 1. The neutral scale (ink)
 
@@ -131,11 +131,12 @@ Implementation notes:
 
 /* Dark. Steps stay root; each surface redeclares the control outline, three steps above
    the control fill that sits on it. Repeat under prefers-color-scheme, as in the template. */
-:root[data-theme='dark'] .surface-panel {
-  --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-3 fill */
+:root[data-theme="dark"] .surface-panel {
+  --shadow-button:
+    0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-3 fill */
   --shadow-toggle: var(--shadow-button);
 }
-:root[data-theme='dark'] :is(.surface-raised, .surface-overlay) {
+:root[data-theme="dark"] :is(.surface-raised, .surface-overlay) {
   --shadow-button:
     0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-4 fill; a table takes .surface-raised */
   --shadow-toggle: var(--shadow-button);
@@ -230,7 +231,7 @@ Change `--radius-control` only, to match your icon set and typeface corners (4�
 
 **Faces.** One sans for every word of UI, titles included. One mono for machine values only (IDs, code, keys, terminal text). For a serif, rounded or brand heading face, or a non-Latin script, see "Non-default faces" in §12.
 
-**The weight rule.** Every UI weight renders at one weight: the one at which your sans reads solid at 13px (Inter: Medium, 500). `normal`, `medium` and `semibold` all draw at that weight, and bold is almost never used. Hierarchy comes from size and ink step, not weight. To pick the weight for another face, use the weight test in "Typeface fit" (§12).
+**The weight rule.** Every UI weight renders at one weight: the one at which your sans reads solid at 14px (Inter: Medium, 500). `normal`, `medium` and `semibold` all draw at that weight, and bold is almost never used. Hierarchy comes from size and ink step, not weight. To pick the weight for another face, use the weight test in "Typeface fit" (§12).
 
 **Line heights are absolute px**, so children inherit a px value rather than a ratio.
 
@@ -240,12 +241,12 @@ Change `--radius-control` only, to match your icon set and typeface corners (4�
 | Display figure                      | `--text-figure`  | 24/32                | 24/32                                           | 12                         | `tabular-nums`                                         |
 | Section title, in-column page title | `--text-section` | 20/28                | 20/28                                           | 12                         |                                                        |
 | Card, dialog, step title            | `--text-title`   | 16/24                | 16/24                                           | 12                         | `tabular-nums` for numbers                             |
-| Top-strip page title                | `--text-body`    | 13/20                |                                                 | 12                         | centred in the 52px strip                              |
-| Body, controls                      | `--text-body`    | 13/20                | 15/24                                           | 12 values, 11 descriptions | the workhorse                                          |
-| Descriptions, footnotes, pills      | `--text-body`    | 13/20                | 14/20                                           | 11                         | phone `mobile-small`, so what they explain still leads |
-| Meta                                | `--text-meta`    | 12/16                | 15/20 (or 14/20)                                | 10                         |                                                        |
-| Badge                               | `--text-meta`    | 12/20 in a 20px pill | 14 in a 22px pill                               | hue-11                     |                                                        |
-| Field text                          | `--text-field`   | 13/20                | 16 on any touch screen                          | 12                         | 16px stops iOS zooming                                 |
+| Top-strip page title                | `--text-body`    | 14/20                |                                                 | 12                         | centred in the 52px strip                              |
+| Body, controls                      | `--text-body`    | 14/20                | 15/24                                           | 12 values, 11 descriptions | the workhorse                                          |
+| Descriptions, footnotes, pills      | `--text-body`    | 14/20                | 14/20                                           | 11                         | phone `mobile-small`, so what they explain still leads |
+| Meta                                | `--text-meta`    | 14/20                | 15/20 (or 14/20)                                | 10                         | 14px floor across all screens                          |
+| Badge                               | `--text-meta`    | 14/20 in a 22px pill | 14 in a 22px pill                               | hue-11                     |                                                        |
+| Field text                          | `--text-field`   | 14/20                | 16 on any touch screen                          | 12                         | 16px stops iOS zooming                                 |
 
 **Tracking:** −0.01em on every button label, −0.02em on display titles, +0.02em on mono in inputs. Positive tracking otherwise only on tiny uppercase. These values suit a face as loosely spaced as Inter; see "Typeface fit" for other faces.
 
@@ -329,7 +330,7 @@ Define each curve once.
 The type scale was tuned for Inter. Fit another face in four steps.
 
 1. **Size.** `font-size-adjust: 0.546` on `:root` (Inter's x-height divided by its em) makes any face match Inter's apparent size at the default px values. It is inherited, so it covers the mono too. Where it isn't available, multiply every size in the type table by `0.546 / (your sxHeight / unitsPerEm)` and round to 0.5px. Keep line heights on the 4px grid, and raise a line height by one 4px step if ascender plus descender is over 1.2em. If sizes scale by a factor f, scale the column widths in [layout-and-hierarchy.md](layout-and-hierarchy.md) by f too.
-2. **Weight.** Render the same 13px string in Inter 500 and in your face at 400, 500 and 600. Pick the weight with the closest ink coverage; ties go lighter. On a variable font, pick between 450 and 550. If the face has no medium, use 400 and keep hierarchy in ink. Never use a synthesised weight.
+2. **Weight.** Render the same 14px string in Inter 500 and in your face at 400, 500 and 600. Pick the weight with the closest ink coverage; ties go lighter. On a variable font, pick between 450 and 550. If the face has no medium, use 400 and keep hierarchy in ink. Never use a synthesised weight.
 3. **Tracking.** Keep −0.01em and −0.02em only if the face is as loose as Inter. Use 0 for tightly spaced faces. Never go below −0.02em at 16px or smaller.
 4. **Requirements.** Tabular figures (`tnum`), a real ellipsis glyph (…), and the chosen weight as a real master. Without `tnum`, set aligned figures in the mono.
 
@@ -432,22 +433,26 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
   /* Shadows: every light shadow reads --shadow-ink. Crisp: ring + 1px drop + at most one tight drop. */
   --shadow-ink: 33 32 28; /* light ink-12 as RGB */
   --shadow-button:
-    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
+    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.08);
   --shadow-primary: 0 0 0 1px var(--ink-1);
   --shadow-toggle: var(--shadow-button);
   --shadow-card:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.07),
+    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
     0 3px 4px -2px rgb(var(--shadow-ink) / 0.08);
   --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
   --shadow-panel:
     0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015),
     0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
   --shadow-menu:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.08),
+    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
     0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
   --shadow-popover: var(--shadow-menu);
   --shadow-modal:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.07),
+    0 1px 2px 0 rgb(var(--shadow-ink) / 0.14),
     0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
   --shadow-badge:
     0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent),
@@ -473,12 +478,12 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
   --row-h: 38px;
 
   /* Type */
-  --font-sans: 'Inter', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --font-weight-ui: 500;
-  --text-meta: 12px;
-  --leading-meta: 16px;
-  --text-body: 13px;
+  --text-meta: 14px;
+  --leading-meta: 20px;
+  --text-body: 14px;
   --leading-body: 20px;
   --text-title: 16px;
   --leading-title: 24px;
@@ -524,7 +529,7 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
 }
 
 /* Dark values. Colour and shadow only: never padding, height, radius or border width. */
-:root[data-theme='dark'] {
+:root[data-theme="dark"] {
   --root-ink-1: #111110;
   --root-ink-2: #191918;
   --root-ink-3: #222221;
@@ -552,20 +557,25 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
     0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* panel; ink-7 on cards, tables and overlays (§3) */
   --shadow-primary: 0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-card:
-    0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+    0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5),
+    0 3px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-table: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-panel:
-    0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+    0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5),
+    0 3px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-menu:
-    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5),
+    0 4px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-modal:
-    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5),
+    0 6px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-badge:
-    0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+    0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000),
+    0 1px 2px 0 rgb(0 0 0 / 0.5);
   --backdrop: rgb(0 0 0 / 0.9);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+  :root:not([data-theme="light"]) {
     /* repeat the dark block */
   }
 }
@@ -579,7 +589,9 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
 @theme inline {
   --color-ink-1: var(--ink-1); /* ... through ink-12 */
   --color-line: var(--line);
-  --color-focus-ring: var(--focus-ring); /* outline-focus-ring, ring-focus-ring */
+  --color-focus-ring: var(
+    --focus-ring
+  ); /* outline-focus-ring, ring-focus-ring */
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-overlay: var(--overlay);
@@ -589,7 +601,7 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
   --text-xs: var(--text-meta);
   --text-xs--line-height: var(--leading-meta);
   --text-sm: var(--text-body);
-  --text-sm--line-height: var(--leading-body); /* the base is 13px, not 14 */
+  --text-sm--line-height: var(--leading-body); /* 14px minimum floor */
   --text-base: var(--text-title);
   --text-base--line-height: var(--leading-title);
   --text-xl: var(--text-section);

@@ -1,3 +1,4 @@
+import type { PublicAuthSession } from '@starter/shared/auth'
 import {
   clearAuthCookies,
   cookieSecurityFromRequest,
@@ -12,12 +13,7 @@ import {
 import { accessCookieMaxAgeSeconds, decodeAccessJwtClaims } from './jwt'
 import type { AuthTokenSuccess } from './auth-rest'
 
-export type PublicAuthSession = {
-  authenticated: boolean
-  email: string | null
-  expiresAt: number | null
-  organizationId: string | null
-}
+export type { PublicAuthSession }
 
 export function resolveExpiresAt(tokens: AuthTokenSuccess, nowSec = Math.floor(Date.now() / 1000)) {
   if (typeof tokens.expires_at === 'number' && Number.isFinite(tokens.expires_at)) {

@@ -6,6 +6,7 @@ import type {
 import { and, count, desc, eq, gte, lt, type SQL } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { totalOf } from '../../db/repository-helpers'
+import { withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { auditLogs, type AuditLogRowDTO } from '../../db/schema'
 import { jakartaDayStart, jakartaNextDayStart, type Page } from '../../db/types'
 
@@ -29,10 +30,12 @@ function toAuditLogDTO(row: AuditLogRowDTO): AuditLogDTO {
 /** Lists paginated audit log entries for an organization using day filters in the configured app timezone. */
 export async function findAuditLogList({
   db,
+  principal,
   organizationId,
   query,
 }: {
   db: Database
+  principal: RlsPrincipal
   organizationId: string
   query: AuditLogListParamsDTO
 }): Promise<Page<AuditLogDTO>> {
@@ -47,15 +50,16 @@ export async function findAuditLogList({
   const limit = query.limit ?? 10
   const offset = query.offset ?? 0
   const where = and(...filterList)
-  const [auditRowList, countRowList] = await Promise.all([
-    db.query.auditLogs.findMany({
+  const [auditRowList, countRowList] = await withRlsContext(db, principal, async (tx) => {
+    const rowList = await tx.query.auditLogs.findMany({
       where,
       orderBy: [desc(auditLogs.createdAt), desc(auditLogs.id)],
       limit,
       offset,
-    }),
-    db.select({ total: count() }).from(auditLogs).where(where),
-  ])
+    })
+    const totalList = await tx.select({ total: count() }).from(auditLogs).where(where)
+    return [rowList, totalList] as const
+  })
 
   return {
     items: auditRowList.map(toAuditLogDTO),

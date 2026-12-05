@@ -61,8 +61,10 @@ Review the strategy discussion and identify:
 - Shared contracts or interfaces (types, schemas, API shapes) that multiple
   tasks depend on.
 - All files or modules that will be created or modified.
-- ADR impact: inspect the project's ADR directory (for example, `docs/adr/`, or `template/docs/adr/` in the starter repository) and decide whether a
-  new ADR is needed. Verify related official documentation and record the URLs
+- ADR impact: inspect the project's ADR directory (for example, `docs/adr/`, or
+  `template/docs/adr/` in the starter repository), scan for the highest
+  existing `NNNN` number so any new ADR starts at `max + 1`, and decide whether
+  a new ADR is needed. Verify related official documentation and record the URLs
   with verification dates.
 
 ### 2. Decompose to Puzzle-Level Tasks

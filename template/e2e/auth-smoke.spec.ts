@@ -101,6 +101,17 @@ test.describe('Auth & routing smoke', () => {
     await expect(page.getByRole('button', { name: 'Daftar' })).toBeVisible()
   })
 
+  test('hides the Google OAuth button by default', async ({ page }) => {
+    await page.goto('/login')
+    await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Google/ })).toHaveCount(0)
+  })
+
+  test('renders the rate_limited callback banner on /login', async ({ page }) => {
+    await page.goto('/login?error=rate_limited')
+    await expect(page.getByRole('alert')).toContainText('Terlalu banyak percobaan')
+  })
+
   test('renders 404 page for unknown routes', async ({ page }) => {
     await page.goto('/rute-tidak-ditemukan-e2e')
 

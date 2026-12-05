@@ -39,18 +39,20 @@ enabled = false
 enabled = true
 file_size_limit = "5MiB"
 
-[storage.buckets.receipts]
-public = false
-file_size_limit = "5MiB"
-allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
-
 [auth]
 enabled = true
 site_url = "http://localhost:3760"
-additional_redirect_urls = ["http://localhost:3760", "http://127.0.0.1:3760"]
+additional_redirect_urls = [
+  "http://localhost:3760",
+  "http://127.0.0.1:3760",
+  "http://localhost:3760/api/auth/callback",
+  "http://127.0.0.1:3760/api/auth/callback",
+  "http://localhost:3760/**",
+  "http://127.0.0.1:3760/**",
+]
 jwt_expiry = 3600
-enable_signup = false
+enable_signup = true
 
 [auth.email]
-enable_signup = false
+enable_signup = true
 enable_confirmations = false

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { actorUserIdOf, writeAuditLog } from '../../db/repository-helpers'
+import { withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { users } from '../../db/schema'
 import { userProfileSnapshot, type AuditActor, type UserAvatarUpdateResult } from '../../db/types'
 import { toUserAvatarRecord } from './findUserAvatarById'
@@ -8,17 +9,19 @@ import { toUserAvatarRecord } from './findUserAvatarById'
 /** Updates or clears a user's custom avatar object key inside a locked transaction with audit logging. */
 export async function updateUserAvatarObjectKey({
   db,
+  principal,
   userId,
   objectKey,
   actor,
 }: {
   db: Database
+  principal: RlsPrincipal
   userId: string
   objectKey: string | null
   actor?: AuditActor | undefined
 }): Promise<UserAvatarUpdateResult | null> {
   const actorUserId = actorUserIdOf({ actor })
-  return db.transaction(async (tx) => {
+  return withRlsContext(db, principal, async (tx) => {
     const currentRowList = await tx
       .select({
         userId: users.id,

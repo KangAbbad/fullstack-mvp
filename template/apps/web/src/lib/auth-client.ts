@@ -1,5 +1,13 @@
+import { PublicAuthSessionSchema, type PublicAuthSession } from '@starter/shared/auth'
 import { z } from 'zod/v4-mini'
-import { classifyLoginError, classifyThrown, LoginError } from './login'
+import {
+  authUi,
+  classifyLoginError,
+  classifyThrown,
+  isRateLimitSignal,
+  LoginError,
+  type LoginFailureKind,
+} from './login'
 import { fetchMe } from './me'
 import {
   clearClientSession,
@@ -19,16 +27,6 @@ export function isLogoutInProgress(now = Date.now()) {
   return now < logoutUntil
 }
 
-const PublicAuthSessionSchema = z.object({
-  authenticated: z.boolean(),
-  email: z.nullable(z.string()),
-  expiresAt: z.nullable(z.number()),
-  organizationId: z.nullable(z.string()),
-  requiresConfirmation: z.optional(z.boolean()),
-})
-
-type PublicAuthSession = z.infer<typeof PublicAuthSessionSchema>
-
 function toClientSession(data: PublicAuthSession): ClientSession {
   return {
     email: (data.email ?? '').trim().toLowerCase(),
@@ -45,19 +43,26 @@ async function parseAuthJson(response: Response): Promise<unknown> {
   }
 }
 
+export type AuthErrorContext = 'login' | 'signup' | 'reset'
+
 function authErrorKind(
   response: Response,
   payload: unknown,
-): 'credentials' | 'network' | 'config' | 'unknown' {
-  if (response.status === 503) return 'config'
-  if (response.status === 401 || response.status === 400) return 'credentials'
-  if (response.status === 0) return 'network'
+  context: AuthErrorContext = 'login',
+): LoginFailureKind {
+  let message: string | undefined
+  let code: string | undefined
   if (payload && typeof payload === 'object') {
-    const error = (payload as { error?: unknown }).error
-    const message = typeof error === 'string' ? error : undefined
-    return classifyLoginError({ message, status: response.status })
+    const { error, code: rawCode } = payload as { error?: unknown; code?: unknown }
+    if (typeof error === 'string') message = error
+    if (typeof rawCode === 'string') code = rawCode
   }
-  return classifyLoginError({ status: response.status })
+  if (isRateLimitSignal({ message, code, status: response.status })) return 'rateLimit'
+  if (response.status === 503) return 'config'
+  if (response.status === 401) return 'credentials'
+  if (response.status === 400) return context === 'login' ? 'credentials' : 'validation'
+  if (response.status === 0) return 'network'
+  return classifyLoginError({ message, code, status: response.status })
 }
 
 async function authFetch(path: string, init?: RequestInit): Promise<Response> {
@@ -83,6 +88,12 @@ export async function fetchAuthSession(): Promise<PublicAuthSession | null> {
   } catch {
     return null
   }
+}
+
+/** Whether the server enables Google OAuth (hidden by default / on failure). */
+export async function fetchOauthGoogleEnabled(): Promise<boolean> {
+  const session = await fetchAuthSession()
+  return session?.oauthGoogleEnabled === true
 }
 
 export async function refreshAuthSession(): Promise<PublicAuthSession | null> {
@@ -149,7 +160,7 @@ export async function signIn(email: string, password: string) {
 
   const payload = await parseAuthJson(response)
   if (!response.ok) {
-    throw new LoginError(authErrorKind(response, payload))
+    throw new LoginError(authErrorKind(response, payload, 'login'))
   }
 
   const parsed = PublicAuthSessionSchema.safeParse(payload)
@@ -219,11 +230,7 @@ export async function updateAuthEmail(email: string): Promise<{ requiresConfirma
       body: JSON.stringify({ email: normalized }),
     })
   } catch (error) {
-    throw new Error(
-      classifyThrown(error) === 'network'
-        ? 'Tidak bisa menghubungi server. Coba lagi.'
-        : 'Gagal memperbarui email autentikasi.',
-    )
+    throw new Error(classifyThrown(error) === 'network' ? authUi.network : authUi.updateEmailFailed)
   }
 
   const payload = await parseAuthJson(response)
@@ -233,7 +240,7 @@ export async function updateAuthEmail(email: string): Promise<{ requiresConfirma
       typeof payload === 'object' &&
       typeof (payload as { error?: unknown }).error === 'string'
         ? (payload as { error: string }).error
-        : 'Gagal memperbarui email autentikasi.'
+        : authUi.updateEmailFailed
     throw new Error(message)
   }
 
@@ -257,9 +264,7 @@ export async function updateAuthPassword(password: string): Promise<void> {
     })
   } catch (error) {
     throw new Error(
-      classifyThrown(error) === 'network'
-        ? 'Tidak bisa menghubungi server. Coba lagi.'
-        : 'Gagal memperbarui kata sandi.',
+      classifyThrown(error) === 'network' ? authUi.network : authUi.updatePasswordFailed,
     )
   }
 
@@ -270,7 +275,7 @@ export async function updateAuthPassword(password: string): Promise<void> {
       typeof payload === 'object' &&
       typeof (payload as { error?: unknown }).error === 'string'
         ? (payload as { error: string }).error
-        : 'Gagal memperbarui kata sandi.'
+        : authUi.updatePasswordFailed
     throw new Error(message)
   }
 }
@@ -296,7 +301,7 @@ export async function signUp(
     })
     const payload = await parseAuthJson(response)
     if (!response.ok) {
-      throw new LoginError(authErrorKind(response, payload))
+      throw new LoginError(authErrorKind(response, payload, 'signup'))
     }
 
     const parsed = PublicAuthSessionSchema.safeParse(payload)
@@ -315,7 +320,7 @@ export async function signUp(
 
 /**
  * Sends a password reset email. Never reveals whether the email is registered:
- * only config/network failures are surfaced.
+ * only config/rate-limit/network failures are surfaced.
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   const normalized = email.trim().toLowerCase()
@@ -327,6 +332,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
         redirectTo: '/reset-password',
       }),
     })
+    if (response.status === 429) throw new LoginError('rateLimit')
     if (response.status === 503) throw new LoginError('config')
     if (!response.ok && response.status !== 400) {
       if (response.status === 0 || response.status >= 500) throw new LoginError('network')
@@ -347,7 +353,7 @@ export async function updatePassword(password: string): Promise<void> {
     })
     const payload = await parseAuthJson(response)
     if (!response.ok) {
-      throw new LoginError(authErrorKind(response, payload))
+      throw new LoginError(authErrorKind(response, payload, 'reset'))
     }
   } catch (error) {
     if (error instanceof LoginError) throw error

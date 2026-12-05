@@ -2,6 +2,7 @@ import type { AuditActionDTO, AuditEntityTypeDTO } from '@starter/shared/contrac
 import { eq } from 'drizzle-orm'
 import { isConstraintError, RepositoryError } from '../http/errors'
 import type { Database } from './client'
+import { withRlsContext, type RlsPrincipal } from './rls'
 import { auditLogs, users } from './schema'
 import { sanitizeAuditRecord, type AuditActor, type DeleteResult } from './types'
 
@@ -14,16 +15,6 @@ export type ResolvedAuditActor = {
   userId: string | null
   email: string | null
   fullName: string | null
-}
-
-/** Converts a bigint minor amount to its wire string representation. */
-export function minor(value: bigint): string {
-  return value.toString()
-}
-
-/** Converts a wire minor amount string to bigint. */
-export function asMinor(value: string): bigint {
-  return BigInt(value)
 }
 
 /** Normalizes optional nullable string inputs to null when undefined. */
@@ -159,9 +150,10 @@ export function throwIfConflictConstraint({
   throw error
 }
 
-/** Executes a transactional entity delete with snapshot lookup, audit logging, and FK conflict handling. */
+/** Executes a transactional entity delete under RLS with snapshot lookup, audit logging, and FK conflict handling. */
 export async function deleteEntityWithAudit<TBefore>({
   db,
+  principal,
   selectBefore,
   deleteRow,
   organizationId,
@@ -171,6 +163,7 @@ export async function deleteEntityWithAudit<TBefore>({
   toSnapshot,
 }: {
   db: Database
+  principal: RlsPrincipal
   selectBefore: (tx: DbExecutor) => Promise<TBefore | null>
   deleteRow: (tx: DbExecutor) => Promise<boolean>
   organizationId: string
@@ -180,7 +173,7 @@ export async function deleteEntityWithAudit<TBefore>({
   toSnapshot: (before: TBefore) => Record<string, unknown>
 }): Promise<DeleteResult> {
   try {
-    return await db.transaction(async (tx) => {
+    return await withRlsContext(db, principal, async (tx) => {
       const before = await selectBefore(tx)
       if (!before) return 'missing'
       const deleted = await deleteRow(tx)

@@ -91,9 +91,9 @@ A tactile thing has three parts: a fill, an edge and a drop. None of them is a f
 ### Desktop
 
 - **Rail:** 292px wide, on the ground. The width is the widest nav label at body size + 16px icon + 6px gap + row padding + rail padding, rounded up to 4px; 292 is that sum for the default labels in Inter. Pinned top (account or workspace switcher, search), scrolling middle with 36px fades, pinned foot (one notice, then the user row, 18px apart and 18px from the bottom). No rules between parts; space separates them.
-- **Rail rows:** 36px, control radius, 16px icon, 6px gap, 13/20 ink-10 text (ink-11 if your ink-10 misses 4.5:1 on the rail; see [tokens.md](tokens.md) §1). Hover: ground + 1 with ink-12 text, fading in and out on that row (150ms); no shared highlight slides between rows. Current page: ink-3 fill (ink-2 in dark) with no edge and no shadow. Hover stays a step below the current fill so they never match. Rows 1px apart.
-- **Group titles:** 13/20 ink-9, set off by 16px of space above, not a rule. Groups are always open, with no chevrons.
-- **Top strip of the panel:** 52px tall (a 36px control + 2 × 8px inset), 36px controls 8px in from every edge, a hairline at its foot. The page title is 13/20 ink-12, centred and absolutely positioned so it doesn't move with the switcher. Breadcrumbs at the left (they replace back buttons); page-level actions at the right. The top bar is part of the panel, not a separate layer.
+- **Rail rows:** 36px, control radius, 16px icon, 6px gap, 14/20 ink-10 text (ink-11 if your ink-10 misses 4.5:1 on the rail; see [tokens.md](tokens.md) §1). Hover: ground + 1 with ink-12 text, fading in and out on that row (150ms); no shared highlight slides between rows. Current page: ink-3 fill (ink-2 in dark) with no edge and no shadow. Hover stays a step below the current fill so they never match. Rows 1px apart.
+- **Group titles:** 14/20 ink-9, set off by 16px of space above, not a rule. Groups are always open, with no chevrons.
+- **Top strip of the panel:** 52px tall (a 36px control + 2 × 8px inset), 36px controls 8px in from every edge, a hairline at its foot. The page title is 14/20 ink-12, centred and absolutely positioned so it doesn't move with the switcher. Breadcrumbs at the left (they replace back buttons); page-level actions at the right. The top bar is part of the panel, not a separate layer.
 - **Collapse in three beats:** contents fade out together (80ms), the width changes (220ms), contents fade back in. Contents are pinned at full width inside the frame, so nothing reflows or slides while it moves.
 
 ### Phone
@@ -112,13 +112,13 @@ See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top 
 | Many records with the same fields                                     | a table                                |
 | Grouped settings or choices on a phone                                | one raised card of rows                |
 
-**Data card:** white + `--shadow-card` (in dark: ink-2, its 0.5px ink-6 outline and black drop), radius 8, 24px padding, 16–24px gaps. Charts and settings sit on it. Optional header strip: 46px (20px line + 2 × 13px), 10px left / 8px right padding, a 13/20 title, a 0.5px rule under it and its action at the right.
+**Data card:** white + `--shadow-card` (in dark: ink-2, its 0.5px ink-6 outline and black drop), radius 8, 24px padding, 16–24px gaps. Charts and settings sit on it. Optional header strip: 46px (20px line + 26px vertical padding), 10px left / 8px right padding, a 14/20 title, a 0.5px rule under it and its action at the right.
 
 **Clickable card:** white + `--shadow-card`, radius 8, 12–16px padding. Hover ink-2 (ink-3 in dark). Press `scale(.99)`. Cards in a row are the same height.
 
 **Selection card:** pressed in when picked (ink-3 fill, hairline only). See [buttons-and-controls.md](buttons-and-controls.md).
 
-**Notice:** radius 12, 0.5px border, white, `--shadow-table`, padding 24 × 16, a 16/24 title over a 13/20 line, the action at the right (under it, full width, on a phone). A tinted notice: hue-3 fill, hue-6 edge, hue-11 text. No warning icon before the title.
+**Notice:** radius 12, 0.5px border, white, `--shadow-table`, padding 24 × 16, a 16/24 title over a 14/20 line, the action at the right (under it, full width, on a phone). A tinted notice: hue-3 fill, hue-6 edge, hue-11 text. No warning icon before the title.
 
 **Rail notice:** one at a time, by priority (blocking problems before warnings before announcements). Control radius, raised, a 38px header strip (20px line + 2 × 9px), full-width 36px buttons stacked (primary on top). It can fold to its title plus a progress ring. Dismissed through ⋯ or ×, except a blocking state, which can't be dismissed. It finishes by fading out whole.
 
@@ -131,14 +131,14 @@ See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top 
 | Frame                   | 0.5px `--line` border (ink-6; ink-5 in dark), radius 8, `--shadow-table` under it in both themes: `0 1px 2px 0 rgb(ink / .12)` in light, `0 1px 2px 0 rgb(0 0 0 / .5)` in dark                                                          |
 | Fill                    | one fill for the header and every row: white (`--surface-top`) in light, ink-2 in dark. No zebra stripes; only a long table may stripe (white / ink-2 in light, ink-2 / ink-3 in dark).                                                 |
 | Lines                   | 0.5px `--line` rules between rows; columns split by 0.5px left dividers. The last row draws no rule, so the frame is the only bottom line.                                                                                              |
-| Header                  | 13/20 ink-12, a 0.5px ink-6 rule under it                                                                                                                                                                                               |
-| Rows                    | 38px desktop (20px line + 2 × 9px), 44pt phone; 13/20 text; 12–16px cell padding (16px on the main record tables, 12px on denser ones), matched within a table. The frame hugs the last row, with no empty space under it.              |
+| Header                  | 14/20 ink-12, a 0.5px ink-6 rule under it                                                                                                                                                                                               |
+| Rows                    | 38px desktop (20px line + 2 × 9px), 44pt phone; 14/20 text; 12–16px cell padding (16px on the main record tables, 12px on denser ones), matched within a table. The frame hugs the last row, with no empty space under it.              |
 | Ink                     | the header and the first, identifying column in ink-12; every other body cell ink-10 (ink-11 if your ink-10 misses 4.5:1 on the row; see [tokens.md](tokens.md) §1), so the header and each row's name lead                             |
 | Type                    | one typeface in every cell, with figures in `tabular-nums`; no mono column                                                                                                                                                              |
 | Status                  | a dot in its hue with its label, not a badge. See "Status dot" in [buttons-and-controls.md](buttons-and-controls.md).                                                                                                                   |
 | Hover, selected         | local ground + 1 and + 2, declared after the row fill so they always win                                                                                                                                                                |
 | Alignment               | every cell left-aligned, numbers included; first and last cells line up with the card's padding                                                                                                                                         |
-| Columns                 | hug their content so nothing wraps. Free text (names, emails, URLs) caps at 32ch (about 240px at 13px), then truncates on one line with "…" and a tooltip. See "Worst-case data" in [layout-and-hierarchy.md](layout-and-hierarchy.md). |
+| Columns                 | hug their content so nothing wraps. Free text (names, emails, URLs) caps at 32ch (about 260px at 14px), then truncates on one line with "…" and a tooltip. See "Worst-case data" in [layout-and-hierarchy.md](layout-and-hierarchy.md). |
 | Actions column          | last; hugs its contents with 12–16px either side, matching the table's cell padding; a 1:1 ⋯ menu or a 22px icon / "View" pill; only valid actions (a deleted item can't be viewed)                                                     |
 | Header for actions      | appears only once a row exists                                                                                                                                                                                                          |
 | Expired or inactive row | the whole row at 50% opacity, never one cell                                                                                                                                                                                            |
@@ -146,7 +146,7 @@ See [mobile.md](mobile.md): the panel goes edge to edge, the rail becomes a top 
 
 **Pager outside, below.** 12px under the card: the count on the left ("Showing 1–10 of 48", ink-10), white Previous / Next on the right. Only when there's a page to move to. Lists on summary pages stop at 5–6 rows.
 
-**Empty state:** hide the header and the pager. A bare centred panel: ink-2 fill, 44px padding, radius 8 (0.5px ring in dark), an 18px icon (24px on a phone, not in a box), two 13/20 lines in ink-9 (ink-11 where ink-9 misses 4.5:1): what's missing, then what to do. With filters on: "Try removing a filter, or clear them all."
+**Empty state:** hide the header and the pager. A bare centred panel: ink-2 fill, 44px padding, radius 8 (0.5px ring in dark), an 18px icon (24px on a phone, not in a box), two 14/20 lines in ink-9 (ink-11 where ink-9 misses 4.5:1): what's missing, then what to do. With filters on: "Try removing a filter, or clear them all."
 
 **Failed load:** the empty-state layout with two lines ("Couldn't load runs." / what to try) and one secondary "Try again" button.
 
@@ -172,7 +172,7 @@ Always `max-width: 100%` with a 16px backdrop gutter; `max-height: calc(100dvh -
 
 **Three parts, split by full-width 0.5px hairlines:**
 
-1. **Header band:** padding 20 / 20 / 16 (sides, top, bottom). Title 16/24 ink-12. Description 13/20 ink-11, 4px under. Light: white like the body. Dark: a lifted ink-3 band over the ink-2 body. Takes the card's top corners: the outer radius minus the border, so the full 8px when the edge is the shadow's ring.
+1. **Header band:** padding 20 / 20 / 16 (sides, top, bottom). Title 16/24 ink-12. Description 14/20 ink-11, 4px under. Light: white like the body. Dark: a lifted ink-3 band over the ink-2 body. Takes the card's top corners: the outer radius minus the border, so the full 8px when the edge is the shadow's ring.
 2. **Body:** 16px padding (24px for roomy forms), 16–24px gaps, inputs fill the width. The only part that scrolls.
 3. **Footer:** 12px padding, Cancel left, confirm right, 12px gap, buttons hug their labels.
 
@@ -235,9 +235,9 @@ Every dialog becomes a bottom sheet under 768px. Full anatomy and drag physics i
 - On a phone it stays 20px from the screen edges, or becomes a sheet.
 - Use one dropdown component everywhere.
 
-**Info popover:** 12px × 10px padding, 12/16 ink-11, `--shadow-popover`. On a phone it opens on tap.
+**Info popover:** 12px × 10px padding, 14/20 ink-11, `--shadow-popover`. On a phone it opens on tap.
 
-**Action tooltip:** names an icon-only action. Ink-3 fill with a 0.5px ink-6 border (or ink-12 inverted), 12/16 text, **zero delay**: it names the action the moment it's hovered. Never the only place information lives.
+**Action tooltip:** names an icon-only action. Ink-3 fill with a 0.5px ink-6 border (or ink-12 inverted), 14/20 text, **zero delay**: it names the action the moment it's hovered. Never the only place information lives.
 
 ## 11. Toasts
 

@@ -1,3 +1,4 @@
+import { getMessages, type Messages } from '@starter/shared/i18n'
 import { z } from 'zod/v4-mini'
 import { createAuthRestClient, type AuthTokenSuccess } from './auth-rest'
 import {
@@ -8,11 +9,11 @@ import {
   setPkceCookie,
 } from './cookies'
 import { isSameOriginRequest } from './csrf'
-import { getAuthServerEnv } from './env'
+import { getAuthRuntimeFlags, getAuthServerEnv } from './env'
 import { buildOAuthAuthorizeUrl } from './oauth'
 import { createPkcePair, randomUrlSafeString, safeAppRedirectPath } from './pkce'
 import { clientIpFromRequest, consumeRateLimit } from './rate-limit'
-import { jsonNoStore, noContentNoStore, redirectNoStore } from './responses'
+import { jsonNoStore, noContentNoStore, rateLimitedNoStore, redirectNoStore } from './responses'
 import { refreshSessionSerialized } from './refresh-lock'
 import { applyTokenCookies, clearSessionCookies, readPublicAuthSession } from './session'
 
@@ -52,26 +53,33 @@ async function readJsonBody(request: Request): Promise<unknown | null> {
   }
 }
 
-function csrfRejected(): Response {
-  return jsonNoStore({ error: 'Invalid request origin' }, 403)
+function csrfRejected(messages: Messages): Response {
+  return jsonNoStore({ error: messages.api.forbidden }, 403)
 }
 
-function rateLimited(retryAfterSec: number): Response {
-  return jsonNoStore({ error: 'Too many attempts. Try again later.' }, 429, {
-    'Retry-After': String(retryAfterSec),
-  })
+function rateLimited(retryAfterSec: number, messages: Messages): Response {
+  return rateLimitedNoStore(messages.auth.rateLimited, retryAfterSec)
 }
 
-function configMissing(): Response {
-  return jsonNoStore({ error: 'Authentication is not configured' }, 503)
+function configMissing(messages: Messages): Response {
+  return jsonNoStore({ error: messages.auth.config }, 503)
 }
 
-function assertMutatingGuards(request: Request, rateLimitBucket?: string): Response | null {
-  if (!isSameOriginRequest(request)) return csrfRejected()
+function acceptsJson(request: Request): boolean {
+  const accept = request.headers.get('accept')
+  return Boolean(accept && accept.toLowerCase().includes('application/json'))
+}
+
+function assertMutatingGuards(
+  request: Request,
+  messages: Messages,
+  rateLimitBucket?: string,
+): Response | null {
+  if (!isSameOriginRequest(request)) return csrfRejected(messages)
   if (rateLimitBucket) {
     const ip = clientIpFromRequest(request)
     const result = consumeRateLimit(`${rateLimitBucket}:${ip}`)
-    if (!result.allowed) return rateLimited(result.retryAfterSec)
+    if (!result.allowed) return rateLimited(result.retryAfterSec, messages)
   }
   return null
 }
@@ -100,16 +108,19 @@ function isTokenPayload(data: unknown): data is AuthTokenSuccess {
 }
 
 export async function handleAuthLogin({ request }: { request: Request }): Promise<Response> {
-  const guard = assertMutatingGuards(request, 'login')
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, baseMessages, 'login')
   if (guard) return guard
 
   const env = await getAuthServerEnv()
-  if (!env) return configMissing()
+  if (!env) return configMissing(baseMessages)
+  const messages = getMessages(env.appLocale ?? flags.appLocale)
 
   const raw = await readJsonBody(request)
   const parsed = loginBodySchema.safeParse(raw)
   if (!parsed.success) {
-    return jsonNoStore({ error: 'Invalid login payload' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const client = createAuthRestClient(env)
@@ -120,10 +131,13 @@ export async function handleAuthLogin({ request }: { request: Request }): Promis
       result.error.status === 400 || result.error.status === 401
         ? 401
         : mapAuthFailureStatus(result.error.status)
-    return jsonNoStore(
-      { error: status === 401 ? 'Invalid email or password' : result.error.message },
-      status,
-    )
+    const error =
+      status === 401
+        ? messages.auth.credentials
+        : status === 429
+          ? messages.auth.rateLimited
+          : result.error.message
+    return jsonNoStore({ error }, status)
   }
 
   const { expiresAt } = applyTokenCookies(result.data, request)
@@ -136,16 +150,19 @@ export async function handleAuthLogin({ request }: { request: Request }): Promis
 }
 
 export async function handleAuthSignup({ request }: { request: Request }): Promise<Response> {
-  const guard = assertMutatingGuards(request, 'signup')
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, baseMessages, 'signup')
   if (guard) return guard
 
   const env = await getAuthServerEnv()
-  if (!env) return configMissing()
+  if (!env) return configMissing(baseMessages)
+  const messages = getMessages(env.appLocale ?? flags.appLocale)
 
   const raw = await readJsonBody(request)
   const parsed = signupBodySchema.safeParse(raw)
   if (!parsed.success) {
-    return jsonNoStore({ error: 'Invalid signup payload' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const security = cookieSecurityFromRequest(request)
@@ -153,7 +170,7 @@ export async function handleAuthSignup({ request }: { request: Request }): Promi
   const redirectPath = safeAppRedirectPath(parsed.data.redirectTo, '/login')
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
-  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath, flow: 'email' }, security)
 
   const client = createAuthRestClient(env)
   const result = await client.signup({
@@ -166,9 +183,15 @@ export async function handleAuthSignup({ request }: { request: Request }): Promi
 
   if (!result.ok) {
     clearPkceCookie(security)
+    const status = mapAuthFailureStatus(result.error.status)
     return jsonNoStore(
-      { error: result.error.message || 'Signup failed' },
-      mapAuthFailureStatus(result.error.status),
+      {
+        error:
+          status === 429
+            ? messages.auth.rateLimited
+            : result.error.message || messages.auth.validation,
+      },
+      status,
     )
   }
 
@@ -194,7 +217,9 @@ export async function handleAuthSignup({ request }: { request: Request }): Promi
 }
 
 export async function handleAuthLogout({ request }: { request: Request }): Promise<Response> {
-  const guard = assertMutatingGuards(request)
+  const flags = await getAuthRuntimeFlags()
+  const messages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, messages)
   if (guard) return guard
 
   const accessToken = readAccessTokenCookie()
@@ -209,12 +234,14 @@ export async function handleAuthLogout({ request }: { request: Request }): Promi
 }
 
 export async function handleAuthRefresh({ request }: { request: Request }): Promise<Response> {
-  const guard = assertMutatingGuards(request)
+  const flags = await getAuthRuntimeFlags()
+  const messages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, messages)
   if (guard) return guard
 
   const result = await refreshSessionSerialized(request)
   if (!result.ok) {
-    if (result.status === 503) return configMissing()
+    if (result.status === 503) return configMissing(messages)
     return jsonNoStore({ error: result.message, authenticated: false }, result.status)
   }
 
@@ -227,7 +254,11 @@ export async function handleAuthRefresh({ request }: { request: Request }): Prom
 }
 
 export async function handleAuthSession(): Promise<Response> {
-  return jsonNoStore(readPublicAuthSession())
+  const flags = await getAuthRuntimeFlags()
+  return jsonNoStore({
+    ...readPublicAuthSession(),
+    oauthGoogleEnabled: flags.oauthGoogleEnabled,
+  })
 }
 
 export async function handleAuthForgotPassword({
@@ -235,16 +266,19 @@ export async function handleAuthForgotPassword({
 }: {
   request: Request
 }): Promise<Response> {
-  const guard = assertMutatingGuards(request, 'recover')
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, baseMessages, 'recover')
   if (guard) return guard
 
   const env = await getAuthServerEnv()
-  if (!env) return configMissing()
+  if (!env) return configMissing(baseMessages)
+  const messages = getMessages(env.appLocale ?? flags.appLocale)
 
   const raw = await readJsonBody(request)
   const parsed = forgotBodySchema.safeParse(raw)
   if (!parsed.success) {
-    return jsonNoStore({ error: 'Invalid email' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const security = cookieSecurityFromRequest(request)
@@ -252,16 +286,26 @@ export async function handleAuthForgotPassword({
   const redirectPath = safeAppRedirectPath(parsed.data.redirectTo, '/reset-password')
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
-  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath, flow: 'email' }, security)
 
   const client = createAuthRestClient(env)
-  // Anti-enumeration: always return the same success shape.
-  await client.recover({
+  // Anti-enumeration for unknown emails, while still surfacing Supabase 429 rate limits.
+  const result = await client.recover({
     email,
     redirectTo: absoluteAppUrl(request, '/api/auth/callback'),
     codeChallenge: pkce.challenge,
     codeChallengeMethod: 's256',
   })
+
+  if (
+    !result.ok &&
+    (result.error.status === 429 ||
+      result.error.code === 'over_email_send_rate_limit' ||
+      result.error.code === 'over_request_rate_limit')
+  ) {
+    clearPkceCookie(security)
+    return jsonNoStore({ error: messages.auth.rateLimited }, 429)
+  }
 
   return jsonNoStore({ ok: true })
 }
@@ -271,29 +315,38 @@ export async function handleAuthResetPassword({
 }: {
   request: Request
 }): Promise<Response> {
-  const guard = assertMutatingGuards(request)
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, baseMessages)
   if (guard) return guard
 
   const env = await getAuthServerEnv()
-  if (!env) return configMissing()
+  if (!env) return configMissing(baseMessages)
+  const messages = getMessages(env.appLocale ?? flags.appLocale)
 
   const accessToken = readAccessTokenCookie()
   if (!accessToken) {
-    return jsonNoStore({ error: 'Reset session missing or expired' }, 401)
+    return jsonNoStore({ error: messages.api.unauthorized }, 401)
   }
 
   const raw = await readJsonBody(request)
   const parsed = resetBodySchema.safeParse(raw)
   if (!parsed.success) {
-    return jsonNoStore({ error: 'Invalid password payload' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const client = createAuthRestClient(env)
   const result = await client.updateUser(accessToken, { password: parsed.data.password })
   if (!result.ok) {
+    const status = mapAuthFailureStatus(result.error.status === 401 ? 401 : result.error.status)
     return jsonNoStore(
-      { error: result.error.message || 'Could not update password' },
-      mapAuthFailureStatus(result.error.status === 401 ? 401 : result.error.status),
+      {
+        error:
+          status === 429
+            ? messages.auth.rateLimited
+            : result.error.message || messages.auth.validation,
+      },
+      status,
     )
   }
 
@@ -301,36 +354,45 @@ export async function handleAuthResetPassword({
 }
 
 export async function handleAuthUserPatch({ request }: { request: Request }): Promise<Response> {
-  const guard = assertMutatingGuards(request)
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const guard = assertMutatingGuards(request, baseMessages)
   if (guard) return guard
 
   const env = await getAuthServerEnv()
-  if (!env) return configMissing()
+  if (!env) return configMissing(baseMessages)
+  const messages = getMessages(env.appLocale ?? flags.appLocale)
 
   const accessToken = readAccessTokenCookie()
   if (!accessToken) {
-    return jsonNoStore({ error: 'Not authenticated' }, 401)
+    return jsonNoStore({ error: messages.api.unauthorized }, 401)
   }
 
   const raw = await readJsonBody(request)
   const parsed = userPatchSchema.safeParse(raw)
   if (!parsed.success) {
-    return jsonNoStore({ error: 'Invalid user payload' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const patch: { email?: string; password?: string } = {}
   if (parsed.data.email) patch.email = parsed.data.email.trim().toLowerCase()
   if (parsed.data.password) patch.password = parsed.data.password
   if (!patch.email && !patch.password) {
-    return jsonNoStore({ error: 'No updates provided' }, 400)
+    return jsonNoStore({ error: messages.auth.validation }, 400)
   }
 
   const client = createAuthRestClient(env)
   const result = await client.updateUser(accessToken, patch)
   if (!result.ok) {
+    const status = mapAuthFailureStatus(result.error.status)
     return jsonNoStore(
-      { error: result.error.message || 'Could not update user' },
-      mapAuthFailureStatus(result.error.status),
+      {
+        error:
+          status === 429
+            ? messages.auth.rateLimited
+            : result.error.message || messages.auth.validation,
+      },
+      status,
     )
   }
 
@@ -352,15 +414,23 @@ export async function handleAuthUserPatch({ request }: { request: Request }): Pr
  * the browser to Supabase `/auth/v1/authorize` (which forwards to Google).
  */
 export async function handleGoogleOAuthStart({ request }: { request: Request }): Promise<Response> {
+  const flags = await getAuthRuntimeFlags()
+  const baseMessages = getMessages(flags.appLocale)
+  const wantsJson = acceptsJson(request)
+
   const ip = clientIpFromRequest(request)
   const limited = consumeRateLimit(`oauth-google:${ip}`)
   if (!limited.allowed) {
-    return redirectNoStore('/login?error=rate_limited')
+    return wantsJson
+      ? rateLimited(limited.retryAfterSec, baseMessages)
+      : redirectNoStore('/login?error=rate_limited')
   }
 
   const env = await getAuthServerEnv()
-  if (!env) {
-    return redirectNoStore('/login?error=config')
+  const messages = getMessages(env?.appLocale ?? flags.appLocale)
+  const googleEnabled = env?.oauthGoogleEnabled ?? flags.oauthGoogleEnabled
+  if (!env || !googleEnabled) {
+    return wantsJson ? configMissing(messages) : redirectNoStore('/login?error=config')
   }
 
   const url = new URL(request.url)
@@ -369,7 +439,7 @@ export async function handleGoogleOAuthStart({ request }: { request: Request }):
   const pkce = await createPkcePair()
   const state = randomUrlSafeString(16)
 
-  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath }, security)
+  setPkceCookie({ state, verifier: pkce.verifier, redirect: redirectPath, flow: 'oauth' }, security)
 
   const authorizeUrl = buildOAuthAuthorizeUrl({
     supabaseUrl: env.supabaseUrl,
@@ -377,6 +447,7 @@ export async function handleGoogleOAuthStart({ request }: { request: Request }):
     redirectTo: absoluteAppUrl(request, '/api/auth/callback'),
     codeChallenge: pkce.challenge,
     codeChallengeMethod: 's256',
+    state,
   })
 
   return redirectNoStore(authorizeUrl)
@@ -384,12 +455,13 @@ export async function handleGoogleOAuthStart({ request }: { request: Request }):
 
 /**
  * PKCE / email-confirm / recovery / OAuth callback.
- * Exchanges `code` + HttpOnly verifier cookie, sets session cookies, redirects into the app.
+ * Exchanges `code` + HttpOnly verifier cookie, verifies `state`, sets session cookies, redirects into the app.
  */
 export async function handleAuthCallback({ request }: { request: Request }): Promise<Response> {
   const url = new URL(request.url)
   const code = url.searchParams.get('code')
   const state = url.searchParams.get('state')
+  const errorCode = url.searchParams.get('error_code')
   const errorDescription =
     url.searchParams.get('error_description') || url.searchParams.get('error') || null
 
@@ -398,23 +470,27 @@ export async function handleAuthCallback({ request }: { request: Request }): Pro
 
   if (errorDescription) {
     clearPkceCookie(security)
-    const target = safeAppRedirectPath(pkce?.redirect, '/login')
-    return redirectNoStore(`${target}?error=${encodeURIComponent(errorDescription)}`)
+    if (errorCode === 'otp_expired' || /otp_expired|expired/i.test(errorDescription)) {
+      return redirectNoStore('/login?error=otp_expired')
+    }
+    if (errorCode === 'over_request_rate_limit' || /rate.?limit/i.test(errorDescription)) {
+      return redirectNoStore('/login?error=rate_limited')
+    }
+    return redirectNoStore('/login?error=oauth_failed')
   }
 
-  if (!code) {
+  if (!code || !pkce?.verifier) {
     clearPkceCookie(security)
-    return redirectNoStore('/login?error=missing_code')
+    return redirectNoStore('/login?error=pkce_missing')
   }
 
-  if (!pkce?.verifier) {
+  const requiresState = pkce.flow !== 'email'
+  if (
+    (requiresState && (!state || !pkce.state || state !== pkce.state)) ||
+    (state && state !== pkce.state)
+  ) {
     clearPkceCookie(security)
-    return redirectNoStore('/login?error=missing_pkce')
-  }
-
-  if (state && pkce.state && state !== pkce.state) {
-    clearPkceCookie(security)
-    return redirectNoStore('/login?error=invalid_state')
+    return redirectNoStore('/login?error=oauth_failed')
   }
 
   const env = await getAuthServerEnv()
@@ -428,13 +504,16 @@ export async function handleAuthCallback({ request }: { request: Request }): Pro
   clearPkceCookie(security)
 
   if (!result.ok) {
-    return redirectNoStore(
-      `/login?error=${encodeURIComponent(result.error.message || 'callback_failed')}`,
-    )
+    if (result.error.status === 429 || result.error.code === 'over_request_rate_limit') {
+      return redirectNoStore('/login?error=rate_limited')
+    }
+    if (result.error.code === 'otp_expired' || /otp_expired|expired/i.test(result.error.message)) {
+      return redirectNoStore('/login?error=otp_expired')
+    }
+    return redirectNoStore('/login?error=oauth_failed')
   }
 
   applyTokenCookies(result.data, request)
   const redirectTo = safeAppRedirectPath(pkce.redirect, '/')
-  // Recovery flows land on reset-password; email confirm typically /login or stored redirect.
   return redirectNoStore(redirectTo)
 }
