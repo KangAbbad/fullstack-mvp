@@ -102,7 +102,10 @@ describe('hooks/safety-guard.mjs', () => {
     })
 
     it('allows commit messages that mention --no-verify inside quotes', () => {
-      assert.equal(runHook('git commit -m "docs: explain why --no-verify is blocked"').decision, 'allow')
+      assert.equal(
+        runHook('git commit -m "docs: explain why --no-verify is blocked"').decision,
+        'allow',
+      )
     })
   })
 
@@ -128,7 +131,10 @@ describe('hooks/safety-guard.mjs', () => {
     })
 
     it('allows git push to feature branch', () => {
-      assert.equal(runHook('git push -u origin feat/ci-and-test-suite', { cwd: repoWithStaging }).decision, 'allow')
+      assert.equal(
+        runHook('git push -u origin feat/ci-and-test-suite', { cwd: repoWithStaging }).decision,
+        'allow',
+      )
     })
   })
 
@@ -136,31 +142,49 @@ describe('hooks/safety-guard.mjs', () => {
     it('denies deleting local main or staging branches', () => {
       assert.equal(runHook('git branch -d main', { cwd: repoWithStaging }).decision, 'deny')
       assert.equal(runHook('git branch -D staging', { cwd: repoWithStaging }).decision, 'deny')
-      assert.equal(runHook('git branch --delete staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(
+        runHook('git branch --delete staging', { cwd: repoWithStaging }).decision,
+        'deny',
+      )
     })
 
     it('denies deleting remote main or staging via git push', () => {
-      assert.equal(runHook('git push origin --delete main', { cwd: repoWithStaging }).decision, 'deny')
-      assert.equal(runHook('git push origin --delete staging', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(
+        runHook('git push origin --delete main', { cwd: repoWithStaging }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('git push origin --delete staging', { cwd: repoWithStaging }).decision,
+        'deny',
+      )
       assert.equal(runHook('git push origin -d staging', { cwd: repoWithStaging }).decision, 'deny')
       assert.equal(runHook('git push origin :staging', { cwd: repoWithStaging }).decision, 'deny')
-      assert.equal(runHook('git push origin :refs/heads/main', { cwd: repoWithStaging }).decision, 'deny')
+      assert.equal(
+        runHook('git push origin :refs/heads/main', { cwd: repoWithStaging }).decision,
+        'deny',
+      )
     })
 
     it('denies deleting main or staging via gh api DELETE', () => {
       assert.equal(
         runHook('gh api --method DELETE repos/owner/repo/git/refs/heads/staging').decision,
-        'deny'
+        'deny',
       )
       assert.equal(
         runHook('gh api -X DELETE repos/owner/repo/git/refs/heads/main').decision,
-        'deny'
+        'deny',
       )
     })
 
     it('allows deleting feature branches locally and remotely', () => {
-      assert.equal(runHook('git branch -d feat/my-feature', { cwd: repoWithStaging }).decision, 'allow')
-      assert.equal(runHook('git push origin --delete feat/my-feature', { cwd: repoWithStaging }).decision, 'allow')
+      assert.equal(
+        runHook('git branch -d feat/my-feature', { cwd: repoWithStaging }).decision,
+        'allow',
+      )
+      assert.equal(
+        runHook('git push origin --delete feat/my-feature', { cwd: repoWithStaging }).decision,
+        'allow',
+      )
     })
   })
 
@@ -203,6 +227,112 @@ describe('hooks/safety-guard.mjs', () => {
 
     it('allows non-mutating wrangler whoami', () => {
       assert.equal(runHook('wrangler whoami').decision, 'allow')
+    })
+  })
+
+  describe('hardening (task 05)', () => {
+    let featureRepo
+    let stagingCheckout
+    before(() => {
+      featureRepo = initTempGitRepo('fmk-feature-', { createStaging: true })
+      execSync('git checkout -q -b feat/x', { cwd: featureRepo, stdio: 'ignore' })
+      stagingCheckout = initTempGitRepo('fmk-stagingco-', { createStaging: true })
+      execSync('git checkout -q staging', { cwd: stagingCheckout, stdio: 'ignore' })
+    })
+    after(() => {
+      rmSync(featureRepo, { recursive: true, force: true })
+      rmSync(stagingCheckout, { recursive: true, force: true })
+    })
+
+    it('denies git add -A hidden between quote-bearing echos', () => {
+      assert.equal(runHook(`echo '"' && git add -A && echo '"'`).decision, 'deny')
+    })
+    it('denies git add -A after an unterminated quote', () => {
+      assert.equal(runHook(`echo "oops; git add -A`).decision, 'deny')
+    })
+    it('denies git add -A inside command substitution in double quotes', () => {
+      assert.equal(runHook(`echo "$(git add -A)"`).decision, 'deny')
+    })
+    it('denies git -C <dir> add -A', () => {
+      assert.equal(runHook('git -C /tmp add -A').decision, 'deny')
+    })
+    it('allows quoted mention of git add -A', () => {
+      assert.equal(runHook(`echo 'git add -A' && git add src/a.ts`).decision, 'allow')
+    })
+
+    it('denies bare git push on main with staging', () => {
+      assert.equal(runHook('git push', { cwd: repoWithStaging }).decision, 'deny')
+    })
+    it('denies git push origin HEAD on main with staging', () => {
+      assert.equal(runHook('git push origin HEAD', { cwd: repoWithStaging }).decision, 'deny')
+    })
+    it('force_asks bare git push on main without staging', () => {
+      assert.equal(runHook('git push', { cwd: repoMainOnly }).decision, 'force_ask')
+    })
+    it('allows bare git push on feature branch', () => {
+      assert.equal(runHook('git push', { cwd: featureRepo }).decision, 'allow')
+    })
+    it('resolves git -C to the target repo', () => {
+      assert.equal(runHook(`git -C ${repoWithStaging} push`, { cwd: featureRepo }).decision, 'deny')
+      assert.equal(
+        runHook(`git -C "${featureRepo}" push`, { cwd: repoWithStaging }).decision,
+        'allow',
+      )
+    })
+    it('denies git push origin HEAD:main from a feature branch', () => {
+      assert.equal(runHook('git push origin HEAD:main', { cwd: featureRepo }).decision, 'deny')
+    })
+
+    it('denies gh pr create --base main from feature branch', () => {
+      assert.equal(runHook('gh pr create --base main', { cwd: featureRepo }).decision, 'deny')
+      assert.equal(runHook('gh pr create -B main --fill', { cwd: featureRepo }).decision, 'deny')
+      assert.equal(
+        runHook('gh pr create --base=main --head feat/y', { cwd: stagingCheckout }).decision,
+        'deny',
+      )
+    })
+    it('allows gh pr create --base main from staging or release-please', () => {
+      assert.equal(runHook('gh pr create --base main', { cwd: stagingCheckout }).decision, 'allow')
+      assert.equal(
+        runHook('gh pr create --base main --head release-please--branches--main', {
+          cwd: featureRepo,
+        }).decision,
+        'allow',
+      )
+    })
+    it('allows gh pr create --base staging from feature branch', () => {
+      assert.equal(runHook('gh pr create --base staging', { cwd: featureRepo }).decision, 'allow')
+    })
+
+    it('denies gh pr merge --delete-branch on staging', () => {
+      assert.equal(
+        runHook('gh pr merge --delete-branch', { cwd: stagingCheckout }).decision,
+        'deny',
+      )
+      assert.equal(runHook('gh pr merge -d staging', { cwd: featureRepo }).decision, 'deny')
+      assert.equal(runHook('gh pr merge --squash -d', { cwd: stagingCheckout }).decision, 'deny')
+    })
+    it('allows gh pr merge --delete-branch on feature branch', () => {
+      assert.equal(
+        runHook('gh pr merge --squash --delete-branch', { cwd: featureRepo }).decision,
+        'allow',
+      )
+    })
+    it('allows gh pr merge without --delete-branch on staging', () => {
+      assert.equal(runHook('gh pr merge --merge', { cwd: stagingCheckout }).decision, 'allow')
+    })
+
+    it('denies gh auth switch', () => {
+      const r = runHook('gh auth switch -u someone')
+      assert.equal(r.decision, 'deny')
+      assert.match(r.reason, /GH_TOKEN/)
+    })
+    it('allows gh auth token / status', () => {
+      assert.equal(runHook('gh auth status').decision, 'allow')
+      assert.equal(
+        runHook('GH_TOKEN="$(gh auth token -h github.com -u me)" gh pr list').decision,
+        'allow',
+      )
     })
   })
 

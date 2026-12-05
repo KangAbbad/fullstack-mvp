@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
-import { execSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 function readStdinJson() {
   try {
@@ -22,15 +23,171 @@ function hasStagingBranch(cwd) {
   }
 }
 
-function stripQuotedText(cmd) {
-  return cmd.replace(/"(?:\\.|[^"\\])*"/g, '""').replace(/'[^']*'/g, "''")
+function currentBranch(cwd) {
+  if (!cwd) return ''
+  try {
+    return execSync('git symbolic-ref --short -q HEAD', {
+      cwd,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+    }).trim()
+  } catch {
+    return ''
+  }
 }
 
-function checkCommand(commandLine, cwd) {
-  const cleaned = stripQuotedText(commandLine)
+/**
+ * Character-level scanner. Splits a command line into segments on `;`, `&`, `&&`, `|`, `||`
+ * and newlines, tracking single quotes, double quotes and backslash escapes.
+ * Each segment has `cleaned` (quoted text masked) and `words` (shell-unquoted values).
+ * Command substitutions inside double quotes are scanned as extra segments.
+ * An unterminated quote is treated as a literal character so it cannot mask later commands.
+ */
+function parseSegments(input) {
+  const out = []
+  let cleaned = ''
+  let words = []
+  let word = ''
+  let active = false
 
+  const endWord = () => {
+    if (active) words.push(word)
+    word = ''
+    active = false
+  }
+  const endSegment = () => {
+    endWord()
+    if (cleaned.trim() || words.length) out.push({ cleaned: cleaned.trim(), words })
+    cleaned = ''
+    words = []
+  }
+
+  let i = 0
+  while (i < input.length) {
+    const ch = input[i]
+    if (ch === '\\') {
+      if (i + 1 < input.length) {
+        word += input[i + 1]
+        cleaned += input[i + 1]
+        active = true
+        i += 2
+      } else {
+        i++
+      }
+    } else if (ch === "'") {
+      const end = input.indexOf("'", i + 1)
+      if (end === -1) {
+        word += ch
+        cleaned += ch
+        active = true
+        i++
+      } else {
+        word += input.slice(i + 1, end)
+        cleaned += "''"
+        active = true
+        i = end + 1
+      }
+    } else if (ch === '"') {
+      let j = i + 1
+      let content = ''
+      let closed = false
+      const nested = []
+      while (j < input.length) {
+        const c = input[j]
+        if (c === '\\' && j + 1 < input.length) {
+          content += input[j + 1]
+          j += 2
+        } else if (c === '"') {
+          closed = true
+          break
+        } else if (c === '$' && input[j + 1] === '(') {
+          let depth = 1
+          let k = j + 2
+          while (k < input.length && depth > 0) {
+            if (input[k] === '(') depth++
+            else if (input[k] === ')') depth--
+            k++
+          }
+          nested.push(input.slice(j + 2, depth === 0 ? k - 1 : k))
+          content += input.slice(j, k)
+          j = k
+        } else if (c === '`') {
+          const k = input.indexOf('`', j + 1)
+          const stop = k === -1 ? input.length : k
+          nested.push(input.slice(j + 1, stop))
+          content += input.slice(j, stop + 1)
+          j = stop + 1
+        } else {
+          content += c
+          j++
+        }
+      }
+      if (!closed) {
+        word += ch
+        cleaned += ch
+        active = true
+        i++
+      } else {
+        for (const n of nested) out.push(...parseSegments(n))
+        word += content
+        cleaned += '""'
+        active = true
+        i = j + 1
+      }
+    } else if (ch === ';' || ch === '&' || ch === '|' || ch === '\n' || ch === '\r') {
+      endSegment()
+      i++
+    } else if (ch === ' ' || ch === '\t') {
+      endWord()
+      cleaned += ' '
+      i++
+    } else {
+      word += ch
+      cleaned += ch
+      active = true
+      i++
+    }
+  }
+  endSegment()
+  return out
+}
+
+// Matches `git` plus any global options (-C <dir>, -c k=v, --flag[=v]) before the subcommand.
+const G = String.raw`\bgit(?:\s+-[Cc]\s+\S+|\s+--[\w-]+(?:=\S+)?)*\s+`
+const END = String.raw`(?=\s|$)`
+
+function gitTargetDir(words, cwd) {
+  const idx = words.findIndex((w) => w === 'git' || w.endsWith('/git'))
+  let dir = cwd
+  if (idx === -1) return dir
+  for (let i = idx + 1; i < words.length; i++) {
+    const w = words[i]
+    if (w === '-C' && words[i + 1] !== undefined) {
+      dir = resolve(dir, words[i + 1])
+      i++
+    } else if (w === '-c' && words[i + 1] !== undefined) {
+      i++
+    } else if (w.startsWith('-')) {
+      continue
+    } else break
+  }
+  return dir
+}
+
+function optValue(words, long, short) {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]
+    if (w === long || (short && w === short)) return words[i + 1]
+    if (w.startsWith(`${long}=`)) return w.slice(long.length + 1)
+    if (short && w.startsWith(short) && w.length > short.length && !w.startsWith('--'))
+      return w.slice(short.length).replace(/^=/, '')
+  }
+  return undefined
+}
+
+function checkSegment({ cleaned, words }, cwd) {
   // 1. Block bulk git add (-A, --all, or bare ".")
-  if (/\bgit\s+add\b[^;&|\n]*(\s+-A\b|\s+--all\b|\s+\.(?=\s|$|[;&|]))/.test(cleaned)) {
+  if (new RegExp(`${G}add\\b.*(\\s+-A\\b|\\s+--all\\b|\\s+\\.${END})`).test(cleaned)) {
     return {
       decision: 'deny',
       reason:
@@ -39,7 +196,7 @@ function checkCommand(commandLine, cwd) {
   }
 
   // 2. Block bypassing git hooks on commit
-  if (/\bgit\s+commit\b[^;&|\n]*(\s+--no-verify\b|\s+-n\b)/.test(cleaned)) {
+  if (new RegExp(`${G}commit\\b.*(\\s+--no-verify\\b|\\s+-n\\b)`).test(cleaned)) {
     return {
       decision: 'deny',
       reason: 'Blocked by safety-guard hook: never bypass git hooks with `--no-verify` or `-n`.',
@@ -47,18 +204,17 @@ function checkCommand(commandLine, cwd) {
   }
 
   // 3. Block deleting main or staging branches (locally or remotely)
-  const deletesLocalProtectedBranch =
-    /\bgit\s+branch\b[^;&|\n]*(?:\s+-d\b|\s+-D\b|\s+--delete\b)[^;&|\n]*\s+(?:main|staging)(?=\s|$|[;&|])/.test(
-      cleaned,
-    )
-  const deletesRemoteProtectedBranchByFlag =
-    /\bgit\s+push\b[^;&|\n]*(?:\s+--delete\b|\s+-d\b)[^;&|\n]*\s+(?:refs\/heads\/)?(?:main|staging)(?=\s|$|[;&|])/.test(
-      cleaned,
-    )
-  const deletesRemoteProtectedBranchByRefspec =
-    /\bgit\s+push\b[^;&|\n]*\s+:(?:refs\/heads\/)?(?:main|staging)(?=\s|$|[;&|])/.test(cleaned)
+  const deletesLocalProtectedBranch = new RegExp(
+    `${G}branch\\b.*(?:\\s+-d\\b|\\s+-D\\b|\\s+--delete\\b).*\\s+(?:main|staging)${END}`,
+  ).test(cleaned)
+  const deletesRemoteProtectedBranchByFlag = new RegExp(
+    `${G}push\\b.*(?:\\s+--delete\\b|\\s+-d\\b).*\\s+(?:refs\\/heads\\/)?(?:main|staging)${END}`,
+  ).test(cleaned)
+  const deletesRemoteProtectedBranchByRefspec = new RegExp(
+    `${G}push\\b.*\\s+:(?:refs\\/heads\\/)?(?:main|staging)${END}`,
+  ).test(cleaned)
   const deletesProtectedBranchViaGhApi =
-    /\bgh\s+api\b[^;&|\n]*(?:--method(?:\s+|=)DELETE\b|-X\s*DELETE\b)[^;&|\n]*git\/refs\/heads\/(?:main|staging)(?=\s|$|[;&|])/.test(
+    /\bgh\s+api\b.*(?:--method(?:\s+|=)DELETE\b|-X\s*DELETE\b).*git\/refs\/heads\/(?:main|staging)(?=\s|$)/.test(
       cleaned,
     )
   if (
@@ -74,28 +230,140 @@ function checkCommand(commandLine, cwd) {
     }
   }
 
-  // 4. Guard direct git push to main (hard deny when staging branch exists; force_ask otherwise)
-  if (
-    /\bgit\s+push\b[^;&|\n]*(\s+main(?=\s|$|[;&|])|:main(?=\s|$|[;&|]))/.test(cleaned) &&
-    !/\bgit\s+push\b[^;&|\n]*--delete\b/.test(cleaned)
-  ) {
-    if (hasStagingBranch(cwd)) {
-      return {
-        decision: 'deny',
-        reason:
-          'Blocked by safety-guard hook: never push directly to `main` when a `staging` branch exists. Push to `staging` and open a Pull Request from `staging` -> `main`.',
+  // 4. Guard git push to main (explicit, or implicit via HEAD while on main)
+  if (new RegExp(`${G}push${END}`).test(cleaned)) {
+    const dir = gitTargetDir(words, cwd)
+    const pushIdx = words.indexOf('push')
+    const rest = pushIdx === -1 ? [] : words.slice(pushIdx + 1)
+    const positional = rest.filter((w) => !w.startsWith('-'))
+    const hasDelete = rest.some((w) => w === '--delete' || w === '-d')
+    const pushesTags = rest.some((w) => w === '--tags' || w === '--all' || w === '--mirror')
+    const explicitMain = positional
+      .slice(1)
+      .some((w) => /^(?:\+?(?:refs\/heads\/)?main|[^:]*:(?:refs\/heads\/)?main)$/.test(w))
+    const implicitHead =
+      !pushesTags &&
+      (positional.length <= 1 || (positional.length === 2 && positional[1] === 'HEAD')) &&
+      currentBranch(dir) === 'main'
+    if (!hasDelete && (explicitMain || implicitHead)) {
+      if (hasStagingBranch(dir)) {
+        return {
+          decision: 'deny',
+          reason:
+            'Blocked by safety-guard hook: never push directly to `main` when a `staging` branch exists. Push to `staging` and open a Pull Request from `staging` -> `main`.',
+        }
       }
-    }
-    return {
-      decision: 'force_ask',
-      reason:
-        'Safety-guard confirmation: direct push to `main` detected (no `staging` branch found in this repo). Confirm before pushing.',
+      return {
+        decision: 'force_ask',
+        reason:
+          'Safety-guard confirmation: direct push to `main` detected (no `staging` branch found in this repo). Confirm before pushing.',
+      }
     }
   }
 
-  // 4. Block unprofiled mutating wrangler commands (allow --dry-run and explicit --profile)
+  // 5. gh pr create --base main only from staging / release-please--*
+  if (/\bgh\s+pr\s+create\b/.test(cleaned)) {
+    const base = optValue(words, '--base', '-B')
+    if (base === 'main') {
+      const headOpt = optValue(words, '--head', '-H')
+      const head = (headOpt ?? currentBranch(cwd)).replace(/^[^:]+:/, '')
+      if (head !== 'staging' && !head.startsWith('release-please--')) {
+        if (!head) {
+          return {
+            decision: 'force_ask',
+            reason:
+              'Safety-guard confirmation: `gh pr create --base main` with unknown head branch. Only `staging` or `release-please--*` may target `main`.',
+          }
+        }
+        return {
+          decision: 'deny',
+          reason: `Blocked by safety-guard hook: \`gh pr create --base main\` from \`${head}\`. Only \`staging\` or \`release-please--*\` may target \`main\`; open feature PRs against \`staging\`.`,
+        }
+      }
+    }
+  }
+
+  // 6. gh pr merge --delete-branch must not delete staging when merging staging -> main
+  if (/\bgh\s+pr\s+merge\b/.test(cleaned)) {
+    const mergeIdx = words.indexOf('merge')
+    const rest = mergeIdx === -1 ? [] : words.slice(mergeIdx + 1)
+    const deletes = rest.some(
+      (w) => w === '--delete-branch' || (/^-[a-zA-Z]+$/.test(w) && w.slice(1).includes('d')),
+    )
+    if (deletes) {
+      const valueFlags = new Set([
+        '--repo',
+        '-R',
+        '--body',
+        '-b',
+        '--body-file',
+        '-F',
+        '--subject',
+        '-t',
+        '--match-head-commit',
+        '--author-email',
+        '-A',
+      ])
+      let selector
+      for (let i = 0; i < rest.length; i++) {
+        if (valueFlags.has(rest[i])) i++
+        else if (!rest[i].startsWith('-')) {
+          selector = rest[i]
+          break
+        }
+      }
+      const repo = optValue(rest, '--repo', '-R')
+      let head = ''
+      let base = ''
+      if (selector === undefined) {
+        head = currentBranch(cwd)
+      } else if (!/^\d+$|^https?:/.test(selector)) {
+        head = selector
+      }
+      if (selector !== undefined && /^\d+$|^https?:/.test(selector)) {
+        try {
+          const args = ['pr', 'view', selector, '--json', 'headRefName,baseRefName']
+          if (repo) args.push('--repo', repo)
+          const info = JSON.parse(
+            execFileSync('gh', args, {
+              cwd,
+              stdio: ['ignore', 'pipe', 'ignore'],
+              encoding: 'utf8',
+              timeout: 15000,
+            }),
+          )
+          head = info.headRefName
+          base = info.baseRefName
+        } catch {
+          return {
+            decision: 'force_ask',
+            reason:
+              'Safety-guard confirmation: `gh pr merge --delete-branch` could not verify the PR head/base. Never delete `staging` when merging `staging` -> `main`.',
+          }
+        }
+      }
+      if (head === 'staging' && (base === '' || base === 'main')) {
+        return {
+          decision: 'deny',
+          reason:
+            'Blocked by safety-guard hook: never use `--delete-branch` / `-d` when merging `staging` -> `main`. Re-run `gh pr merge` without it.',
+        }
+      }
+    }
+  }
+
+  // 7. Block global gh account switching (race conditions across concurrent workspaces)
+  if (/\bgh\s+auth\s+switch\b/.test(cleaned)) {
+    return {
+      decision: 'deny',
+      reason:
+        'Blocked by safety-guard hook: `gh auth switch` mutates global state and races across concurrent workspaces. Use a per-process token instead: `GH_TOKEN="$(gh auth token -h github.com -u <owner>)" gh ...`.',
+    }
+  }
+
+  // 8. Block unprofiled mutating wrangler commands (allow --dry-run and explicit --profile)
   const wranglerMutating =
-    /\bwrangler\b[^;&|\n]*\b(deploy|secret\s+(put|delete|bulk)|r2\s+bucket\s+(create|delete)|hyperdrive\s+(create|update|delete)|d1\s+(create|delete|execute)|kv\s+namespace\s+(create|delete))\b/
+    /\bwrangler\b.*\b(deploy|secret\s+(put|delete|bulk)|r2\s+bucket\s+(create|delete)|hyperdrive\s+(create|update|delete)|d1\s+(create|delete|execute)|kv\s+namespace\s+(create|delete))\b/
   if (wranglerMutating.test(cleaned)) {
     const hasProfile = /\s--profile(?:\s|=)\S+/.test(cleaned)
     const isDryRun = /\s--dry-run\b/.test(cleaned)
@@ -108,7 +376,17 @@ function checkCommand(commandLine, cwd) {
     }
   }
 
-  return { decision: 'allow' }
+  return null
+}
+
+function checkCommand(commandLine, cwd) {
+  let ask = null
+  for (const seg of parseSegments(commandLine)) {
+    const r = checkSegment(seg, cwd)
+    if (r?.decision === 'deny') return r
+    if (r && !ask) ask = r
+  }
+  return ask ?? { decision: 'allow' }
 }
 
 const payload = readStdinJson()
