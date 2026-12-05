@@ -28,8 +28,8 @@ __PACKAGE_MANAGER__ run dev
 
 ### Environment & Locale
 
-- **Secrets live in `.dev.vars`** (per Worker, e.g. `apps/web/.dev.vars` and `apps/api/.dev.vars`) locally and in `wrangler secret put` for staging/production. Supabase keys are read server-side by the BFF only; the browser never receives them, so there are no `VITE_SUPABASE_*` variables.
-- **`apps/web/.env.local`** holds only non-secret Vite variables such as `VITE_APP_LOCALE` (`id` | `en`, default `id`). The API uses `APP_LOCALE`. User-facing copy comes from `@starter/shared` bilingual messages.
+- **Secrets live in `apps/api/.dev.vars`** locally and in `wrangler secret put` on `apps/api` for staging/production. Supabase keys are read server-side by the API BFF only; the browser and `apps/web` never receive them, so there are no `VITE_SUPABASE_*` variables or `apps/web/.dev.vars`.
+- **`apps/web/.env.local`** holds only non-secret Vite variables such as `VITE_APP_LOCALE` (`id` | `en`, default `id`). `apps/api` uses `APP_LOCALE` and `OAUTH_GOOGLE_ENABLED`. User-facing copy comes from `@starter/shared` bilingual messages.
 
 For manual environment variable details, production setup, and Cloudflare/GitHub CLI configuration, see [docs/ENVIRONMENT_SETUP.md](./docs/ENVIRONMENT_SETUP.md).
 

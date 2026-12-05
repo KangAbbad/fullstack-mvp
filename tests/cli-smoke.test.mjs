@@ -107,7 +107,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
 
     // Per-project isolated cookie & storage namespaces (zero legacy brand leakage)
     const cookieParse = readFileSync(
-      join(targetDir, 'apps/web/src/server/auth/cookie-parse.ts'),
+      join(targetDir, 'apps/api/src/auth/cookie-parse.ts'),
       'utf8',
     )
     for (const cookieName of [
@@ -122,9 +122,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
         `Expected BFF cookie "${cookieName}" in cookie-parse.ts`,
       )
     }
-
-    const cookiesFile = readFileSync(join(targetDir, 'apps/web/src/server/auth/cookies.ts'), 'utf8')
-    assert.match(cookiesFile, /demo_laundry_session/)
 
     const sessionFile = readFileSync(join(targetDir, 'apps/web/src/lib/session.ts'), 'utf8')
     assert.match(sessionFile, /'demo_laundry\.auth\.session'/)
@@ -666,10 +663,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(apiEnv, /^APP_LOCALE=id-ID$/m)
     assert.match(apiEnv, /^APP_TIMEZONE=Asia\/Jakarta$/m)
 
-    const devVarsExample = readFileSync(join(targetDir, 'apps/web/.dev.vars.example'), 'utf8')
-    assert.match(devVarsExample, /^APP_LOCALE=id-ID$/m)
-    assert.match(devVarsExample, /^APP_TIMEZONE=Asia\/Jakarta$/m)
-
     const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
     assert.match(projectContext, /`type=dashboard`, `locale=id` \(`id-ID`, `Asia\/Jakarta`\)/)
 
@@ -719,10 +712,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     const apiEnv = readFileSync(join(targetDir, 'apps/api/.env.example'), 'utf8')
     assert.match(apiEnv, /^APP_LOCALE=en-US$/m)
     assert.match(apiEnv, /^APP_TIMEZONE=UTC$/m)
-
-    const devVarsExample = readFileSync(join(targetDir, 'apps/web/.dev.vars.example'), 'utf8')
-    assert.match(devVarsExample, /^APP_LOCALE=en-US$/m)
-    assert.match(devVarsExample, /^APP_TIMEZONE=UTC$/m)
 
     const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
     assert.match(projectContext, /`type=saas`, `locale=en` \(`en-US`, `UTC`\)/)

@@ -5,7 +5,7 @@ Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **
 > **Penting (Supabase API Keys 2027 Ready):**
 > Gunakan **Publishable Key (`sb_publishable_...`)** dari **Supabase Dashboard -> Project Settings -> API Keys -> tab Publishable and secret API keys**. Legacy JWT keys (`anon` dan `service_role`) mulai dihentikan pada awal 2027 ([Migrating to new API keys](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys)).
 > Backend `apps/api` sudah bebas `service_role` key karena memakai **ES256 JWKS** (`SUPABASE_URL`) + PostgreSQL RLS (`withRlsContext`).
-> **BFF auth (ADR 0006):** `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` hanya disimpan di **server web worker** (bukan `VITE_*`). Frontend **NEVER** membundle kunci Supabase ke client bundle.
+> **BFF auth (ADR 0008):** `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_LOCALE`, dan `OAUTH_GOOGLE_ENABLED` hanya disimpan di **server API worker (`apps/api`)** — bukan di `apps/web` maupun `VITE_*`. Frontend tidak pernah membundle kunci Supabase ke client bundle.
 
 ---
 
@@ -42,14 +42,13 @@ Langkah manual di bawah tetap disediakan sebagai referensi/fallback apabila Anda
 
 File lokal berikut sudah masuk `.gitignore` dan **tidak boleh di-commit**. Pisahkan secret runtime Worker (`.dev.vars`) dari variabel build/CLI (`.env.local`) sesuai tabel berikut:
 
-| File                  | Dipakai Oleh                                                 | Variabel yang Ditempatkan di Sini                                                                                                                                                             | Sumber Template              |
-| :-------------------- | :----------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------- |
-| `apps/web/.dev.vars`  | Web BFF Worker runtime (Cloudflare Vite / `wrangler dev`)    | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `OAUTH_GOOGLE_ENABLED` (`'true'` opt-in, default disembunyikan), opsional `API_ORIGIN` override                                                   | `apps/web/.dev.vars.example` |
-| `apps/web/.env.local` | Vite client build / browser-safe env                         | `VITE_APP_LOCALE` (`'id'` \| `'en'`, default `'id'`), opsional `VITE_API_URL` fallback lintas-origin. **Jangan** taruh `SUPABASE_PUBLISHABLE_KEY` atau secret di sini                         | `apps/web/.env.example`      |
-| `apps/api/.dev.vars`  | API Worker runtime (`wrangler dev`) & integrasi pihak ketiga | `ENVIRONMENT`, `SUPABASE_URL`, `DATABASE_URL`, `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, `WEB_ORIGIN`, `APP_LOCALE`, serta secret API pihak ketiga (`RESEND_API_KEY`, dll.) | `apps/api/.env.example`      |
-| `apps/api/.env.local` | CLI `drizzle-kit`, `db:migrate`, `db:seed`, dan E2E runner   | `DATABASE_URL`, `SUPABASE_URL` (tidak perlu secret API pihak ketiga kecuali dipakai saat seed/E2E)                                                                                            | `apps/api/.env.example`      |
+| File                  | Dipakai Oleh                                                 | Variabel yang Ditempatkan di Sini                                                                                                                                                                                                                 | Sumber Template         |
+| :-------------------- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------- |
+| `apps/web/.env.local` | Vite client build / browser-safe env                         | `VITE_APP_LOCALE` (`'id'` \| `'en'`, default `'id'`), opsional `VITE_API_URL` fallback lintas-origin. **Jangan** taruh `SUPABASE_PUBLISHABLE_KEY` atau secret di sini                                                                             | `apps/web/.env.example` |
+| `apps/api/.dev.vars`  | API Worker runtime (`wrangler dev`) & integrasi pihak ketiga | `ENVIRONMENT`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, `WEB_ORIGIN`, `APP_LOCALE`, `OAUTH_GOOGLE_ENABLED`, serta secret API pihak ketiga (`RESEND_API_KEY`, dll.) | `apps/api/.env.example` |
+| `apps/api/.env.local` | CLI `drizzle-kit`, `db:migrate`, `db:seed`, dan E2E runner   | `DATABASE_URL`, `SUPABASE_URL` (tidak perlu secret API pihak ketiga kecuali dipakai saat seed/E2E)                                                                                                                                                | `apps/api/.env.example` |
 
-> **Aturan Cepat:** Semua secret runtime Worker (kunci BFF Supabase, URL database Hyperdrive lokal, dan API key pihak ketiga) masuk ke **`.dev.vars`** untuk lokal dan `wrangler secret put` untuk staging/production. `.env.local` di `apps/api` hanya dibaca oleh skrip CLI (`drizzle-kit`, seed, E2E), sedangkan `.env.local` di `apps/web` hanya untuk variabel Vite non-secret (`VITE_APP_LOCALE`).
+> **Aturan Cepat:** Semua secret runtime Worker (kunci Supabase Auth BFF & JWKS, URL database Hyperdrive lokal, dan API key pihak ketiga) masuk ke **`apps/api/.dev.vars`** untuk lokal dan `wrangler secret put --cwd apps/api` untuk staging/production. `apps/web` tidak memakai `.dev.vars` ataupun secret Supabase. `.env.local` di `apps/api` hanya dibaca oleh skrip CLI (`drizzle-kit`, seed, E2E), sedangkan `.env.local` di `apps/web` hanya untuk variabel Vite non-secret (`VITE_APP_LOCALE`).
 
 ---
 
@@ -61,18 +60,13 @@ Mode ini menjalankan frontend (`localhost:3760`) dan API (`localhost:3761`) di l
 
 ```bash
 cp apps/web/.env.example apps/web/.env.local
-cp apps/web/.dev.vars.example apps/web/.dev.vars
 cp apps/api/.env.example apps/api/.dev.vars
 cp apps/api/.env.example apps/api/.env.local
 ```
 
-### Langkah 2: Isi env web (client + BFF server-only)
+### Langkah 2: Isi `apps/web/.env.local` (client non-secret only)
 
-- **Client (`apps/web/.env.local`):** Jangan taruh kunci Supabase di file ini. Browser memakai same-origin `/api` (BFF proxy). Atur `VITE_APP_LOCALE=id` (atau `en`), dan `VITE_API_URL` hanya bila butuh fallback lintas-origin.
-- **BFF server-only (`apps/web/.dev.vars`):** Isi `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` (dari `.dev.vars.example`). Untuk staging/prod, gunakan `wrangler secret put` pada `apps/web` (CI `deploy-staging.yml` / `deploy.yml` menyinkronkan dari GitHub Secrets). Set `OAUTH_GOOGLE_ENABLED=true` hanya jika tombol login Google di `/login` ingin diaktifkan.
-- **Jalur Dashboard:** Buka proyek Staging di Supabase -> **Project Settings -> API Keys** -> salin **Project URL** dan **Publishable key (`sb_publishable_...`)** untuk **server web**, bukan bundle Vite.
-  _(Agent juga dapat mengisi otomatis via MCP `supabase-starter-app-stg` -> `get_project_url` & `get_publishable_keys`.)_
-- **Docs resmi:** [Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
+- **Client (`apps/web/.env.local`):** Jangan taruh kunci Supabase di file ini. Browser memakai same-origin `/api` (proxy ke `apps/api`). Atur `VITE_APP_LOCALE=id` (atau `en`), dan `VITE_API_URL` hanya bila butuh fallback lintas-origin.
 
 ```env
 # apps/web/.env.local (client non-secret only)
@@ -81,17 +75,12 @@ VITE_APP_LOCALE=id
 # VITE_API_URL=http://localhost:3761
 ```
 
-```env
-# apps/web/.dev.vars (Web BFF server-only / wrangler secret)
-SUPABASE_URL=https://__SUPABASE_STG_REF__.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-# Opt-in Google OAuth button on /login (default hidden):
-# OAUTH_GOOGLE_ENABLED=true
-```
-
 ### Langkah 3: Isi `apps/api/.dev.vars` dan `apps/api/.env.local`
 
-- **Jalur Dashboard:** Buka proyek Staging di Supabase -> klik tombol **Connect** (bar atas) -> tab **Connection String** -> pilih **Method: Session pooler** (port `5432`, kompatibel IPv4 untuk lokal & Hyperdrive).
+- **Auth BFF & JWKS (`apps/api/.dev.vars`):** Buka proyek Staging di Supabase -> **Project Settings -> API Keys** -> salin **Project URL** (`SUPABASE_URL`) dan **Publishable key (`sb_publishable_...`)** (`SUPABASE_PUBLISHABLE_KEY`) ke `apps/api/.dev.vars` (bukan ke `apps/web` atau bundle Vite). Set `OAUTH_GOOGLE_ENABLED=true` hanya jika tombol login Google di `/login` ingin diaktifkan.
+  _(Agent juga dapat mengisi otomatis via MCP `supabase-starter-app-stg` -> `get_project_url` & `get_publishable_keys`.)_
+- **Docs resmi:** [Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
+- **Database Session Pooler (`apps/api/.dev.vars` & `.env.local`):** Buka proyek Staging di Supabase -> klik tombol **Connect** (bar atas) -> tab **Connection String** -> pilih **Method: Session pooler** (port `5432`, kompatibel IPv4 untuk lokal & Hyperdrive).
 - **Penting (Region Host):** Salin **seluruh URI** dari tombol **Connect** karena host region (misalnya `aws-0-ap-southeast-1.pooler.supabase.com` vs `aws-1-ap-southeast-1.pooler.supabase.com`) dapat berbeda per proyek.
 - **Penting (URL-Encode Password):** Jika password database mengandung karakter khusus (`@`, `#`, `%`, `?`, `/`, `:`, `&`), encode dulu lewat terminal agar URI valid (jangan kirim password ke chat):
   ```bash
@@ -105,10 +94,13 @@ Pastikan konfigurasi dasar di `apps/api/.dev.vars` dan `apps/api/.env.local` sel
 ```env
 ENVIRONMENT=staging
 SUPABASE_URL=https://__SUPABASE_STG_REF__.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 DATABASE_URL=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.__SUPABASE_STG_REF__:<URL_ENCODED_PASSWORD>@<POOLER_HOST>:5432/postgres
 WEB_ORIGIN=http://localhost:3760,http://127.0.0.1:3760
 APP_LOCALE=id
+# Opt-in Google OAuth button on /login (default hidden):
+# OAUTH_GOOGLE_ENABLED=true
 ```
 
 ### Langkah 4: Atur Supabase Auth URL Configuration (Staging)
@@ -116,7 +108,7 @@ APP_LOCALE=id
 - **Jalur Dashboard:** Buka proyek Staging di Supabase -> **Authentication -> URL Configuration**, lalu atur sesuai port web lokal di `apps/web/vite.config.ts` (`3760`, bukan `:5173`):
   - **Site URL:** `http://localhost:3760`
   - **Redirect URLs:** wajib sertakan callback BFF `http://localhost:3760/api/auth/callback` (plus wildcard `http://localhost:3760/**` bila dipakai; tambahkan `http://127.0.0.1:3760/api/auth/callback` atau URL Cloudflare Preview/Staging dengan pola `/api/auth/callback`)
-- Pastikan provider **Email** aktif di **Authentication -> Sign In / Providers**. Untuk OAuth Google, aktifkan provider di Supabase, daftarkan redirect BFF yang sama, dan set `OAUTH_GOOGLE_ENABLED=true` pada web worker.
+- Pastikan provider **Email** aktif di **Authentication -> Sign In / Providers**. Untuk OAuth Google, aktifkan provider di Supabase, daftarkan redirect BFF yang sama, dan set `OAUTH_GOOGLE_ENABLED=true` pada API worker (`apps/api/.dev.vars` atau secret Worker).
 - **Docs resmi:** [Supabase Auth Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ### Langkah 5: Jalankan lokal
@@ -132,8 +124,8 @@ __PACKAGE_MANAGER__ run dev
 Cocok untuk eksperimen offline atau testing terisolasi:
 
 1. Jalankan Supabase lokal (`supabase start`, port default di template `:3762` API / `:3763` DB).
-2. Jalankan `supabase status` untuk melihat **Publishable key** lokal, lalu pasang ke **web BFF server env** (`apps/web/.dev.vars`: `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY`).
-3. Aktifkan blok `MODE 1: Local + Docker` di env web BFF, `apps/api/.dev.vars`, dan `apps/api/.env.local`.
+2. Jalankan `supabase status` untuk melihat **Publishable key** lokal, lalu pasang ke **`apps/api/.dev.vars`** (`SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY`).
+3. Aktifkan blok `MODE 1: Local + Docker` di `apps/web/.env.local`, `apps/api/.dev.vars`, dan `apps/api/.env.local`.
 4. Terapkan migrasi database lokal lalu jalankan server dan verifikasi di `http://localhost:3760`:
    ```bash
    __PACKAGE_MANAGER__ run db:migrate
@@ -158,24 +150,19 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 - **Langkah lanjutan & verifikasi:** Setelah ID ditempel di `apps/api/wrangler.jsonc`, commit perubahan `wrangler.jsonc` dan jalankan `__PACKAGE_MANAGER__ run build` untuk memastikan konfigurasi valid sebelum deploy.
 - **Docs resmi:** [Cloudflare Hyperdrive: Get Started](https://developers.cloudflare.com/hyperdrive/get-started/)
 
-### B. Menambahkan Runtime Secrets pada Worker API dan Web BFF
+### B. Menambahkan Runtime Secrets pada Worker API
 
-- **Via Dashboard:** **Cloudflare Dashboard -> Workers & Pages -> `starter-app-api` / `starter-app-web` -> Settings -> Variables and Secrets -> Add (Type: Secret)**.
-- **Via CLI (API: JWKS + DB):**
+- **Via Dashboard:** **Cloudflare Dashboard -> Workers & Pages -> `starter-app-api` -> Settings -> Variables and Secrets -> Add (Type: Secret)**.
+- **Via CLI (API: Auth BFF + JWKS + DB):**
   ```bash
   wrangler --profile <profile> secret put SUPABASE_URL --cwd apps/api
+  wrangler --profile <profile> secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/api
   wrangler --profile <profile> secret put DATABASE_URL --cwd apps/api
   ```
-- **Via CLI (Web BFF: Auth REST publishable, server-only):**
-  ```bash
-  wrangler --profile <profile> secret put SUPABASE_URL --cwd apps/web
-  wrangler --profile <profile> secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/web
-  ```
-  _(API **tidak** memerlukan publishable/anon/service_role. Jangan membundle kunci Supabase ke build Vite. Tambahkan secret integrasi pihak ketiga pada API dengan pola yang sama.)_
+  _(`apps/web` tidak memerlukan secret Supabase ataupun `apps/web/.dev.vars`. Jangan membundle kunci Supabase ke build Vite. Tambahkan secret integrasi pihak ketiga pada `apps/api` dengan pola yang sama.)_
 - **Langkah lanjutan & verifikasi:** Pastikan semua secret tercatat dengan:
   ```bash
   wrangler --profile <profile> secret list --cwd apps/api
-  wrangler --profile <profile> secret list --cwd apps/web
   ```
   Setelah seluruh secret terpasang dan CI hijau, buka/merge PR `staging` -> `main` untuk memicu production deploy otomatis (atau jalankan deploy sesuai workflow repo).
 - **Docs resmi:** [Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
@@ -193,31 +180,31 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 | :------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token** (template _Edit Cloudflare Workers_, [docs resmi](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/)). Untuk deploy Worker baru pertama kali, gunakan scope account atau product-level Admin. Jika deploy mengubah route/custom domain, tambahkan izin `Zone -> Workers Routes: Write`. |
 | `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard -> Workers & Pages -> Overview** (panel kanan **Account ID**)                                                                                                                                                                                                                                                                                                                        |
-| `PROD_SUPABASE_URL`             | **Supabase Production -> Project Settings -> API Keys -> Project URL** (diinjeksikan ke **web BFF** + API JWKS, bukan `VITE_` build)                                                                                                                                                                                                                                                                        |
-| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production -> Project Settings -> API Keys -> Publishable key (`sb_publishable_...`)** sebagai **web worker secret only** (Auth REST BFF); jangan dimasukkan ke bundle Vite client                                                                                                                                                                                                               |
+| `PROD_SUPABASE_URL`             | **Supabase Production -> Project Settings -> API Keys -> Project URL** (diinjeksikan ke **API Worker `apps/api`**, bukan `apps/web` atau `VITE_` build)                                                                                                                                                                                                                                                     |
+| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production -> Project Settings -> API Keys -> Publishable key (`sb_publishable_...`)** sebagai **API Worker secret only** (`apps/api`); jangan dimasukkan ke `apps/web` atau bundle Vite client                                                                                                                                                                                                  |
 | `PROD_MIGRATE_DATABASE_URL`     | **Supabase Production -> Connect -> Session pooler (`:5432`)** (password sudah di-URL-encode)                                                                                                                                                                                                                                                                                                               |
 
 ### Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)
 
-| Nama                               | Jenis    | Keterangan                                                                                              |
-| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------------ |
-| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging untuk web BFF + API JWKS (khusus runtime server Worker)                            |
-| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) untuk **web worker** BFF (fallback preview secrets bila dipakai) |
-| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | URI Session Pooler (`:5432`) Supabase Staging (wajib jika `ENABLE_DB_MIGRATE` bernilai `'true'`)        |
-| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional; browser default `/api` via Service Binding + Bearer inject)                  |
-| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy pada workflow staging/production               |
+| Nama                               | Jenis    | Keterangan                                                                                                       |
+| :--------------------------------- | :------- | :--------------------------------------------------------------------------------------------------------------- |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging untuk API Worker (`apps/api` Auth BFF + JWKS, khusus runtime server Worker)                 |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) untuk **API Worker (`apps/api`)** (fallback preview secrets bila dipakai) |
+| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | URI Session Pooler (`:5432`) Supabase Staging (wajib jika `ENABLE_DB_MIGRATE` bernilai `'true'`)                 |
+| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional; browser default `/api` via Service Binding)                                           |
+| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy pada workflow staging/production                        |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 
 | Nama                               | Jenis           | Keterangan                                                                                                                                               |
 | :--------------------------------- | :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret          | Publishable key Staging untuk **web BFF** runtime                                                                                                        |
-| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk web BFF + API                                                                                                                 |
+| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret          | Publishable key Staging untuk **API Worker (`apps/api`)** runtime                                                                                        |
+| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk **API Worker (`apps/api`)**                                                                                                   |
 | `PREVIEW_VITE_API_URL`             | Variable        | URL API Preview/Staging (opsional; prefer same-origin `/api`)                                                                                            |
 | `PROD_VITE_API_URL`                | Variable        | URL API Production (default `/api` via Service Binding)                                                                                                  |
 | `RELEASE_PLEASE_TOKEN`             | Secret          | Fine-grained PAT (`Contents` & `Pull requests` R/W) agar PR `release-please` dan `sync-main-to-staging` langsung memicu `CI` tanpa blokir `GITHUB_TOKEN` |
 
-> **CI invariant (ADR 0006):** Jangan pernah menyuntikkan kunci Supabase ke variabel build Vite client. Workflow `deploy-staging.yml` / `deploy.yml` menyuntikkan `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` ke Worker lewat `wrangler secret put` **setelah** deploy (web BFF + API JWKS URL). Preview PR memakai secret runtime staging Worker yang sama tanpa masuk ke bundle Vite.
+> **CI invariant (ADR 0008):** Jangan pernah menyuntikkan kunci Supabase ke `apps/web` atau variabel build Vite client. Workflow `deploy-staging.yml` / `deploy.yml` menyuntikkan `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` hanya ke **API Worker (`apps/api`)** lewat `wrangler secret bulk` **setelah** `wrangler deploy`. Preview PR memakai secret runtime staging Worker yang sama tanpa masuk ke bundle Vite.
 
 ---
 
