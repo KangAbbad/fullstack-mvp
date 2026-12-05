@@ -209,12 +209,13 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 
-| Nama                               | Jenis           | Keterangan                                                    |
-| :--------------------------------- | :-------------- | :------------------------------------------------------------ |
-| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret          | Publishable key Staging untuk **web BFF** runtime             |
-| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk web BFF + API                      |
-| `PREVIEW_VITE_API_URL`             | Variable        | URL API Preview/Staging (opsional; prefer same-origin `/api`) |
-| `PROD_VITE_API_URL`                | Variable        | URL API Production (default `/api` via Service Binding)       |
+| Nama                               | Jenis           | Keterangan                                                                                                                                               |
+| :--------------------------------- | :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PREVIEW_SUPABASE_PUBLISHABLE_KEY` | Secret          | Publishable key Staging untuk **web BFF** runtime                                                                                                        |
+| `PREVIEW_SUPABASE_URL`             | Secret/Variable | URL Supabase Staging untuk web BFF + API                                                                                                                 |
+| `PREVIEW_VITE_API_URL`             | Variable        | URL API Preview/Staging (opsional; prefer same-origin `/api`)                                                                                            |
+| `PROD_VITE_API_URL`                | Variable        | URL API Production (default `/api` via Service Binding)                                                                                                  |
+| `RELEASE_PLEASE_TOKEN`             | Secret          | Fine-grained PAT (`Contents` & `Pull requests` R/W) agar PR `release-please` dan `sync-main-to-staging` langsung memicu `CI` tanpa blokir `GITHUB_TOKEN` |
 
 > **CI invariant (ADR 0006):** Jangan pernah menyuntikkan kunci Supabase ke variabel build Vite client. Workflow `deploy-staging.yml` / `deploy.yml` menyuntikkan `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` ke Worker lewat `wrangler secret put` **setelah** deploy (web BFF + API JWKS URL). Preview PR memakai secret runtime staging Worker yang sama tanpa masuk ke bundle Vite.
 
