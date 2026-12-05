@@ -40,6 +40,11 @@ jobs:
             exit 0
           fi
 
+          if git diff --quiet origin/staging origin/main; then
+            echo "staging already matches main file tree (e.g., staging -> main promotion merge); skipping sync until release commit lands."
+            exit 0
+          fi
+
           git checkout -B staging origin/staging
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
