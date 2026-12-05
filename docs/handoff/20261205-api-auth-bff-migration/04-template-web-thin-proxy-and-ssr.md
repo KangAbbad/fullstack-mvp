@@ -1,4 +1,4 @@
-# Task 05: Simplify Template Web to Thin UI + SSR + Same-Origin Proxy
+# Task 04: Simplify Template Web to Thin UI + SSR + Same-Origin Proxy
 
 - **Wave**: 2
 - **Depends On**: Task 01

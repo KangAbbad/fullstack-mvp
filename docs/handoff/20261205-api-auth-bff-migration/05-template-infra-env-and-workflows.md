@@ -1,4 +1,4 @@
-# Task 06: Update Template Infra, Workflows, Setup Scripts & CLI Tests
+# Task 05: Update Template Infra, Workflows, Setup Scripts & CLI Tests
 
 - **Wave**: 2
 - **Depends On**: Task 01, Task 02
