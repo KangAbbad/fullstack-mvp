@@ -16,6 +16,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
     "lint:docs": "node scripts/lint-docs.mjs",
     "test:docs": "node --test tests/lint-docs.test.mjs",
     "test:cli": "node --test tests/*.test.mjs",

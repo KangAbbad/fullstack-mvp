@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+staged_files=()
+while IFS= read -r -d '' file; do
+  staged_files+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "${#staged_files[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+partially_staged=()
+for file in "${staged_files[@]}"; do
+  if ! git diff --quiet -- "$file"; then
+    partially_staged+=("$file")
+  fi
+done
+
+if [ "${#partially_staged[@]}" -gt 0 ]; then
+  echo "pre-commit: refusing to commit partially-staged file(s) with unstaged working-tree edits:" >&2
+  for file in "${partially_staged[@]}"; do
+    echo "  - $file" >&2
+  done
+  echo "Stage all changes (git add) or stash unstaged edits (git stash push --keep-index) before committing." >&2
+  exit 1
+fi
+
+ROOT_PRETTIER=""
+if [ -x "./node_modules/.bin/prettier" ]; then
+  ROOT_PRETTIER="./node_modules/.bin/prettier"
+elif [ -x "./template/node_modules/.bin/prettier" ]; then
+  ROOT_PRETTIER="./template/node_modules/.bin/prettier"
+elif command -v prettier >/dev/null 2>&1; then
+  ROOT_PRETTIER="prettier"
+fi
+
+TEMPLATE_PRETTIER=""
+if [ -x "./template/node_modules/.bin/prettier" ]; then
+  TEMPLATE_PRETTIER="./node_modules/.bin/prettier"
+elif command -v prettier >/dev/null 2>&1; then
+  TEMPLATE_PRETTIER="prettier"
+fi
+
+root_files=()
+template_files=()
+for file in "${staged_files[@]}"; do
+  case "$file" in
+    template/*)
+      template_files+=("${file#template/}")
+      ;;
+    *)
+      root_files+=("$file")
+      ;;
+  esac
+done
+
+if [ "${#root_files[@]}" -gt 0 ] && [ -n "$ROOT_PRETTIER" ]; then
+  "$ROOT_PRETTIER" --ignore-unknown --write -- "${root_files[@]}"
+fi
+
+if [ "${#template_files[@]}" -gt 0 ] && [ -n "$TEMPLATE_PRETTIER" ]; then
+  (cd template && "$TEMPLATE_PRETTIER" --ignore-unknown --write -- "${template_files[@]}")
+fi
+
+for file in "${staged_files[@]}"; do
+  if ! git diff --quiet -- "$file"; then
+    git add -- "$file"
+  fi
+done
+
+should_lint_docs=0
+for file in "${staged_files[@]}"; do
+  case "$file" in
+    README.md|docs/*|template/docs/*|plugin/rules/*|plugin/skills/*|scripts/lint-docs.mjs|*.md)
+      should_lint_docs=1
+      break
+      ;;
+  esac
+done
+
+if [ "$should_lint_docs" -eq 1 ] && [ -f "scripts/lint-docs.mjs" ]; then
+  node scripts/lint-docs.mjs
+fi

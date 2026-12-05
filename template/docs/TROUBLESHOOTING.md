@@ -16,17 +16,17 @@ Common issues across local development, staging, and production deployments. For
    `WEB_ORIGIN=http://localhost:3760,http://127.0.0.1:3760`
 4. Restart `wrangler dev` after editing `apps/api/.dev.vars`.
 
-## 2. Session Cookie Issues on `localhost`
+## 2. Session Cookie & `workerd` Refresh Issues
 
-**Symptoms:** SSR renders an unauthenticated state or redirects to `/login` even though login appeared to succeed, or `POST /api/auth/login` / `GET /api/auth/session` does not show HttpOnly cookies in DevTools.
+**Symptoms:** SSR renders an unauthenticated state or redirects to `/login` even though login appeared to succeed, DevTools does not show HttpOnly cookies (`<slug>_access`, `<slug>_refresh`, `<slug>_org`), or Cloudflare Workers logs `Cannot perform I/O on behalf of a different request`.
 
 **Causes & Fixes:**
 
 - **Host mismatch (`localhost` vs `127.0.0.1`):** Browsers treat `localhost` and `127.0.0.1` as different cookie hosts. Open the web app consistently on `localhost` (recommended: `http://localhost:3760`).
-- **`Secure` / `__Host-` on HTTP:** Staging/production set `Secure` (and prefer `__Host-`) cookies over HTTPS. Local HTTP should use the non-`__Host-` fallback names and avoid `Secure` when `ENVIRONMENT=development`.
+- **`Secure` / `__Host-` on HTTP or missing `secure: true` on delete:** Staging/production set `Secure` (and prefer `__Host-`) cookies over HTTPS. Local HTTP uses non-`__Host-` names and omits `Secure` when `ENVIRONMENT=development`. When deleting `__Host-*` cookies, `deleteCookie` must always pass `secure: true` per RFC 6265bis.
 - **Wrong auth surface:** Login must go through same-origin `/api/auth/*` on the web worker. The browser must not call `*.supabase.co/auth` or hold tokens in `localStorage`.
-- **Stale session snapshot:** After switching Supabase projects or user accounts, clear browser cookies for `localhost:3760` (access + refresh + org cookies).
-- **OAuth / email callback:** Confirm Supabase Redirect URLs include `http://localhost:3760/api/auth/callback` (and the deployed web origin equivalent).
+- **Stale session snapshot:** After switching Supabase projects or user accounts, clear browser cookies for `localhost:3760` (`<slug>_access`, `<slug>_refresh`, `<slug>_pkce`, `<slug>_org`).
+- **Cross-request Promise sharing on `workerd`:** Never await a `fetch()` Promise created by another `Request` context inside `refresh-lock.ts`. Only cache plain serialized token payloads briefly within the reuse window and call `applyTokenCookies` on each request that consumes refreshed tokens.
 
 ## 3. Cloudflare Hyperdrive Cache & Connection Errors
 
@@ -48,7 +48,19 @@ Common issues across local development, staging, and production deployments. For
 
 **Checks:**
 
-1. **Token validity & JWKS:** Verify `SUPABASE_URL` on the **API** worker (`apps/api/.dev.vars`) matches `SUPABASE_URL` on the **web** BFF (server-only env / wrangler secrets). Both must point at the same Supabase project so JWKS matches tokens issued by Auth REST. There must be **no** client `VITE_SUPABASE_*`.
-2. **Organization context:** Multi-tenant endpoints require an active organization membership (`owner`, `admin`, or `viewer`) and a matching `organizationId` / `x-organization-id` header.
-3. **Scoped transaction helper:** Ensure repository methods run inside the API's RLS-aware transaction wrapper so `request.jwt.claims` and `role` are set before queries execute.
-4. **Proxy Bearer path:** Confirm the browser hits same-origin `/api/...` so the web proxy injects `Authorization: Bearer` from the HttpOnly access cookie. A missing/expired cookie yields 401 before RLS.
+1. **Token validity & JWKS:** Verify `SUPABASE_URL` on the **API** worker (`apps/api/.dev.vars`) matches `SUPABASE_URL` on the **web** BFF (`apps/web/.dev.vars` or wrangler secrets). Both must point at the same Supabase project so JWKS matches tokens issued by Auth REST. Keep client bundles free of browser Supabase keys.
+2. **Scoped `withRlsContext` transaction:** Every user-scoped and organization-scoped Drizzle query must run inside `withRlsContext`, which executes `SELECT set_config('request.jwt.claims', ...)` and `SET LOCAL role = 'authenticated'` in the same transaction. Queries outside `withRlsContext` run without `auth.uid()` claims and will fail RLS checks.
+3. **First-organization onboarding:** A newly signed-up user starts with zero rows in `memberships`; the first authenticated `GET /me` request automatically provisions a personal workspace (`owner` membership) inside the narrow privileged bootstrap boundary. Multi-tenant endpoints require an active organization membership (`owner`, `admin`, or `viewer`) and a matching `organizationId` / `x-organization-id` header.
+4. **Proxy Bearer path:** Confirm the browser hits same-origin `/api/...` so the web proxy injects `Authorization: Bearer` from the HttpOnly access cookie. A missing or expired cookie yields `401` before RLS runs.
+
+## 5. Supabase Email Rate Limits (`429`) & PKCE Callback Errors
+
+**Symptoms:** Signup or password reset returns `429` (`rate_limited`), or OAuth / email confirmation redirects back to `/login?error=pkce_missing` or `/login?error=oauth_failed`.
+
+**Fixes:**
+
+- **Email rate limit (`429`):** Supabase built-in email delivery has strict hourly rate limits on free/default projects. For testing or production, configure custom SMTP in **Supabase Dashboard -> Project Settings -> Authentication -> SMTP Settings**, or wait for the rate-limit window to reset before retrying `/signup` or `/forgot-password`.
+- **PKCE `state` or verifier missing (`pkce_missing` / `oauth_failed`):**
+  1. Confirm **Supabase Dashboard -> Authentication -> URL Configuration -> Redirect URLs** includes the exact BFF callback (`http://localhost:3760/api/auth/callback` locally, and `https://<your-domain>/api/auth/callback` in staging/production).
+  2. Start and finish the OAuth/PKCE flow on the exact same host (`localhost` vs `127.0.0.1`) so the short-lived HttpOnly `<slug>_pkce` cookie is sent back to `/api/auth/callback`.
+  3. If the Google login button does not appear on `/login`, verify `OAUTH_GOOGLE_ENABLED=true` is set in `apps/web/.dev.vars` (or Cloudflare Worker secrets) and the Google provider is enabled in Supabase Auth.

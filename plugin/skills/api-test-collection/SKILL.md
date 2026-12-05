@@ -274,4 +274,3 @@ bru run . --env-file environments/Local.bru -o results.json
 ### General
 
 - [Quick Reference](REFERENCE.md)
-- [Full Documentation](/docs/knowledge-base/09-bruno-scoped-flows.md)

@@ -1,0 +1,49 @@
+name: Sync Main to Staging
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-main-to-staging
+  cancel-in-progress: false
+
+jobs:
+  sync-staging:
+    name: Sync main into staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Fast-forward or merge origin/main into staging
+        run: |
+          if ! git ls-remote --exit-code --heads origin staging >/dev/null 2>&1; then
+            echo "Remote branch 'staging' does not exist; skipping sync."
+            exit 0
+          fi
+
+          git fetch origin main staging
+
+          if git merge-base --is-ancestor origin/main origin/staging; then
+            echo "staging is already up to date with main."
+            exit 0
+          fi
+
+          git checkout -B staging origin/staging
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git merge --ff-only origin/main 2>/dev/null; then
+            echo "Fast-forwarded staging to origin/main."
+          else
+            git merge --no-edit -m "chore: sync main into staging" origin/main
+          fi
+
+          git push origin staging

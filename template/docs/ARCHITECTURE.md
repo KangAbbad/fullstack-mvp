@@ -17,18 +17,24 @@ flowchart LR
 
 ## Runtime Layers
 
-- **Web (`apps/web`):** React 19 and TanStack Start deployed as a Cloudflare Worker (local dev on `:3760`). The web worker is the **BFF**: `/api/auth/*` holds HttpOnly session cookies, and `/api/$` proxies resource calls to the API with Bearer injection. Route loaders prefetch over the same cookie → proxy path. The browser **never** receives access/refresh tokens and **never** bundles `VITE_SUPABASE_*`.
-- **API (`apps/api`):** Hono on Cloudflare Workers (local dev on `:3761`). Validates inputs with `zod/v4-mini`, verifies Supabase JWTs via `ES256` JWKS (never `service_role`), and delegates data access to modular Drizzle repositories with in-memory implementations for unit tests. The API is a JWT verifier only — not an OAuth/login client.
-- **Shared (`packages/shared`):** Shared Zod schemas, RBAC permission checks (`owner`, `admin`, `viewer`), and environment-driven locale/timezone helpers (`@starter/shared/locale`).
+- **Web (`apps/web`):** React 19 and TanStack Start deployed as a Cloudflare Worker (local dev on `:3760`). The web worker is the **BFF**: `/api/auth/*` holds HttpOnly session cookies, and `/api/$` proxies resource calls to the API with Bearer injection. Route loaders prefetch over the same cookie-to-proxy path. The browser **never** receives access or refresh tokens and **never** bundles client-side Supabase keys. `VITE_APP_LOCALE` sets the UI language (`'id'` or `'en'`, default `'id'`), and `OAUTH_GOOGLE_ENABLED` controls opt-in Google OAuth (hidden by default).
+- **API (`apps/api`):** Hono on Cloudflare Workers (local dev on `:3761`). Validates inputs with `zod/v4-mini`, verifies Supabase JWTs via `ES256` JWKS (never `service_role`), and delegates data access to modular Drizzle repositories with in-memory implementations for unit tests. `APP_LOCALE` configures API error/message localization (`'id'` or `'en'`, default `'id'`). The API is a JWT verifier only, rather than an OAuth or login client.
+- **Shared (`packages/shared`):** Shared Zod schemas (`PublicAuthSessionSchema`, `AuthErrorCodeSchema`, `CreateOrganizationInputSchema`, `AppLocaleSchema`), bilingual message catalog (`getMessages(locale)`), RBAC permission checks (`owner`, `admin`, `viewer`), and environment-driven locale/timezone helpers (`@starter/shared/locale`).
 
 ## Auth BFF & Same-Origin Proxy
 
-1. The browser signs in through same-origin `POST /api/auth/login` (and related `/api/auth/*` routes). The web BFF exchanges credentials with Supabase Auth REST using a **server-only** publishable key and sets HttpOnly access + refresh cookies (prefer `__Host-` on HTTPS).
-2. UI session state comes from `GET /api/auth/session` and `/me` metadata — **no tokens in JSON or client storage**.
-3. Browser and SSR call the API only via same-origin `/api/...` with `credentials: 'same-origin'`. The proxy reads the access cookie, refreshes when near expiry (serialized; refresh tokens are single-use), injects `Authorization: Bearer <access>`, strips upstream `Cookie`, and returns `Cache-Control: private, no-store` on session-touching responses.
-4. Every database query executes inside a scoped PostgreSQL transaction that sets `request.jwt.claims` and `role`, enforcing RLS policies per user and organization.
+1. The browser signs in through same-origin `POST /api/auth/login` (and related `/api/auth/*` routes). The web BFF exchanges credentials with Supabase Auth REST using a **server-only** publishable key and sets HttpOnly cookies (`<slug>_access`, `<slug>_refresh`, `<slug>_pkce`, `<slug>_org`, plus clearing legacy `<slug>_session`; `__Host-` prefix on HTTPS with `secure: true` on deletion).
+2. UI session state comes from `GET /api/auth/session` (`PublicAuthSessionSchema`) and `/me` metadata, with **no tokens in JSON or client storage**.
+3. Browser and SSR call the API only via same-origin `/api/...` with `credentials: 'same-origin'`. The proxy reads the access cookie, refreshes when near expiry, injects `Authorization: Bearer <access>`, strips upstream `Cookie`, and returns `Cache-Control: private, no-store` on session-touching responses. On Cloudflare `workerd`, `refresh-lock.ts` never awaits a `fetch()` Promise created by another `Request` context; it briefly caches plain serialized token data within the reuse window and calls `applyTokenCookies` on every request consuming refreshed tokens.
+4. Google OAuth is opt-in (`OAUTH_GOOGLE_ENABLED=true`), sends `state: pkce.state` on authorize, and verifies `state` on `/api/auth/callback`.
 
-See [ADR 0006](./adr/0006-bff-httponly-auth-session.md) (supersedes the ADR 0002 client→cookie sync bridge).
+See [ADR 0006](./adr/0006-bff-httponly-auth-session.md) (supersedes the ADR 0002 client-to-cookie sync bridge).
+
+## Runtime RLS & First-Organization Onboarding
+
+- **Scoped `withRlsContext` transactions:** Every user-scoped and organization-scoped Drizzle query in `apps/api` runs inside a transaction executing `SELECT set_config('request.jwt.claims', json_build_object('sub', userId, 'role', 'authenticated')::text, true)` and `SET LOCAL role = 'authenticated'`.
+- **Narrow privileged boundary:** Owner-level database queries are strictly isolated to `auth.users` member provisioning and automatic personal workspace creation (`owner` membership) on the first authenticated `/me` lookup when a newly signed-up user has zero memberships. Additional organizations can be created via `POST /organizations`.
+- **Domain-neutral baseline:** The `organizations` table contains core identity columns only (no finance-specific `currency` or `currency_scale` columns). See [ADR 0007](./adr/0007-domain-neutral-schema-and-bilingual-i18n.md).
 
 ## Database & Storage
 
@@ -40,9 +46,10 @@ See [ADR 0006](./adr/0006-bff-httponly-auth-session.md) (supersedes the ADR 0002
 - [Environment Setup](./ENVIRONMENT_SETUP.md)
 - [Troubleshooting Guide](./TROUBLESHOOTING.md)
 - [ADR Index](./adr/README.md)
-- [ADR 0001 — ES256 JWKS & PostgreSQL RLS](./adr/0001-auth-es256-jwks-and-rls.md)
-- [ADR 0002 — SSR HttpOnly Cookie Bridge (superseded)](./adr/0002-ssr-httponly-cookie-bridge.md)
-- [ADR 0003 — Hyperdrive & Drizzle Modular Repositories](./adr/0003-hyperdrive-drizzle-modular-repos.md)
-- [ADR 0004 — R2 WebP Compression Pipeline](./adr/0004-r2-webp-compression-pipeline.md)
-- [ADR 0005 — Cloudflare Staging Env & CI/CD Isolation](./adr/0005-cloudflare-staging-env-and-cicd-isolation.md)
-- [ADR 0006 — BFF HttpOnly Auth Session](./adr/0006-bff-httponly-auth-session.md)
+- [ADR 0001: ES256 JWKS & PostgreSQL RLS](./adr/0001-auth-es256-jwks-and-rls.md)
+- [ADR 0002: SSR HttpOnly Cookie Bridge (superseded)](./adr/0002-ssr-httponly-cookie-bridge.md)
+- [ADR 0003: Hyperdrive & Drizzle Modular Repositories](./adr/0003-hyperdrive-drizzle-modular-repos.md)
+- [ADR 0004: R2 WebP Compression Pipeline](./adr/0004-r2-webp-compression-pipeline.md)
+- [ADR 0005: Cloudflare Staging Env & CI/CD Isolation](./adr/0005-cloudflare-staging-env-and-cicd-isolation.md)
+- [ADR 0006: BFF HttpOnly Auth Session](./adr/0006-bff-httponly-auth-session.md)
+- [ADR 0007: Domain-Neutral Schema & Bilingual i18n](./adr/0007-domain-neutral-schema-and-bilingual-i18n.md)

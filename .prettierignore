@@ -1,0 +1,10 @@
+node_modules
+dist
+.output
+.wrangler
+.tanstack
+coverage
+playwright-report/
+test-results/
+.cursor/
+.gemini/

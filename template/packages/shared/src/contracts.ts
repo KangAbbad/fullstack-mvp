@@ -198,3 +198,12 @@ export type UpdateProfileRequestBodyDTO = z.infer<typeof UpdateProfileRequestBod
 export type AuditLogDTO = z.infer<typeof AuditLogDTOSchema>
 export type AuditLogListParamsDTO = z.infer<typeof AuditLogListParamsDTOSchema>
 export type AuditLogPageResponseDTO = z.infer<typeof AuditLogPageResponseDTOSchema>
+
+export const CreateOrganizationInputSchema = z.object({
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(120)),
+})
+
+export type CreateOrganizationInput = z.infer<typeof CreateOrganizationInputSchema>
+
+export { AppLocaleSchema, getMessages, resolveLocale } from './i18n'
+export type { AppLocale } from './i18n'
