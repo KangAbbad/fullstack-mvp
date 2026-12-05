@@ -94,11 +94,11 @@ Swarms consume quota quickly across parallel workers (a 12-16 task fullstack pla
      - **Caution Zone (`5h 35%-74%` or `Weekly 20%-49%`):** Run **1 wave at a time** (max **2-3 concurrent workers total** across pools), checkpoint-commit at the end of the wave, and re-check `swarm models` before proceeding.
      - **Critical Zone (`5h < 35%` or `Weekly < 20%`):** Recommend running only **1 small sub-batch (1-2 atomic tasks)** on Tier 1 / lean Tier 2, or pausing until the nearest quota reset timer.
      - **Dual-Pool Quota Balancing (Gemini vs. Claude/GPT):** If the **Gemini** pool is below `65%` 5h (or `< 50%` Weekly) while **Claude and GPT models** has ample headroom (`>= 50%`), propose **split-pool routing** using exact live IDs from `swarm{action:"models", all:true}`: keep lightweight/verifier tasks on Gemini Tier 1 while placing up to **2 parallel** Tier 2 implementation workers (and any user-approved Tier 3 tasks) on available Claude/GPT models. Conversely, if the Claude/GPT pool is low, keep workers on Gemini within its concurrency cap.
-2. **Ask for concise confirmation (do not mix zone definitions into the questions):** Ask the user to confirm:
-   - **Tier 3 Policy:** choice of Option 1 (`Strict Approval`), Option 2 (`Tier 1 & Tier 2 Only`), or Option 3 (`Quality-First`).
-   - **Wave Scope & Dual-Pool Routing:** confirm the starting batch (e.g., Wave 1-2 or Wave 1 only, with Inter-Wave Re-Check & checkpoint commits) and split-pool routing.
-   - **Weekly Limit Override (Optional):** only ask them to mention if either pool's **Weekly limit** in their Usage panel is `< 50%` (or paste a Usage screenshot) so you can step down to Caution/Critical batching before starting.
-3. **Wait for the user's confirmation** before spawning the first worker.
+2. **ALWAYS call `ask_question` in the same turn** (instead of plain-text numbered questions) with 3 structured multiple-choice questions. Every `ask_question` option list must place the `(Recommended)` choice first, without manual numbering or an "Other" option (the UI adds both automatically):
+   - **Tier 3 Policy:** `Strict Approval (Recommended)`, `Tier 1 & Tier 2 Only`, `Quality-First`
+   - **Starting Wave Scope & Dual-Pool Routing:** `Run Wave 1 only with Dual-Pool split (Recommended)`, `Run Waves 1-2 batch`, `Run small 1-2 task sub-batch`
+   - **Weekly Limit Status:** `Both pools >= 50% remaining (Recommended)`, `Gemini Weekly < 50%`, `Claude/GPT Weekly < 50%`, `Both pools < 50%`
+3. **Wait for the `ask_question` response** before spawning the first worker.
 
 ## Inter-Wave & Mid-Swarm Quota Gate (Between Waves)
 
@@ -109,7 +109,7 @@ Never run waves back-to-back blindly after Wave 1:
 3. **Hard stop & protect coordinator/monitor at `<= 15%` (or on `[quota] low` system warning):**
    - **Stop spawning new workers** on the depleted pool immediately; let already-running tasks finish or fail over cleanly only if the alternate pool has `>= 30%`.
    - Keep **coordinator & `monitor`** alive: if your own pool drops below `20%` while the alternate pool is `>= 30%`, switch yourself (`swarm{action:"model", model:"<healthy-pool-tier1-or-2>"}`) and `monitor` to the healthier pool so orchestration never dies mid-wave.
-   - Commit completed work cleanly on the worktree feature branch, report exact remaining task state, and pause for the user if both pools are `< 15%`.
+   - Commit completed work cleanly on the worktree feature branch, report exact remaining task state, and call `ask_question` to pause or confirm next steps with concrete `(Recommended)`-first options (no manual numbering or "Other" option) when user confirmation is needed before the next wave or when both pools are `< 15%` (for example: `Pause until nearest quota reset (Recommended)`, `Run 1 atomic Tier 1 task on healthiest pool`, `Stop and wrap up current wave`).
 
 ## Per-Wave Delivery & GitHub Issue Closure SOP
 
