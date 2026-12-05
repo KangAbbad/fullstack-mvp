@@ -1,7 +1,7 @@
 {
   "name": "fullstack-mvp-kit-cursor",
   "displayName": "Fullstack MVP Kit (Cursor)",
-  "version": "0.1.20-beta.2",
+  "version": "0.1.21-beta.2",
   "description": "End-to-end engineering workflow plugin for fullstack web MVPs in Cursor: always-on .mdc rules, deterministic git/wrangler safety hooks, tactile UI design, mobile-first bootstrapping, GitHub Issues handoff breakdown, and parallel Task orchestration.",
   "author": {
     "name": "KangAbbad",
