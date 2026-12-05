@@ -107,7 +107,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
 
     // Per-project isolated cookie & storage namespaces (zero legacy brand leakage)
     const cookieParse = readFileSync(
-      join(targetDir, 'apps/web/src/server/auth/cookie-parse.ts'),
+      join(targetDir, 'apps/api/src/auth/cookie-parse.ts'),
       'utf8',
     )
     for (const cookieName of [
@@ -122,9 +122,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
         `Expected BFF cookie "${cookieName}" in cookie-parse.ts`,
       )
     }
-
-    const cookiesFile = readFileSync(join(targetDir, 'apps/web/src/server/auth/cookies.ts'), 'utf8')
-    assert.match(cookiesFile, /demo_laundry_session/)
 
     const sessionFile = readFileSync(join(targetDir, 'apps/web/src/lib/session.ts'), 'utf8')
     assert.match(sessionFile, /'demo_laundry\.auth\.session'/)
@@ -666,10 +663,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(apiEnv, /^APP_LOCALE=id-ID$/m)
     assert.match(apiEnv, /^APP_TIMEZONE=Asia\/Jakarta$/m)
 
-    const devVarsExample = readFileSync(join(targetDir, 'apps/web/.dev.vars.example'), 'utf8')
-    assert.match(devVarsExample, /^APP_LOCALE=id-ID$/m)
-    assert.match(devVarsExample, /^APP_TIMEZONE=Asia\/Jakarta$/m)
-
     const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
     assert.match(projectContext, /`type=dashboard`, `locale=id` \(`id-ID`, `Asia\/Jakarta`\)/)
 
@@ -720,10 +713,6 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(apiEnv, /^APP_LOCALE=en-US$/m)
     assert.match(apiEnv, /^APP_TIMEZONE=UTC$/m)
 
-    const devVarsExample = readFileSync(join(targetDir, 'apps/web/.dev.vars.example'), 'utf8')
-    assert.match(devVarsExample, /^APP_LOCALE=en-US$/m)
-    assert.match(devVarsExample, /^APP_TIMEZONE=UTC$/m)
-
     const projectContext = readFileSync(join(targetDir, '.agents/rules/project-context.md'), 'utf8')
     assert.match(projectContext, /`type=saas`, `locale=en` \(`en-US`, `UTC`\)/)
 
@@ -751,53 +740,78 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.match(badType.stderr, /Unsupported starter type "blog"/)
   })
 
-  it('installs and checks Cursor plugin in isolation when --target cursor is passed', () => {
-    const work = makeTempDir('fms-cursor-target-')
-    const tempHome = makeTempDir('fms-cursor-home-')
+  it('installs Antigravity-only plugins on install-plugin and rejects removed --target flag', async () => {
+    let kitRemoteVersion = '9.9.9'
+    let antislopRemoteVersion = '9.9.9'
+    const server = createServer((req, res) => {
+      res.setHeader('Content-Type', 'application/json')
+      if (req.url === '/antislop.json') {
+        res.end(JSON.stringify({ name: 'antislop', version: antislopRemoteVersion }))
+      } else {
+        res.end(JSON.stringify({ name: 'fullstack-mvp-kit', version: kitRemoteVersion }))
+      }
+    })
+    await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen))
+    const port = server.address().port
+    const kitManifestUrl = `http://127.0.0.1:${port}/plugin.json`
+    const antislopManifestUrl = `http://127.0.0.1:${port}/antislop.json`
 
-    const checkBefore = spawnSync(
-      process.execPath,
-      [CLI_PATH, 'update-plugin', '--target', 'cursor', '--check'],
-      {
+    try {
+      const work = makeTempDir('fms-agy-install-')
+      const tempHome = makeTempDir('fms-agy-home-')
+      const stubBin = makeTempDir('fms-agy-bin-')
+      const logFile = join(work, 'agy-install.log')
+      createStubAgyBin(stubBin)
+
+      const baseEnv = {
+        ...process.env,
+        HOME: tempHome,
+        PATH: `${stubBin}${delimiter}${process.env.PATH || ''}`,
+        AGY_LOG_FILE: logFile,
+        STARTER_PLUGIN_MANIFEST_URL: kitManifestUrl,
+        STARTER_ANTISLOP_MANIFEST_URL: antislopManifestUrl,
+        AGY_STUB_KIT_VERSION: '9.9.9',
+        AGY_STUB_ANTISLOP_VERSION: '9.9.9',
+      }
+
+      const rejectedTarget = await runCliAsync(['install-plugin', '--target', 'cursor'], {
         cwd: work,
-        env: { ...process.env, HOME: tempHome },
-        encoding: 'utf8',
-      },
-    )
-    assert.equal(checkBefore.status, 0, checkBefore.stderr)
-    assert.match(checkBefore.stdout, /fullstack-mvp-kit-cursor is not installed/)
+        env: baseEnv,
+      })
+      assert.equal(rejectedTarget.status, 1)
+      assert.match(rejectedTarget.stderr, /Unknown option "--target" for install-plugin/)
 
-    const installRes = spawnSync(
-      process.execPath,
-      [CLI_PATH, 'install-plugin', '--target', 'cursor'],
-      {
+      const checkBefore = await runCliAsync(['update-plugin', '--check'], {
         cwd: work,
-        env: { ...process.env, HOME: tempHome },
-        encoding: 'utf8',
-      },
-    )
-    assert.equal(installRes.status, 0, `${installRes.stdout}\n${installRes.stderr}`)
-    assert.match(installRes.stdout, /Installed Cursor plugin fullstack-mvp-kit-cursor/)
+        env: baseEnv,
+      })
+      assert.equal(checkBefore.status, 0, checkBefore.stderr)
+      assert.match(checkBefore.stdout, /fullstack-mvp-kit is not installed/)
 
-    const cursorDest = join(tempHome, '.cursor', 'plugins', 'local', 'fullstack-mvp-kit-cursor')
-    assert.ok(existsSync(join(cursorDest, '.cursor-plugin', 'plugin.json')))
-    assert.equal(
-      existsSync(join(tempHome, '.gemini')),
-      false,
-      '--target cursor must not touch ~/.gemini',
-    )
-
-    const checkAfter = spawnSync(
-      process.execPath,
-      [CLI_PATH, 'update-plugin', '--target', 'cursor', '--check'],
-      {
+      const installRes = await runCliAsync(['install-plugin'], {
         cwd: work,
-        env: { ...process.env, HOME: tempHome },
-        encoding: 'utf8',
-      },
-    )
-    assert.equal(checkAfter.status, 0, checkAfter.stderr)
-    assert.match(checkAfter.stdout, /fullstack-mvp-kit-cursor is up to date/)
+        env: baseEnv,
+      })
+      assert.equal(installRes.status, 0, `${installRes.stdout}\n${installRes.stderr}`)
+      assert.match(installRes.stdout, /Updated Antigravity plugin fullstack-mvp-kit/)
+      assert.match(installRes.stdout, /Updated Antigravity plugin antislop/)
+      assert.deepEqual(readFileSync(logFile, 'utf8').trim().split('\n'), [
+        'plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin',
+        'plugin install https://github.com/miqdadbadjuber/anti-slop',
+      ])
+      assert.ok(existsSync(join(tempHome, '.gemini', 'config', 'plugins', 'fullstack-mvp-kit')))
+      assert.ok(existsSync(join(tempHome, '.gemini', 'config', 'plugins', 'antislop')))
+      assert.equal(existsSync(join(tempHome, '.cursor')), false)
+
+      const checkAfter = await runCliAsync(['update-plugin', '--check'], {
+        cwd: work,
+        env: baseEnv,
+      })
+      assert.equal(checkAfter.status, 0, checkAfter.stderr)
+      assert.match(checkAfter.stdout, /fullstack-mvp-kit is up to date/)
+    } finally {
+      await new Promise((resolveClose) => server.close(resolveClose))
+    }
   })
 
   it('prints usage and all supported flags on --help and -h', () => {
@@ -807,7 +821,12 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       assert.match(res.stdout, /--pm <bun\|pnpm\|npm>/)
       assert.match(res.stdout, /--locale <id\|en>/)
       assert.match(res.stdout, /--type <dashboard\|saas\|minimal>/)
-      assert.match(res.stdout, /--target <antigravity\|cursor\|all>/)
+      assert.match(res.stdout, /install-plugin \| update-plugin/)
+      assert.match(
+        res.stdout,
+        /Install\/update Antigravity plugin\/ \+ antislop in ~\/\.gemini\/config\/plugins\//,
+      )
+      assert.doesNotMatch(res.stdout, /--target|cursor/i)
       assert.match(res.stdout, /sync-infra \[target-dir\]/)
       assert.match(res.stdout, /-y, --yes/)
       assert.match(res.stdout, /--no-global-mcp/)

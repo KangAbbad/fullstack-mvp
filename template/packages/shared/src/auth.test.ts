@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { CreateOrganizationInputSchema } from './contracts'
 import {
+  AUTH_ROUTE_SEGMENTS,
   AuthErrorCodeSchema,
+  AuthErrorResponseDTOSchema,
+  AuthSessionResponseDTOSchema,
   PublicAuthSessionSchema,
   AVATAR_MAX_BYTES,
   AVATAR_PRESETS,
   MeResponseSchema,
   MembershipSchema,
   RoleSchema,
+  authApiPaths,
   avatarPresetPath,
   avatarPresetSchema,
   bearerAuthorizationSchema,
+  isAuthRoutePath,
   mePath,
   pickRandomAvatarPreset,
   roleSchema,
+  toApiAuthPath,
+  webAuthPaths,
 } from './auth'
 
 const organizationId = '10000000-0000-4000-8000-000000000001'
@@ -114,6 +121,7 @@ describe('auth contracts', () => {
 describe('auth session, error codes, organization input', () => {
   it('PublicAuthSessionSchema validates with optional flags', () => {
     const base = { authenticated: true, email: 'a@b.co', expiresAt: 1, organizationId: null }
+    expect(AuthSessionResponseDTOSchema).toBe(PublicAuthSessionSchema)
     expect(PublicAuthSessionSchema.safeParse(base).success).toBe(true)
     expect(PublicAuthSessionSchema.safeParse({ ...base, oauthGoogleEnabled: true }).success).toBe(
       true,
@@ -124,10 +132,51 @@ describe('auth session, error codes, organization input', () => {
     expect(PublicAuthSessionSchema.safeParse({ email: 'a@b.co' }).success).toBe(false)
   })
 
-  it('AuthErrorCodeSchema accepts known codes only', () => {
+  it('AuthErrorCodeSchema accepts known codes only including cookie and CSRF codes', () => {
     for (const c of AuthErrorCodeSchema.options)
       expect(AuthErrorCodeSchema.safeParse(c).success).toBe(true)
+    expect(AuthErrorCodeSchema.safeParse('csrf_forbidden').success).toBe(true)
+    expect(AuthErrorCodeSchema.safeParse('session_expired').success).toBe(true)
     expect(AuthErrorCodeSchema.safeParse('nope').success).toBe(false)
+  })
+
+  it('AuthErrorResponseDTOSchema validates error envelopes for auth BFF routes', () => {
+    expect(AuthErrorResponseDTOSchema.safeParse({ error: 'Forbidden' }).success).toBe(true)
+    expect(
+      AuthErrorResponseDTOSchema.safeParse({
+        error: 'Session expired',
+        code: 'session_expired',
+        authenticated: false,
+      }).success,
+    ).toBe(true)
+    expect(
+      AuthErrorResponseDTOSchema.safeParse({
+        error: 'Forbidden',
+        code: 'csrf_forbidden',
+      }).success,
+    ).toBe(true)
+    expect(AuthErrorResponseDTOSchema.safeParse({ error: '' }).success).toBe(false)
+    expect(
+      AuthErrorResponseDTOSchema.safeParse({ error: 'Invalid', code: 'unknown_code' }).success,
+    ).toBe(false)
+  })
+
+  it('authApiPaths, webAuthPaths, and route helpers stay consistent across apps/api and apps/web', () => {
+    const keys = Object.keys(AUTH_ROUTE_SEGMENTS) as Array<keyof typeof AUTH_ROUTE_SEGMENTS>
+    expect(keys.length).toBeGreaterThanOrEqual(10)
+
+    for (const key of keys) {
+      expect(authApiPaths[key]).toBe(`/auth${AUTH_ROUTE_SEGMENTS[key]}`)
+      expect(webAuthPaths[key]).toBe(`/api/auth${AUTH_ROUTE_SEGMENTS[key]}`)
+      expect(toApiAuthPath(webAuthPaths[key])).toBe(authApiPaths[key])
+      expect(isAuthRoutePath(authApiPaths[key])).toBe(true)
+      expect(isAuthRoutePath(webAuthPaths[key])).toBe(true)
+    }
+
+    expect(toApiAuthPath('/api/auth/callback')).toBe('/auth/callback')
+    expect(toApiAuthPath('/api/organizations')).toBe('/api/organizations')
+    expect(isAuthRoutePath('/api/authz')).toBe(false)
+    expect(isAuthRoutePath('/organizations')).toBe(false)
   })
 
   it('CreateOrganizationInputSchema trims and validates name', () => {

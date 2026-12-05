@@ -1,5 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Auth BFF + JWKS + DB require Worker secrets (not Vite build env):
+  //   wrangler secret put SUPABASE_URL --cwd apps/api
+  //   wrangler secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/api
+  //   wrangler secret put DATABASE_URL --cwd apps/api
+  // Local: copy apps/api/.env.example -> apps/api/.dev.vars
+  // Staging: add --env staging (CI deploy-staging syncs from STAGING_SUPABASE_* GitHub secrets)
   "name": "starter-app-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-17",

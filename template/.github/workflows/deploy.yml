@@ -61,7 +61,7 @@ jobs:
 
       - name: Build packages
         env:
-          # Prefer same-origin /api. Never bake client-side Supabase keys — BFF secrets go to the web Worker.
+          # Prefer same-origin /api. Never bake client-side Supabase keys — BFF secrets go to the API Worker.
           VITE_API_URL: ${{ vars.PROD_VITE_API_URL || '/api' }}
         run: bun run build
 
@@ -93,14 +93,10 @@ jobs:
           echo "Deploying @starter/web (starter-app-web)..."
           (cd apps/web && bunx wrangler deploy)
 
-          # Secrets require an existing Worker; batch-sync in one call per Worker.
-          echo "Syncing API Worker SUPABASE_URL (JWKS)..."
-          node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL }))" \
-            | (cd apps/api && bunx wrangler secret bulk)
-
-          echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
+          # Secrets require an existing Worker; batch-sync in one call to the API Worker.
+          echo "Syncing API Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
           node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: process.env.PROD_SUPABASE_PUBLISHABLE_KEY }))" \
-            | (cd apps/web && bunx wrangler secret bulk)
+            | (cd apps/api && bunx wrangler secret bulk)
 
           {
             echo "## Cloudflare Production Deploy Summary"
@@ -108,6 +104,6 @@ jobs:
             echo "- **Commit**: \`${GITHUB_SHA}\`"
             echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
             echo "- **Workers**: \`starter-app-api\` (\`@starter/api\`), \`starter-app-web\` (\`@starter/web\`)"
-            echo "- **Web BFF secrets**: \`SUPABASE_URL\`, \`SUPABASE_PUBLISHABLE_KEY\` (runtime; not Vite)"
+            echo "- **API BFF secrets**: \`SUPABASE_URL\`, \`SUPABASE_PUBLISHABLE_KEY\` (runtime on \`apps/api\`; not Vite)"
             echo "- **Status**: Deploy produksi berhasil via \`wrangler deploy\`."
           } >> "$GITHUB_STEP_SUMMARY"
