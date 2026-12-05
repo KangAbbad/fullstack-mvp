@@ -32,15 +32,99 @@ import { Tooltip, TruncatedText } from '@/components/ui/tooltip'
 import { useAuditLogList } from '@/hooks/api/useAuditLogList'
 import { can } from '@/lib/access'
 import { auditActionLabel, auditEntityTypeLabel } from '@/lib/audit-logs'
+import { appLocale } from '@/lib/login'
 import { useAppProfile } from '@/lib/use-app-profile'
 
+const auditCopy = {
+  id: {
+    headTitle: 'Riwayat audit · __PROJECT_NAME__',
+    title: 'Riwayat audit',
+    description: 'Pantau aktivitas pembuatan, perubahan, dan penghapusan data di organisasi.',
+    allActions: 'Semua aksi',
+    allEntities: 'Semua entitas',
+    systemActor: 'Sistem',
+    resetFilter: 'Reset filter',
+    loadingAria: 'Memuat riwayat audit',
+    loadErrorFallback: 'Riwayat audit gagal dimuat. Periksa sambungan lalu coba lagi.',
+    filteredEmptyTitle: 'Tidak ada riwayat yang cocok',
+    filteredEmptyDescription: 'Ubah atau reset filter untuk melihat catatan lainnya.',
+    emptyTitle: 'Belum ada riwayat audit',
+    emptyDescription: 'Aktivitas pembuatan, perubahan, dan penghapusan data akan tercatat di sini.',
+    colTime: 'Waktu',
+    colActor: 'Pelaku',
+    colAction: 'Aksi',
+    colEntity: 'Entitas',
+    colDetail: 'Detail',
+    viewDetail: 'Lihat detail',
+    viewDetailAria: (entityLabel: string, shortId: string) =>
+      `Lihat detail ${entityLabel} ${shortId}`,
+    paginationItemLabel: 'catatan',
+    paginationAriaLabel: 'Paginasi riwayat audit',
+    actionFilterAria: 'Filter aksi audit',
+    entityFilterAria: 'Filter entitas audit',
+    dateRangePlaceholder: 'Rentang tanggal',
+    dateRangeAria: 'Rentang tanggal riwayat audit',
+    noData: 'Tidak ada data',
+    closeLabel: 'Tutup',
+    changesSummary: 'Ringkasan perubahan',
+    colField: 'Kolom',
+    colBefore: 'Sebelum',
+    colAfter: 'Sesudah',
+    entityIdLabel: 'ID entitas',
+    beforeDataTitle: 'Data sebelum',
+    afterDataTitle: 'Data sesudah',
+    metadataTitle: 'Informasi tambahan',
+    detailDialogTitle: 'Detail riwayat audit',
+  },
+  en: {
+    headTitle: 'Audit log · __PROJECT_NAME__',
+    title: 'Audit log',
+    description: 'Monitor create, update, and delete activity across your organization.',
+    allActions: 'All actions',
+    allEntities: 'All entities',
+    systemActor: 'System',
+    resetFilter: 'Reset filters',
+    loadingAria: 'Loading audit log',
+    loadErrorFallback: 'Failed to load audit log. Check your connection and try again.',
+    filteredEmptyTitle: 'No matching entries',
+    filteredEmptyDescription: 'Adjust or reset your filters to view other entries.',
+    emptyTitle: 'No audit entries yet',
+    emptyDescription: 'Create, update, and delete activity will be recorded here.',
+    colTime: 'Time',
+    colActor: 'Actor',
+    colAction: 'Action',
+    colEntity: 'Entity',
+    colDetail: 'Detail',
+    viewDetail: 'View details',
+    viewDetailAria: (entityLabel: string, shortId: string) =>
+      `View details for ${entityLabel} ${shortId}`,
+    paginationItemLabel: 'entries',
+    paginationAriaLabel: 'Audit log pagination',
+    actionFilterAria: 'Filter audit action',
+    entityFilterAria: 'Filter audit entity',
+    dateRangePlaceholder: 'Date range',
+    dateRangeAria: 'Audit log date range',
+    noData: 'No data',
+    closeLabel: 'Close',
+    changesSummary: 'Change summary',
+    colField: 'Field',
+    colBefore: 'Before',
+    colAfter: 'After',
+    entityIdLabel: 'Entity ID',
+    beforeDataTitle: 'Before data',
+    afterDataTitle: 'After data',
+    metadataTitle: 'Additional metadata',
+    detailDialogTitle: 'Audit entry details',
+  },
+}[appLocale]
+
 export const Route = createFileRoute('/_app/settings/audit-logs')({
-  head: () => ({ meta: [{ title: 'Riwayat audit · __PROJECT_NAME__' }] }),
+  head: () => ({ meta: [{ title: auditCopy.headTitle }] }),
   component: AuditLogsSettingsPage,
 })
 
 const ACTION_FILTER_OPTIONS: readonly SelectOption<'all' | AuditActionDTO>[] = [
-  { value: 'all', label: 'Semua aksi' },
+  { value: 'all', label: auditCopy.allActions },
   ...AUDIT_ACTION_LIST.map((action) => ({
     value: action,
     label: auditActionLabel(action),
@@ -48,7 +132,7 @@ const ACTION_FILTER_OPTIONS: readonly SelectOption<'all' | AuditActionDTO>[] = [
 ]
 
 const ENTITY_FILTER_OPTIONS: readonly SelectOption<'all' | AuditEntityTypeDTO>[] = [
-  { value: 'all', label: 'Semua entitas' },
+  { value: 'all', label: auditCopy.allEntities },
   ...AUDIT_ENTITY_TYPE_LIST.map((entityType) => ({
     value: entityType,
     label: auditEntityTypeLabel(entityType),
@@ -98,7 +182,7 @@ function resolveActorDisplay(log: AuditLogDTO): { name: string; email: string | 
     return { name: email, email: null }
   }
 
-  return { name: 'Sistem', email: null }
+  return { name: auditCopy.systemActor, email: null }
 }
 
 function shortEntityId(entityId: string): string {
@@ -223,19 +307,17 @@ function AuditLogsSettingsPage() {
         className="min-h-11 px-4"
         onClick={resetFilters}
       >
-        Reset filter
+        {auditCopy.resetFilter}
       </Button>
     </div>
   ) : null
 
   let contentView
   if (isLoadingAuditLogs) {
-    contentView = <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat riwayat audit" />
+    contentView = <ResponsiveListSkeleton rows={5} columns={5} ariaLabel={auditCopy.loadingAria} />
   } else if (isAuditLogsError) {
     const errorDescription =
-      auditLogsError instanceof Error
-        ? auditLogsError.message
-        : 'Riwayat audit gagal dimuat. Periksa sambungan lalu coba lagi.'
+      auditLogsError instanceof Error ? auditLogsError.message : auditCopy.loadErrorFallback
     contentView = (
       <ErrorState description={errorDescription} onRetry={() => void refetchAuditLogs()} />
     )
@@ -243,14 +325,14 @@ function AuditLogsSettingsPage() {
     if (hasActiveFilters) {
       const resetEmptyAction = (
         <Button type="button" variant="outline" onClick={resetFilters}>
-          Reset filter
+          {auditCopy.resetFilter}
         </Button>
       )
       contentView = (
         <EmptyState
           icon={SearchIcon}
-          title="Tidak ada riwayat yang cocok"
-          description="Ubah atau reset filter untuk melihat catatan lainnya."
+          title={auditCopy.filteredEmptyTitle}
+          description={auditCopy.filteredEmptyDescription}
           action={resetEmptyAction}
         />
       )
@@ -258,8 +340,8 @@ function AuditLogsSettingsPage() {
       contentView = (
         <EmptyState
           icon={HistoryIcon}
-          title="Belum ada riwayat audit"
-          description="Aktivitas pembuatan, perubahan, dan penghapusan data akan tercatat di sini."
+          title={auditCopy.emptyTitle}
+          description={auditCopy.emptyDescription}
         />
       )
     }
@@ -270,11 +352,11 @@ function AuditLogsSettingsPage() {
         getKey={(auditLog) => auditLog.id}
         desktopTableHeader={
           <TableRow>
-            <TableHead>Waktu</TableHead>
-            <TableHead>Pelaku</TableHead>
-            <TableHead>Aksi</TableHead>
-            <TableHead>Entitas</TableHead>
-            <TableHead className="text-right">Detail</TableHead>
+            <TableHead>{auditCopy.colTime}</TableHead>
+            <TableHead>{auditCopy.colActor}</TableHead>
+            <TableHead>{auditCopy.colAction}</TableHead>
+            <TableHead>{auditCopy.colEntity}</TableHead>
+            <TableHead className="text-right">{auditCopy.colDetail}</TableHead>
           </TableRow>
         }
         renderDesktopRow={(auditLog) => {
@@ -318,12 +400,15 @@ function AuditLogsSettingsPage() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={`Lihat detail ${entityLabel} ${shortEntityId(auditLog.entityId)}`}
+                  aria-label={auditCopy.viewDetailAria(
+                    entityLabel,
+                    shortEntityId(auditLog.entityId),
+                  )}
                   className="min-h-11"
                   onClick={() => showAuditLogDetailDialog(auditLog)}
                 >
                   <EyeIcon className="size-4" aria-hidden="true" />
-                  Lihat detail
+                  {auditCopy.viewDetail}
                 </Button>
               </TableCell>
             </TableRow>
@@ -363,12 +448,15 @@ function AuditLogsSettingsPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={`Lihat detail ${entityLabel} ${shortEntityId(auditLog.entityId)}`}
+                  aria-label={auditCopy.viewDetailAria(
+                    entityLabel,
+                    shortEntityId(auditLog.entityId),
+                  )}
                   className="min-h-11"
                   onClick={() => showAuditLogDetailDialog(auditLog)}
                 >
                   <EyeIcon className="size-4" aria-hidden="true" />
-                  Lihat detail
+                  {auditCopy.viewDetail}
                 </Button>
               </div>
             </Card>
@@ -378,8 +466,8 @@ function AuditLogsSettingsPage() {
           page,
           pageSize,
           total: totalAuditLogs,
-          itemLabel: 'catatan',
-          ariaLabel: 'Paginasi riwayat audit',
+          itemLabel: auditCopy.paginationItemLabel,
+          ariaLabel: auditCopy.paginationAriaLabel,
           onPageChange: setPage,
           onPageSizeChange: updatePageSize,
         }}
@@ -390,18 +478,15 @@ function AuditLogsSettingsPage() {
   return (
     <RequireRole role={role} action="audit.read">
       <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6 *:min-w-0">
-        <PageHeader
-          title="Riwayat audit"
-          description="Pantau aktivitas pembuatan, perubahan, dan penghapusan data di organisasi."
-        />
+        <PageHeader title={auditCopy.title} description={auditCopy.description} />
 
         <Card>
           <CardContent className="space-y-3 p-3.5 sm:p-4">
             <div className="grid min-w-0 grid-cols-1 gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
               <SimpleSelect
                 id="audit-filter-action"
-                ariaLabel="Filter aksi audit"
-                placeholder="Semua aksi"
+                ariaLabel={auditCopy.actionFilterAria}
+                placeholder={auditCopy.allActions}
                 options={ACTION_FILTER_OPTIONS}
                 value={actionFilter}
                 onValueChange={(nextValue) => {
@@ -412,8 +497,8 @@ function AuditLogsSettingsPage() {
 
               <SimpleSelect
                 id="audit-filter-entity"
-                ariaLabel="Filter entitas audit"
-                placeholder="Semua entitas"
+                ariaLabel={auditCopy.entityFilterAria}
+                placeholder={auditCopy.allEntities}
                 options={ENTITY_FILTER_OPTIONS}
                 value={entityTypeFilter}
                 onValueChange={(nextValue) => {
@@ -427,8 +512,8 @@ function AuditLogsSettingsPage() {
                   id="audit-filter-date-range"
                   value={dateRange}
                   allowClear
-                  placeholder="Rentang tanggal"
-                  aria-label="Rentang tanggal riwayat audit"
+                  placeholder={auditCopy.dateRangePlaceholder}
+                  aria-label={auditCopy.dateRangeAria}
                   onChange={(nextRange) => {
                     setDateRange(nextRange)
                     setPage(1)
@@ -457,7 +542,7 @@ function SnapshotSection({ title, data }: { title: string; data: Record<string, 
     </pre>
   ) : (
     <p className="rounded-xl border border-border bg-muted/30 px-3.5 py-2.5 text-sm text-muted-foreground">
-      Tidak ada data
+      {auditCopy.noData}
     </p>
   )
 
@@ -488,7 +573,7 @@ function AuditSnapshotDialog({
 
   const dialogFooter = (
     <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-      Tutup
+      {auditCopy.closeLabel}
     </Button>
   )
 
@@ -501,14 +586,14 @@ function AuditSnapshotDialog({
     const changedFieldsSection =
       changedFieldList.length > 0 ? (
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-foreground">Ringkasan perubahan</h3>
+          <h3 className="text-sm font-semibold text-foreground">{auditCopy.changesSummary}</h3>
           <div className="overflow-hidden rounded-xl border border-border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Kolom</TableHead>
-                  <TableHead>Sebelum</TableHead>
-                  <TableHead>Sesudah</TableHead>
+                  <TableHead>{auditCopy.colField}</TableHead>
+                  <TableHead>{auditCopy.colBefore}</TableHead>
+                  <TableHead>{auditCopy.colAfter}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -535,24 +620,24 @@ function AuditSnapshotDialog({
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-muted/30 p-4 sm:grid-cols-2">
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Pelaku</p>
+            <p className="text-sm font-medium text-muted-foreground">{auditCopy.colActor}</p>
             <p className="mt-0.5 text-sm font-semibold text-foreground">{actor.name}</p>
             {actorEmailText}
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Aksi</p>
+            <p className="text-sm font-medium text-muted-foreground">{auditCopy.colAction}</p>
             <div className="mt-1">
               <AuditActionBadge action={auditLog.action} />
             </div>
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">Entitas</p>
+            <p className="text-sm font-medium text-muted-foreground">{auditCopy.colEntity}</p>
             <p className="mt-0.5 text-sm font-medium text-foreground">
               {auditEntityTypeLabel(auditLog.entityType)}
             </p>
           </div>
           <div>
-            <p className="text-sm font-medium text-muted-foreground">ID entitas</p>
+            <p className="text-sm font-medium text-muted-foreground">{auditCopy.entityIdLabel}</p>
             <p className="mt-0.5 font-mono text-sm break-all text-foreground tabular-nums">
               {auditLog.entityId}
             </p>
@@ -561,9 +646,9 @@ function AuditSnapshotDialog({
 
         {changedFieldsSection}
 
-        <SnapshotSection title="Data sebelum" data={auditLog.beforeData} />
-        <SnapshotSection title="Data sesudah" data={auditLog.afterData} />
-        <SnapshotSection title="Informasi tambahan" data={auditLog.metadata} />
+        <SnapshotSection title={auditCopy.beforeDataTitle} data={auditLog.beforeData} />
+        <SnapshotSection title={auditCopy.afterDataTitle} data={auditLog.afterData} />
+        <SnapshotSection title={auditCopy.metadataTitle} data={auditLog.metadata} />
       </div>
     )
   }
@@ -571,7 +656,7 @@ function AuditSnapshotDialog({
   return (
     <Dialog
       open={auditLog !== null}
-      title="Detail riwayat audit"
+      title={auditCopy.detailDialogTitle}
       description={dialogDescription}
       footer={dialogFooter}
       className="max-w-2xl"

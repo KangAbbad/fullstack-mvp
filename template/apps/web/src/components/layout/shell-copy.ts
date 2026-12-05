@@ -1,9 +1,5 @@
+import { getMessages } from '@starter/shared/i18n'
 import { appLocale } from '@/lib/login'
 
-/** Bilingual (`id`/`en`) shell copy resolved from `VITE_APP_LOCALE` via `@starter/shared` locale. */
-const shellCopyCatalog = {
-  id: { users: 'Pengguna', auditLogs: 'Riwayat audit' },
-  en: { users: 'Users', auditLogs: 'Audit log' },
-} as const
-
-export const shellCopy = shellCopyCatalog[appLocale]
+/** Bilingual (`id`/`en`) shell copy resolved from `VITE_APP_LOCALE` via `@starter/shared`. */
+export const shellCopy = getMessages(appLocale).shell
