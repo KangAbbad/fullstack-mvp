@@ -4,13 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-const SCAN_TARGETS = [
-  'README.md',
-  'docs',
-  'template/docs',
-  'plugin/rules',
-  'plugin/skills',
-]
+const SCAN_TARGETS = ['README.md', 'docs', 'template/docs', 'plugin/rules', 'plugin/skills']
 
 const DOMAIN_LEAK_PATTERNS = [
   {
@@ -22,6 +16,11 @@ const DOMAIN_LEAK_PATTERNS = [
     id: 'domain-leak',
     regex: /\b(?:laundry|kasir|pesantren|santri|warung)\b/i,
     reason: 'Old app-specific domain term leaked into app-agnostic docs',
+  },
+  {
+    id: 'domain-leak',
+    regex: /\b(?:babehwash|molten|al-?ikhlas)\b/i,
+    reason: 'Reference-brand name leaked into app-agnostic docs',
   },
 ]
 
@@ -38,7 +37,8 @@ const AI_SLOP_PATTERNS = [
   },
   {
     id: 'ai-slop',
-    regex: /\b(?:delve into|rich tapestry|testament to|ever-evolving landscape|game-changer|seamlessly|leverage the power|unlock the full potential|cutting-edge|revolutionize)\b/i,
+    regex:
+      /\b(?:delve into|rich tapestry|testament to|ever-evolving landscape|game-changer|seamlessly|leverage the power|unlock the full potential|cutting-edge|revolutionize)\b/i,
     reason: 'AI-slop or marketing cliché',
   },
   {
@@ -107,7 +107,11 @@ export function lintFileContent(filePath, content, options = {}) {
   const rootDir = options.rootDir ?? DEFAULT_ROOT
   const relPath = relative(rootDir, filePath).replaceAll('\\', '/')
   const linksOnly =
-    options.linksOnly ?? (relPath.startsWith('docs/handoff/') || relPath === 'docs/handoff')
+    options.linksOnly ??
+    (relPath.startsWith('docs/handoff/') ||
+      relPath === 'docs/handoff' ||
+      relPath.startsWith('docs/retrospective/') ||
+      relPath === 'docs/retrospective')
 
   const issues = []
   const lines = content.split(/\r?\n/)
@@ -138,9 +142,24 @@ export function lintFileContent(filePath, content, options = {}) {
       if (
         !cleanTarget ||
         /^(https?:|mailto:|tel:|#)/i.test(cleanTarget) ||
-        cleanTarget.startsWith('/') ||
+        cleanTarget.startsWith('//') ||
         /[{}<>]|\bNNNN\b/.test(cleanTarget)
       ) {
+        continue
+      }
+
+      if (cleanTarget.startsWith('/')) {
+        if (cleanTarget.startsWith('/docs/') || /\.[a-z0-9]+$/i.test(cleanTarget)) {
+          const resolvedRootTarget = resolve(rootDir, cleanTarget.slice(1))
+          if (!existsSync(resolvedRootTarget)) {
+            issues.push({
+              file: relPath,
+              line: lineNum,
+              rule: 'broken-link',
+              message: `Broken root-relative link: ${rawTarget}`,
+            })
+          }
+        }
         continue
       }
 
@@ -178,15 +197,20 @@ export function lintFileContent(filePath, content, options = {}) {
 
 const HANDOFF_OVERVIEW_PATTERN = /^docs\/handoff\/(\d{8})-[^/]+\/00-overview\.md$/
 const HANDOFF_STRUCTURE_MIN_DATE = 20261203
+const HANDOFF_CONFLICT_AUDIT_MIN_DATE = 20261205
 const REQUIRED_OVERVIEW_SECTIONS = ['ADR Impact Assessment', 'Official Docs Verified']
+const REQUIRED_CONFLICT_AUDIT_SECTION = 'Cross-Task Conflict & Semantic Audit'
 
 /**
  * Handoff Overview Structural Check: overviews dated 20261203 or later must
- * carry non-empty ADR and official-docs sections. Runs regardless of `linksOnly`.
+ * carry non-empty ADR and official-docs sections, and 20261205 or later must
+ * also carry Cross-Task Conflict & Semantic Audit. Runs regardless of `linksOnly`.
  */
 function checkHandoffOverview(relPath, content) {
   const match = relPath.match(HANDOFF_OVERVIEW_PATTERN)
-  if (!match || Number(match[1]) < HANDOFF_STRUCTURE_MIN_DATE) return []
+  if (!match) return []
+  const handoffDate = Number(match[1])
+  if (handoffDate < HANDOFF_STRUCTURE_MIN_DATE) return []
 
   const lines = content.split(/\r?\n/)
   const issues = []
@@ -208,7 +232,12 @@ function checkHandoffOverview(relPath, content) {
     if (current !== null) sections.get(current).push(line)
   }
 
-  for (const name of REQUIRED_OVERVIEW_SECTIONS) {
+  const requiredSections = [...REQUIRED_OVERVIEW_SECTIONS]
+  if (handoffDate >= HANDOFF_CONFLICT_AUDIT_MIN_DATE) {
+    requiredSections.push(REQUIRED_CONFLICT_AUDIT_SECTION)
+  }
+
+  for (const name of requiredSections) {
     if (!sections.has(name)) {
       issues.push({
         file: relPath,
