@@ -29,8 +29,29 @@ export type MemoryMemberSeed = {
   avatarObjectKey?: string | null
 }
 
-export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }): AppRepository {
+export type MemoryUserSeed = {
+  userId: string
+  email: string
+  fullName?: string | null
+}
+
+export function createMemoryRepository(seed?: {
+  members?: MemoryMemberSeed[]
+  users?: MemoryUserSeed[]
+}): AppRepository {
   const users = new Map<string, UserAvatarRecord>()
+  const organizations = new Map<string, string>()
+  const activeOrganizations = new Map<string, string>()
+
+  for (const item of seed?.users ?? []) {
+    users.set(item.userId, {
+      userId: item.userId,
+      email: item.email,
+      fullName: item.fullName ?? null,
+      avatarPreset: 'preset-01',
+      avatarObjectKey: null,
+    })
+  }
   const members = new Map<string, MemberDTO & { avatarObjectKey: string | null }>()
   const auditLogs: AuditLogDTO[] = []
 
@@ -87,7 +108,55 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
     })
   }
 
+  function createOrganizationFor(userId: string, name: string, actor?: AuditActor) {
+    const user = users.get(userId)
+    if (!user) throw new RepositoryError('not_found', 'Pengguna tidak ditemukan')
+
+    const organizationId = randomUUID()
+    const id = randomUUID()
+    organizations.set(organizationId, name)
+    members.set(id, {
+      id,
+      organizationId,
+      userId,
+      email: user.email,
+      fullName: user.fullName,
+      role: 'owner',
+      ...buildAvatarFields({
+        avatarPreset: user.avatarPreset,
+        avatarObjectKey: user.avatarObjectKey,
+        organizationId,
+        userId,
+      }),
+      avatarObjectKey: user.avatarObjectKey,
+    })
+    const activeOrganizationId = activeOrganizations.get(userId) ?? organizationId
+    activeOrganizations.set(userId, activeOrganizationId)
+    recordAudit({
+      organizationId,
+      actor: actor ?? { userId },
+      action: 'create',
+      entityType: 'organization',
+      entityId: organizationId,
+      afterData: { id: organizationId, name },
+    })
+    return {
+      membership: { organizationId, organizationName: name, role: 'owner' as const },
+      activeOrganizationId,
+    }
+  }
+
   return {
+    async createOrganization(userId, input, actor) {
+      return createOrganizationFor(userId, input.name.trim(), actor)
+    },
+
+    async ensureDefaultOrganization(userId, name, actor) {
+      const hasMembership = [...members.values()].some((m) => m.userId === userId)
+      if (hasMembership) return null
+      return createOrganizationFor(userId, name, actor)
+    },
+
     async getUserAvatar(userId) {
       return users.get(userId) ?? null
     },
@@ -231,6 +300,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         return { status: 'missing' }
       }
       members.delete(memberId)
+      const canDeleteAuthAccount = ![...members.values()].some((m) => m.userId === existing.userId)
       recordAudit({
         organizationId,
         actor,
@@ -243,7 +313,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         status: 'deleted',
         userId: existing.userId,
         avatarObjectKey: existing.avatarObjectKey,
-        canDeleteAuthAccount: true,
+        canDeleteAuthAccount,
       }
     },
 

@@ -27,41 +27,6 @@ export function formatZodError(error: z.core.$ZodError) {
 }
 
 const ruleMessages: Array<[string, string]> = [
-  ['accounts_bank_details', 'Data bank tidak sesuai jenis akun'],
-  ['attachments_size_limit', 'Ukuran lampiran melebihi 2 MB'],
-  [
-    'jenis transaksi harus sama dengan jenis kategori',
-    'jenis transaksi harus sama dengan jenis kategori',
-  ],
-  ['kategori tidak ditemukan', 'kategori tidak ditemukan'],
-  ['kategori milik organisasi lain', 'kategori milik organisasi lain'],
-  ['akun tidak ditemukan', 'akun tidak ditemukan'],
-  ['akun milik organisasi lain', 'akun milik organisasi lain'],
-  ['akun masih dipakai organisasi lain', 'akun masih dipakai organisasi lain'],
-  ['pemilik modal harus owner organisasi', 'pemilik modal harus owner organisasi'],
-  ['kategori tagihan tidak ditemukan', 'kategori tagihan tidak ditemukan'],
-  ['kategori tagihan milik organisasi lain', 'kategori tagihan milik organisasi lain'],
-  ['jenis kategori tidak sesuai dengan tagihan', 'jenis kategori tidak sesuai dengan tagihan'],
-  [
-    'lampiran harus satu organisasi dengan transaksi',
-    'lampiran harus satu organisasi dengan transaksi',
-  ],
-  ['transaksi lampiran tidak ditemukan', 'transaksi lampiran tidak ditemukan'],
-  [
-    'kategori masih dipakai dengan jenis atau organisasi yang berbeda',
-    'kategori masih dipakai dengan jenis atau organisasi yang berbeda',
-  ],
-  ['piutang tidak ditemukan', 'piutang tidak ditemukan'],
-  ['hutang tidak ditemukan', 'hutang tidak ditemukan'],
-  ['transaksi pelunasan tidak ditemukan', 'transaksi pelunasan tidak ditemukan'],
-  ['pelunasan piutang harus transaksi pemasukan', 'pelunasan piutang harus transaksi pemasukan'],
-  ['pelunasan hutang harus transaksi pengeluaran', 'pelunasan hutang harus transaksi pengeluaran'],
-  ['pelunasan piutang lintas organisasi', 'pelunasan piutang lintas organisasi'],
-  ['pelunasan hutang lintas organisasi', 'pelunasan hutang lintas organisasi'],
-  ['nilai pelunasan harus sama dengan transaksi', 'nilai pelunasan harus sama dengan transaksi'],
-  ['total pelunasan melebihi nilai piutang', 'total pelunasan melebihi nilai piutang'],
-  ['total pelunasan melebihi nilai hutang', 'total pelunasan melebihi nilai hutang'],
-  ['transaksi hasil pelunasan tidak dapat diubah', 'Transaksi hasil pelunasan tidak dapat diubah'],
   ['organisasi harus tetap punya owner', 'Organisasi harus tetap punya owner'],
 ]
 

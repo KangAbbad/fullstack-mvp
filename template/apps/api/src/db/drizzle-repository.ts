@@ -3,28 +3,60 @@ import { createMember } from '../repositories/members/createMember'
 import { deleteMember } from '../repositories/members/deleteMember'
 import { findMemberList } from '../repositories/members/findMemberList'
 import { updateMember } from '../repositories/members/updateMember'
+import { bootstrapOrganization } from '../repositories/organizations/bootstrapOrganization'
 import { findMemberAvatarByUser } from '../repositories/users/findMemberAvatarByUser'
 import { findUserAvatarById } from '../repositories/users/findUserAvatarById'
 import { updateUserAvatarObjectKey } from '../repositories/users/updateUserAvatarObjectKey'
 import { updateUserProfile } from '../repositories/users/updateUserProfile'
 import type { Database } from './client'
+import type { RlsPrincipal } from './rls'
 import type { AppRepository } from './types'
 
-export function createDrizzleRepository(db: Database): AppRepository {
+/**
+ * Builds the Drizzle repository. `resolvePrincipal` returns the authenticated caller, whose
+ * identity every user-scoped and organization-scoped query is evaluated under (`withRlsContext`).
+ * Only organization bootstrap is privileged and takes an explicit `userId` instead.
+ */
+export function createDrizzleRepository(
+  db: Database,
+  resolvePrincipal: () => RlsPrincipal | null,
+): AppRepository {
+  const principalOf = (): RlsPrincipal => {
+    const principal = resolvePrincipal()
+    if (!principal) throw new Error('Authenticated principal required for repository access')
+    return principal
+  }
+
   return {
-    getUserAvatar: (userId) => findUserAvatarById({ db, userId }),
-    getOrganizationMemberAvatar: (organizationId, userId) =>
-      findMemberAvatarByUser({ db, organizationId, userId }),
-    updateUserProfile: (userId, input, actor) => updateUserProfile({ db, userId, input, actor }),
-    setUserAvatarObjectKey: (userId, objectKey, actor) =>
-      updateUserAvatarObjectKey({ db, userId, objectKey, actor }),
-    listMembers: (organizationId) => findMemberList({ db, organizationId }),
-    createMember: (organizationId, input, actor) =>
-      createMember({ db, organizationId, input, actor }),
-    updateMember: (organizationId, memberId, input, actor) =>
-      updateMember({ db, organizationId, memberId, input, actor }),
-    deleteMember: (organizationId, memberId, actor) =>
-      deleteMember({ db, organizationId, memberId, actor }),
-    listAuditLogs: (organizationId, query) => findAuditLogList({ db, organizationId, query }),
+    createOrganization: async (userId, input, actor) => {
+      const result = await bootstrapOrganization({ db, userId, input, actor })
+      if (!result) throw new Error('Organization bootstrap returned no result')
+      return result
+    },
+    ensureDefaultOrganization: async (userId, name, actor) =>
+      bootstrapOrganization({
+        db,
+        userId,
+        input: { name },
+        actor,
+        onlyWhenNoMembership: true,
+      }),
+    getUserAvatar: async (userId) => findUserAvatarById({ db, principal: principalOf(), userId }),
+    getOrganizationMemberAvatar: async (organizationId, userId) =>
+      findMemberAvatarByUser({ db, principal: principalOf(), organizationId, userId }),
+    updateUserProfile: async (userId, input, actor) =>
+      updateUserProfile({ db, principal: principalOf(), userId, input, actor }),
+    setUserAvatarObjectKey: async (userId, objectKey, actor) =>
+      updateUserAvatarObjectKey({ db, principal: principalOf(), userId, objectKey, actor }),
+    listMembers: async (organizationId) =>
+      findMemberList({ db, principal: principalOf(), organizationId }),
+    createMember: async (organizationId, input, actor) =>
+      createMember({ db, principal: principalOf(), organizationId, input, actor }),
+    updateMember: async (organizationId, memberId, input, actor) =>
+      updateMember({ db, principal: principalOf(), organizationId, memberId, input, actor }),
+    deleteMember: async (organizationId, memberId, actor) =>
+      deleteMember({ db, principal: principalOf(), organizationId, memberId, actor }),
+    listAuditLogs: async (organizationId, query) =>
+      findAuditLogList({ db, principal: principalOf(), organizationId, query }),
   }
 }

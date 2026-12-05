@@ -1,4 +1,4 @@
-import { Hono, type MiddlewareHandler } from 'hono'
+import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod/v4-mini'
@@ -8,6 +8,7 @@ import { createDrizzleRepository } from './db/drizzle-repository'
 import type { AppRepository } from './db/types'
 import type { ApiEnv } from './env'
 import { errorBody } from './http/errors'
+import { messagesOf } from './http/messages'
 import {
   captureAuthorization,
   requireOrganizationMember,
@@ -20,6 +21,7 @@ import { rateLimit } from './middleware/rate-limit'
 import { coreRoutes } from './routes/core'
 import { healthRoutes } from './routes/health'
 import { meRoutes } from './routes/me'
+import { organizationRoutes } from './routes/organizations'
 
 const defaultWebOrigins = ['http://localhost:3760', 'http://127.0.0.1:3760']
 
@@ -98,33 +100,42 @@ export function createApp(options?: {
 
   app.route('/', healthRoutes)
 
-  const injectMeRepository: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  /** Every repository query runs under the RLS identity of the authenticated caller. */
+  const authenticatedUser = (c: Context<ApiEnv>) => {
+    const userId = c.get('principal')?.user.id
+    return userId ? { userId } : null
+  }
+
+  const injectRepository: MiddlewareHandler<ApiEnv> = async (c, next) => {
     if (options?.repository) {
       c.set('repository', options.repository)
       await next()
       return
     }
 
-    const isGetMe = c.req.method === 'GET' && c.req.path === '/me'
-    if (!isGetMe) {
-      const database = c.get('getDatabase')()
-      if (database) {
-        c.set('repository', createDrizzleRepository(database.db))
-      }
+    const database = c.get('getDatabase')()
+    if (database) {
+      c.set(
+        'repository',
+        createDrizzleRepository(database.db, () => authenticatedUser(c)),
+      )
     }
 
     await next()
   }
 
-  app.use('/me', injectMeRepository)
-  app.use('/me/*', injectMeRepository)
+  app.use('/me', injectRepository)
+  app.use('/me/*', injectRepository)
   app.route('/', meRoutes)
+
+  app.use('/organizations', injectRepository)
+  app.route('/organizations', organizationRoutes)
 
   const organization = new Hono<ApiEnv>()
   organization.use('*', async (c, next) => {
     const organizationId = z.uuid().safeParse(c.req.param('organizationId'))
     if (!organizationId.success) {
-      return c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400)
+      return c.json(errorBody('validation_error', messagesOf(c).api.validation), 400)
     }
     await next()
   })
@@ -139,20 +150,23 @@ export function createApp(options?: {
 
     const database = c.get('getDatabase')()
     if (!database) {
-      return c.json(errorBody('database_unavailable', 'DATABASE_URL belum diisi'), 503)
+      return c.json(errorBody('database_unavailable', messagesOf(c).api.databaseUnavailable), 503)
     }
 
-    c.set('repository', createDrizzleRepository(database.db))
+    c.set(
+      'repository',
+      createDrizzleRepository(database.db, () => authenticatedUser(c)),
+    )
     await next()
   })
   organization.route('/', coreRoutes)
 
   app.route('/organizations/:organizationId', organization)
 
-  app.notFound((c) => c.json(errorBody('not_found', 'Endpoint tidak ditemukan'), 404))
+  app.notFound((c) => c.json(errorBody('not_found', messagesOf(c).api.notFound), 404))
   app.onError((err, c) => {
     reportError(err, c)
-    return c.json(errorBody('internal_error', 'Terjadi kesalahan'), 500)
+    return c.json(errorBody('internal_error', messagesOf(c).api.internal), 500)
   })
 
   return app

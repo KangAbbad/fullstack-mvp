@@ -2,6 +2,16 @@
 -- users (random preset avatar + email prefix default full_name), RBAC memberships,
 -- append-only audit logs, and Row-Level Security.
 
+-- Supabase provides the `authenticated` role. Plain PostgreSQL (CI, local fresh DB) gets a
+-- NOLOGIN stand-in so the runtime `SET LOCAL role = 'authenticated'` contract is identical.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+END
+$$;
+
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'app_role') THEN
@@ -26,13 +36,9 @@ $$;
 CREATE TABLE IF NOT EXISTS public.organizations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
-  currency text NOT NULL DEFAULT 'IDR',
-  currency_scale smallint NOT NULL DEFAULT 0,
   updated_by uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT organizations_currency_code CHECK (char_length(currency) = 3),
-  CONSTRAINT organizations_currency_scale CHECK (currency_scale >= 0 AND currency_scale <= 4)
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.users (
@@ -122,6 +128,41 @@ AS $$
   );
 $$;
 
+-- Non-recursive helpers: SECURITY DEFINER bypasses RLS on `memberships`, so policies on
+-- `users` and `memberships` never re-enter their own policy evaluation.
+CREATE OR REPLACE FUNCTION public.shares_org_with(target_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.memberships mine
+    JOIN public.memberships theirs ON theirs.organization_id = mine.organization_id
+    WHERE mine.user_id = auth.uid()
+      AND theirs.user_id = target_user_id
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.owns_org_of_user(target_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.memberships mine
+    JOIN public.memberships theirs ON theirs.organization_id = mine.organization_id
+    WHERE mine.user_id = auth.uid()
+      AND mine.role = 'owner'
+      AND theirs.user_id = target_user_id
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -200,6 +241,23 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'users' AND policyname = 'users_org_peer_select'
+  ) THEN
+    CREATE POLICY users_org_peer_select ON public.users
+      FOR SELECT TO authenticated
+      USING (public.shares_org_with(id));
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'users' AND policyname = 'users_org_owner_update'
+  ) THEN
+    CREATE POLICY users_org_owner_update ON public.users
+      FOR UPDATE TO authenticated
+      USING (public.owns_org_of_user(id))
+      WITH CHECK (public.owns_org_of_user(id));
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'memberships' AND policyname = 'memberships_member_select'
   ) THEN
     CREATE POLICY memberships_member_select ON public.memberships
@@ -226,5 +284,30 @@ BEGIN
         AND public.has_org_role(organization_id, ARRAY['owner']::public.app_role[])
       );
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'audit_logs' AND policyname = 'audit_logs_member_insert'
+  ) THEN
+    CREATE POLICY audit_logs_member_insert ON public.audit_logs
+      FOR INSERT TO authenticated
+      WITH CHECK (
+        (actor_user_id IS NULL OR actor_user_id = auth.uid())
+        AND (organization_id IS NULL OR public.is_org_member(organization_id))
+      );
+  END IF;
 END
 $$;
+
+-- Least-privilege grants for the runtime `authenticated` role (`SET LOCAL role = 'authenticated'`).
+-- Organizations and users are created by privileged bootstrap/provisioning code only, and
+-- audit logs are append-only (no UPDATE or DELETE).
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT ON public.organizations TO authenticated;
+GRANT SELECT, UPDATE ON public.users TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.memberships TO authenticated;
+GRANT SELECT, INSERT ON public.audit_logs TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_org_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.has_org_role(uuid, public.app_role[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.shares_org_with(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.owns_org_of_user(uuid) TO authenticated;

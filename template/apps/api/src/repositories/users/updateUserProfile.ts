@@ -5,6 +5,7 @@ import {
   throwIfConflictConstraint,
   writeAuditLog,
 } from '../../db/repository-helpers'
+import { withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { users, type CreateUserRowDTO } from '../../db/schema'
 import {
   normalizeAvatarPreset,
@@ -18,17 +19,19 @@ import { toUserAvatarRecord } from './findUserAvatarById'
 /** Updates a user's profile fields inside a locked transaction and writes a user_profile audit log. */
 export async function updateUserProfile({
   db,
+  principal,
   userId,
   input,
   actor,
 }: {
   db: Database
+  principal: RlsPrincipal
   userId: string
   input: UpdateUserProfileInput
   actor?: AuditActor | undefined
 }): Promise<UserAvatarUpdateResult | null> {
   const actorUserId = actorUserIdOf({ actor })
-  return db.transaction(async (tx) => {
+  return withRlsContext(db, principal, async (tx) => {
     const currentRowList = await tx
       .select({
         userId: users.id,

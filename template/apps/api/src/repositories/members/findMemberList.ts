@@ -3,6 +3,7 @@ import type { RoleDTO } from '@starter/shared/auth'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { memberships } from '../../db/schema'
+import { withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { buildAvatarFields } from '../../db/types'
 
 export type MembershipWithUserRow = {
@@ -38,30 +39,34 @@ export function toMemberDTO(row: MembershipWithUserRow): MemberDTO {
 /** Lists all members in an organization sorted deterministically by email ASC then membership ID ASC. */
 export async function findMemberList({
   db,
+  principal,
   organizationId,
 }: {
   db: Database
+  principal: RlsPrincipal
   organizationId: string
 }): Promise<MemberDTO[]> {
-  const membershipRowList = await db.query.memberships.findMany({
-    where: eq(memberships.organizationId, organizationId),
-    columns: {
-      id: true,
-      organizationId: true,
-      userId: true,
-      role: true,
-    },
-    with: {
-      user: {
-        columns: {
-          email: true,
-          fullName: true,
-          avatarPreset: true,
-          avatarObjectKey: true,
+  const membershipRowList = await withRlsContext(db, principal, (tx) =>
+    tx.query.memberships.findMany({
+      where: eq(memberships.organizationId, organizationId),
+      columns: {
+        id: true,
+        organizationId: true,
+        userId: true,
+        role: true,
+      },
+      with: {
+        user: {
+          columns: {
+            email: true,
+            fullName: true,
+            avatarPreset: true,
+            avatarObjectKey: true,
+          },
         },
       },
-    },
-  })
+    }),
+  )
 
   const memberList: MemberDTO[] = []
   for (const membershipRow of membershipRowList) {
