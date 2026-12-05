@@ -84,16 +84,73 @@ export const MeResponseDTOSchema = z.object({
 export type MeResponseDTO = z.infer<typeof MeResponseDTOSchema>
 
 /**
- * Kontrak auth (ADR 0006 BFF):
- * - Browser → same-origin `/api/auth/*` (login/signup/logout/session); tokens hanya di
- *   cookie HttpOnly pada web worker — JS tidak pernah menerima access/refresh token.
- * - Browser/SSR → same-origin `/api/...` dengan `credentials: 'same-origin'`; proxy web
- *   menyuntikkan `Authorization: Bearer <access>` ke API worker (JWKS verify).
+ * Kontrak auth (ADR 0008 API-owned Auth BFF):
+ * - Browser → same-origin `/api/auth/*` (diteruskan `apps/web` ke `apps/api` `/auth/*` via
+ *   Service Binding); cookie HttpOnly dikelola `apps/api` dan diteruskan dua arah (`Cookie` /
+ *   `Set-Cookie`) — JS tidak pernah menerima access/refresh token.
+ * - Browser/SSR → same-origin `/api/...` dengan `credentials: 'same-origin'`; `apps/web`
+ *   meneruskan `Cookie` ke `apps/api` (dan menyalin `Set-Cookie` dengan `private, no-store`),
+ *   sedangkan `apps/api` memverifikasi `Authorization: Bearer <access>` atau cookie HttpOnly
+ *   melalui JWKS + serialized refresh.
  * - `MeResponseDTO` / `GET /me` tetap payload non-secret (profil + memberships).
  */
 export const mePath = '/me'
 
-/** Bearer yang disuntikkan proxy BFF (atau fallback server-side) menuju API worker. */
+export const AUTH_ROUTE_PREFIX = '/auth'
+export const WEB_AUTH_ROUTE_PREFIX = '/api/auth'
+
+export const AUTH_ROUTE_SEGMENTS = {
+  login: '/login',
+  signup: '/signup',
+  logout: '/logout',
+  refresh: '/refresh',
+  session: '/session',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
+  user: '/user',
+  oauthGoogleStart: '/oauth/google/start',
+  callback: '/callback',
+} as const
+
+export type AuthRouteKey = keyof typeof AUTH_ROUTE_SEGMENTS
+
+function buildAuthPaths<P extends string>(prefix: P) {
+  return {
+    login: `${prefix}${AUTH_ROUTE_SEGMENTS.login}`,
+    signup: `${prefix}${AUTH_ROUTE_SEGMENTS.signup}`,
+    logout: `${prefix}${AUTH_ROUTE_SEGMENTS.logout}`,
+    refresh: `${prefix}${AUTH_ROUTE_SEGMENTS.refresh}`,
+    session: `${prefix}${AUTH_ROUTE_SEGMENTS.session}`,
+    forgotPassword: `${prefix}${AUTH_ROUTE_SEGMENTS.forgotPassword}`,
+    resetPassword: `${prefix}${AUTH_ROUTE_SEGMENTS.resetPassword}`,
+    user: `${prefix}${AUTH_ROUTE_SEGMENTS.user}`,
+    oauthGoogleStart: `${prefix}${AUTH_ROUTE_SEGMENTS.oauthGoogleStart}`,
+    callback: `${prefix}${AUTH_ROUTE_SEGMENTS.callback}`,
+  } as const
+}
+
+/** API worker auth route paths (`/auth/*`), mounted by `apps/api`. */
+export const authApiPaths = buildAuthPaths(AUTH_ROUTE_PREFIX)
+
+/** Browser same-origin BFF route paths (`/api/auth/*`), proxied by `apps/web` to `apps/api`. */
+export const webAuthPaths = buildAuthPaths(WEB_AUTH_ROUTE_PREFIX)
+
+/** Strip the `/api` proxy prefix from `/api/auth/*` paths to match `apps/api` `/auth/*`. */
+export function toApiAuthPath(webPath: string): string {
+  return webPath.replace(/^\/api(?=\/auth(?:\/|$))/, '')
+}
+
+/** True when a pathname targets either `/api/auth/*` (web) or `/auth/*` (api). */
+export function isAuthRoutePath(pathname: string): boolean {
+  return (
+    pathname === AUTH_ROUTE_PREFIX ||
+    pathname.startsWith(`${AUTH_ROUTE_PREFIX}/`) ||
+    pathname === WEB_AUTH_ROUTE_PREFIX ||
+    pathname.startsWith(`${WEB_AUTH_ROUTE_PREFIX}/`)
+  )
+}
+
+/** Bearer yang disuntikkan server atau diproses oleh middleware API worker. */
 export const BearerAuthorizationDTOSchema = z
   .string({ error: 'Header Authorization wajib' })
   .check(z.regex(/^Bearer\s+\S+$/, { error: 'Authorization harus berupa Bearer token' }))
@@ -119,6 +176,8 @@ export const AUTH_ERROR_CODE_LIST = [
   'otp_expired',
   'invalid_credentials',
   'validation_failed',
+  'csrf_forbidden',
+  'session_expired',
 ] as const
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODE_LIST)[number]
@@ -132,11 +191,22 @@ export const AuthErrorCodeSchema = Object.assign(
     z.literal('otp_expired'),
     z.literal('invalid_credentials'),
     z.literal('validation_failed'),
+    z.literal('csrf_forbidden'),
+    z.literal('session_expired'),
   ]),
   { options: AUTH_ERROR_CODE_LIST },
 )
 
-/** Non-secret session payload returned by the web BFF `/api/auth/session`. */
+/** Standard error envelope returned by `/auth/*` (and `/api/auth/*`) BFF endpoints. */
+export const AuthErrorResponseDTOSchema = z.object({
+  error: z.string().check(z.minLength(1)),
+  code: z.optional(AuthErrorCodeSchema),
+  authenticated: z.optional(z.boolean()),
+})
+
+export type AuthErrorResponseDTO = z.infer<typeof AuthErrorResponseDTOSchema>
+
+/** Non-secret session payload returned by the BFF `/api/auth/session` (`/auth/session`). */
 export const PublicAuthSessionSchema = z.object({
   authenticated: z.boolean(),
   email: z.nullable(z.string()),
@@ -147,3 +217,5 @@ export const PublicAuthSessionSchema = z.object({
 })
 
 export type PublicAuthSession = z.infer<typeof PublicAuthSessionSchema>
+export const AuthSessionResponseDTOSchema = PublicAuthSessionSchema
+export type AuthSessionResponseDTO = PublicAuthSession
