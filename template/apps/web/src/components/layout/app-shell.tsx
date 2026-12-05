@@ -2,6 +2,7 @@ import type { MeResponseDTO, RoleDTO } from '@starter/shared/auth'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useEffect, type ReactNode } from 'react'
 import { AppSidebar } from '@/components/layout/app-sidebar'
+import { shellCopy } from '@/components/layout/shell-copy'
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -21,10 +22,10 @@ function resolveSubRouteInfo(
   pathname: string,
 ): { label: string; parentTo: '/' | '/settings/users' } | null {
   if (pathname === '/settings/users' || pathname.startsWith('/settings/users/')) {
-    return { label: 'Pengguna', parentTo: '/settings/users' }
+    return { label: shellCopy.users, parentTo: '/settings/users' }
   }
   if (pathname === '/settings/audit-logs' || pathname.startsWith('/settings/audit-logs/')) {
-    return { label: 'Riwayat audit', parentTo: '/settings/users' }
+    return { label: shellCopy.auditLogs, parentTo: '/settings/users' }
   }
   return null
 }

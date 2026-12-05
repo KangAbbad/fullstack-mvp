@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono'
 import type { ApiEnv } from '../env'
 import { errorBody } from '../http/errors'
+import { messagesOf } from '../http/messages'
 
 type RateLimiterBinding = { limit(options: { key: string }): Promise<{ success: boolean }> }
 
@@ -26,7 +27,7 @@ export function rateLimit(): MiddlewareHandler<ApiEnv> {
 
     if (!allowed) {
       c.header('Retry-After', '60')
-      return c.json(errorBody('rate_limited', 'Terlalu banyak permintaan'), 429)
+      return c.json(errorBody('rate_limited', messagesOf(c).auth.rateLimited), 429)
     }
     await next()
   }

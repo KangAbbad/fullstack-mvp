@@ -15,17 +15,17 @@
 - Branch or worktree: {name}
 - Uncommitted changes: {short summary from `git status`}
 - Related issues or PRs: {numbers}
-(Illustrative: "Branch `feat/staging-ci`, two modified workflow files, issue #12.")
+  (Illustrative: "Branch `feat/staging-ci`, two modified workflow files, issue #12.")
 
 ## Confirmed Key Points & Locked Decisions
 
 - {Point the user selected in `ask_question`.}
-(Illustrative: "Staging uses its own Hyperdrive ID, decided and not to be revisited.")
+  (Illustrative: "Staging uses its own Hyperdrive ID, decided and not to be revisited.")
 
 ## Pitfalls / Avoid
 
 - {Dead ends or traps already found, described without secrets or raw traces.}
-(Illustrative: "A user-scoped API token cannot create new Workers.")
+  (Illustrative: "A user-scoped API token cannot create new Workers.")
 
 ## Immediate First Action
 

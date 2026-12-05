@@ -9,6 +9,7 @@ import { signOut, updatePassword } from '@/lib/auth-client'
 import {
   authFieldErrors,
   authFlowCopy,
+  authUi,
   LoginError,
   resetPasswordSchema,
   type AuthFieldErrors,
@@ -17,7 +18,7 @@ import {
 export const Route = createFileRoute('/reset-password')({
   ssr: false,
   head: () => ({
-    meta: [{ title: 'Atur ulang kata sandi - __PROJECT_NAME__' }],
+    meta: [{ title: `${authUi.reset.title} - __PROJECT_NAME__` }],
   }),
   component: ResetPasswordPage,
 })
@@ -32,7 +33,7 @@ function ResetPasswordPage() {
   const [pending, setPending] = useState(false)
 
   useLayoutEffect(() => {
-    document.title = 'Atur ulang kata sandi - __PROJECT_NAME__'
+    document.title = `${authUi.reset.title} - __PROJECT_NAME__`
   }, [])
 
   async function submitResetForm(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +55,7 @@ function ResetPasswordPage() {
     } catch (error) {
       const kind = error instanceof LoginError ? error.kind : 'unknown'
       setFormError(
-        kind === 'network' || kind === 'config'
+        kind === 'network' || kind === 'config' || kind === 'rateLimit'
           ? (error as Error).message
           : authFlowCopy.resetInvalid,
       )
@@ -64,12 +65,12 @@ function ResetPasswordPage() {
   }
 
   return (
-    <AuthCard title="Atur ulang kata sandi">
+    <AuthCard title={authUi.reset.title}>
       {done ? (
         <div className="mt-6 flex flex-col gap-4">
           <Alert tone="success" message={authFlowCopy.resetSuccess} />
           <Button size="lg" className="w-full" onClick={() => void navigate({ to: '/login' })}>
-            Masuk
+            {authUi.reset.login}
           </Button>
         </div>
       ) : (
@@ -77,7 +78,7 @@ function ResetPasswordPage() {
           {formError ? <Alert tone="destructive" message={formError} /> : null}
 
           <FormField
-            label="Kata sandi baru"
+            label={authUi.reset.password}
             htmlFor="password"
             required
             error={fieldError.password}
@@ -95,7 +96,7 @@ function ResetPasswordPage() {
           </FormField>
 
           <FormField
-            label="Konfirmasi kata sandi"
+            label={authUi.reset.confirmPassword}
             htmlFor="confirmPassword"
             required
             error={fieldError.confirmPassword}
@@ -113,14 +114,14 @@ function ResetPasswordPage() {
           </FormField>
 
           <Button type="submit" size="lg" loading={pending} className="mt-1 w-full">
-            {pending ? 'Menyimpan...' : 'Simpan kata sandi'}
+            {pending ? authUi.reset.pending : authUi.reset.submit}
           </Button>
         </form>
       )}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         <Link to="/forgot-password" className="font-medium text-primary hover:underline">
-          Minta tautan baru
+          {authUi.reset.newLink}
         </Link>
       </p>
     </AuthCard>

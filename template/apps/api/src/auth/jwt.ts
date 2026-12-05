@@ -2,6 +2,7 @@ import { MeResponseDTOSchema, RoleDTOSchema, type MeResponseDTO } from '@starter
 import { eq } from 'drizzle-orm'
 import { z } from 'zod/v4-mini'
 import { createDatabase, type Database } from '../db/client'
+import { withRlsContext } from '../db/rls'
 import { memberships, users } from '../db/schema'
 import { buildAvatarFields } from '../db/types'
 
@@ -380,8 +381,8 @@ export function createDatabasePrincipalLookup(
     const cached = readPrincipalCache(userId, options)
     if (cached) return cached
 
-    const [userRow, membershipRowList] = await Promise.all([
-      db.query.users.findFirst({
+    const [userRow, membershipRowList] = await withRlsContext(db, { userId }, async (tx) => {
+      const userResult = await tx.query.users.findFirst({
         where: eq(users.id, userId),
         columns: {
           id: true,
@@ -391,8 +392,8 @@ export function createDatabasePrincipalLookup(
           avatarObjectKey: true,
           activeOrganizationId: true,
         },
-      }),
-      db.query.memberships.findMany({
+      })
+      const membershipResultList = await tx.query.memberships.findMany({
         where: eq(memberships.userId, userId),
         columns: {
           organizationId: true,
@@ -407,8 +408,9 @@ export function createDatabasePrincipalLookup(
             },
           },
         },
-      }),
-    ])
+      })
+      return [userResult, membershipResultList] as const
+    })
 
     if (!userRow) {
       deletePrincipalCache(userId, options)

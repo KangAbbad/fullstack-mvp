@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
+import { withRlsContext, type RlsPrincipal } from '../../db/rls'
 import { users } from '../../db/schema'
 import { normalizeAvatarPreset, type UserAvatarRecord } from '../../db/types'
 
@@ -25,20 +26,24 @@ export function toUserAvatarRecord(row: {
 /** Finds a user's avatar preset and custom object key by user ID. */
 export async function findUserAvatarById({
   db,
+  principal,
   userId,
 }: {
   db: Database
+  principal: RlsPrincipal
   userId: string
 }): Promise<UserAvatarRecord | null> {
-  const userRow = await db.query.users.findFirst({
-    where: eq(users.id, userId),
-    columns: {
-      id: true,
-      email: true,
-      fullName: true,
-      avatarPreset: true,
-      avatarObjectKey: true,
-    },
-  })
+  const userRow = await withRlsContext(db, principal, (tx) =>
+    tx.query.users.findFirst({
+      where: eq(users.id, userId),
+      columns: {
+        id: true,
+        email: true,
+        fullName: true,
+        avatarPreset: true,
+        avatarObjectKey: true,
+      },
+    }),
+  )
   return userRow ? toUserAvatarRecord(userRow) : null
 }

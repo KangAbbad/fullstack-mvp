@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -20,11 +20,15 @@ import {
   formatMaskedSecretLine,
   formatResponsivePrompt,
   inspectSetupState,
+  GH_LOGIN_SCOPES,
   isLikelyUrlEncoded,
+  isWorkerNotDeployedError,
   mergeEnvContent,
   parseEnvContent,
   parseSupabaseStatusOutput,
   patchWranglerHyperdriveId,
+  patchWranglerWebOrigin,
+  readWranglerWebOrigin,
   wrapTerminalText,
 } from '../template/scripts/setup-infra.mjs'
 
@@ -46,7 +50,9 @@ describe('template/scripts/setup-infra.mjs', () => {
   })
 
   it('passes Node.js syntax check', () => {
-    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], {
+      encoding: 'utf8',
+    })
     assert.equal(res.status, 0, res.stderr)
   })
 
@@ -59,7 +65,7 @@ describe('template/scripts/setup-infra.mjs', () => {
     assert.equal(portWarning, null)
     assert.equal(
       uri,
-      'postgresql://postgres.abc123:p%40ss%23w%25rd%3F%2F%26%3A123@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres'
+      'postgresql://postgres.abc123:p%40ss%23w%25rd%3F%2F%26%3A123@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
     )
   })
 
@@ -79,12 +85,14 @@ describe('template/scripts/setup-infra.mjs', () => {
       'ENVIRONMENT=staging',
       'DATABASE_URL=old-url',
       'CUSTOM_THIRD_PARTY_TOKEN=keep-me-123',
+      'VITE_SUPABASE_URL=https://legacy.supabase.co',
       '',
     ].join('\n')
 
     const merged = mergeEnvContent(existing, {
       DATABASE_URL: 'postgresql://new-url',
       SUPABASE_URL: 'https://demo.supabase.co',
+      VITE_SUPABASE_URL: null,
     })
     const parsed = parseEnvContent(merged)
 
@@ -92,6 +100,8 @@ describe('template/scripts/setup-infra.mjs', () => {
     assert.equal(parsed.DATABASE_URL, 'postgresql://new-url')
     assert.equal(parsed.SUPABASE_URL, 'https://demo.supabase.co')
     assert.equal(parsed.CUSTOM_THIRD_PARTY_TOKEN, 'keep-me-123')
+    assert.equal(parsed.VITE_SUPABASE_URL, undefined)
+    assert.doesNotMatch(merged, /VITE_SUPABASE_URL/)
     assert.match(merged, /# Custom header/)
   })
 
@@ -99,17 +109,15 @@ describe('template/scripts/setup-infra.mjs', () => {
     const sampleId = '0123456789abcdef0123456789abcdef'
     assert.equal(extractHyperdriveId(JSON.stringify({ id: sampleId })), sampleId)
     assert.equal(
-      extractHyperdriveId(
-        `Created new Hyperdrive config\n  id: ${sampleId}\n  name: demo-db\n`
-      ),
-      sampleId
+      extractHyperdriveId(`Created new Hyperdrive config\n  id: ${sampleId}\n  name: demo-db\n`),
+      sampleId,
     )
     assert.equal(
       findExistingHyperdriveId(
         `│ ${sampleId} │ demo-db │ aws-0-ap-southeast-1.pooler.supabase.com │`,
-        'demo-db'
+        'demo-db',
       ),
-      sampleId
+      sampleId,
     )
   })
 
@@ -147,7 +155,7 @@ describe('template/scripts/setup-infra.mjs', () => {
 
   it('parses supabase status -o env output for Local + Docker mode', () => {
     const parsed = parseSupabaseStatusOutput(
-      'API_URL="http://127.0.0.1:3762"\nDB_URL="postgresql://postgres:postgres@127.0.0.1:3763/postgres"\nPUBLISHABLE_KEY="sb_publishable_local_123"\n'
+      'API_URL="http://127.0.0.1:3762"\nDB_URL="postgresql://postgres:postgres@127.0.0.1:3763/postgres"\nPUBLISHABLE_KEY="sb_publishable_local_123"\n',
     )
     assert.equal(parsed.apiUrl, 'http://127.0.0.1:3762')
     assert.equal(parsed.dbUrl, 'postgresql://postgres:postgres@127.0.0.1:3763/postgres')
@@ -182,7 +190,9 @@ describe('template/scripts/setup-infra.mjs', () => {
 
   it('patches env.staging Hyperdrive ID without touching production top-level', () => {
     const id = 'aaaaaaaabbbbbbbbccccccccdddddddd'
-    const patched = patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, id, { env: 'staging' })
+    const patched = patchWranglerHyperdriveId(DUAL_ENV_WRANGLER, id, {
+      env: 'staging',
+    })
     assert.match(patched, /"id": "REPLACE_WITH_HYPERDRIVE_ID"/)
     assert.doesNotMatch(patched, /REPLACE_WITH_STAGING_HYPERDRIVE_ID/)
     assert.equal(extractWranglerConfigMeta(patched, { env: 'staging' }).hyperdriveId, id)
@@ -204,13 +214,15 @@ describe('template/scripts/setup-infra.mjs', () => {
   })
 
   it('staging patch falls back to top-level only when env.staging block is absent', () => {
-    const legacy = '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"REPLACE_WITH_HYPERDRIVE_ID"}]}'
+    const legacy =
+      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"REPLACE_WITH_HYPERDRIVE_ID"}]}'
     const id = 'fedcba9876543210fedcba9876543210'
     assert.equal(findWranglerStagingRange(legacy), null)
     const patched = patchWranglerHyperdriveId(legacy, id, { env: 'staging' })
     assert.equal(extractWranglerConfigMeta(patched, { env: 'staging' }).hyperdriveId, id)
 
-    const stagingNoHyperdrive = '{"name":"demo-api","hyperdrive":[{"id":"REPLACE_WITH_HYPERDRIVE_ID"}],"env":{"staging":{"vars":{}}}}'
+    const stagingNoHyperdrive =
+      '{"name":"demo-api","hyperdrive":[{"id":"REPLACE_WITH_HYPERDRIVE_ID"}],"env":{"staging":{"vars":{}}}}'
     assert.throws(
       () => patchWranglerHyperdriveId(stagingNoHyperdrive, id, { env: 'staging' }),
       /env\.staging/,
@@ -218,13 +230,17 @@ describe('template/scripts/setup-infra.mjs', () => {
   })
 
   it('extractWranglerConfigMeta separates R2 buckets and Hyperdrive per environment', () => {
-    const staging = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, { env: 'staging' })
+    const staging = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, {
+      env: 'staging',
+    })
     assert.equal(staging.workerName, 'demo-api')
     assert.equal(staging.hasStagingEnv, true)
     assert.equal(staging.hyperdriveId, 'REPLACE_WITH_STAGING_HYPERDRIVE_ID')
     assert.deepEqual(staging.buckets, ['demo-uploads-staging'])
 
-    const production = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, { env: 'production' })
+    const production = extractWranglerConfigMeta(DUAL_ENV_WRANGLER, {
+      env: 'production',
+    })
     assert.equal(production.hyperdriveId, 'REPLACE_WITH_HYPERDRIVE_ID')
     assert.deepEqual(production.buckets, ['demo-uploads', 'demo-uploads-staging'])
   })
@@ -270,9 +286,12 @@ describe('template/scripts/setup-infra.mjs', () => {
         'PREVIEW_SUPABASE_PUBLISHABLE_KEY',
       ],
     )
-    assert.deepEqual(plan.variables, [['PREVIEW_VITE_SUPABASE_URL', 'https://s.supabase.co']])
+    assert.deepEqual(plan.variables, [['PREVIEW_SUPABASE_URL', 'https://s.supabase.co']])
 
-    const skipped = buildStagingGithubPlan({ supabaseUrl: 'u', publishableKey: 'k' })
+    const skipped = buildStagingGithubPlan({
+      supabaseUrl: 'u',
+      publishableKey: 'k',
+    })
     assert.ok(!skipped.secrets.some(([name]) => name.startsWith('CLOUDFLARE_')))
 
     const prod = buildProdGithubSecrets({
@@ -298,9 +317,10 @@ describe('template/scripts/setup-infra.mjs', () => {
     mkdirSync(join(dir, 'apps/api'), { recursive: true })
 
     const superSecret = 'SUPER_SECRET_DB_PASS_999'
+    writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
     writeFileSync(
-      join(dir, 'apps/web/.env.local'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      join(dir, 'apps/web/.dev.vars'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
     )
     const apiEnv = [
       'ENVIRONMENT=staging',
@@ -312,11 +332,12 @@ describe('template/scripts/setup-infra.mjs', () => {
     writeFileSync(join(dir, 'apps/api/.env.local'), apiEnv)
     writeFileSync(
       join(dir, 'apps/api/wrangler.jsonc'),
-      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}',
     )
 
     const checks = inspectSetupState(dir)
-    assert.equal(checks.length, 4)
+    // web/.env.local, web/.dev.vars, api/.dev.vars, api/.env.local, wrangler HYPERDRIVE
+    assert.equal(checks.length, 5)
     assert.ok(checks.every((c) => c.status === 'ok'))
     assert.doesNotMatch(JSON.stringify(checks), new RegExp(superSecret))
 
@@ -336,7 +357,7 @@ describe('template/scripts/setup-infra.mjs', () => {
     })
     assert.equal(
       uri,
-      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
     )
 
     assert.throws(
@@ -345,16 +366,17 @@ describe('template/scripts/setup-infra.mjs', () => {
           rawUri:
             'postgresql://postgres.abc123:[YOUR-DATABASE-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
         }),
-      /placeholder/i
+      /placeholder/i,
     )
 
     for (const placeholderPass of ['[YOUR-DATABASE-PASSWORD]', '%5BYOUR-DATABASE-PASSWORD%5D']) {
       const dir = makeTempDir('setup-placeholder-')
       mkdirSync(join(dir, 'apps/web'), { recursive: true })
       mkdirSync(join(dir, 'apps/api'), { recursive: true })
+      writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
       writeFileSync(
-        join(dir, 'apps/web/.env.local'),
-        'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+        join(dir, 'apps/web/.dev.vars'),
+        'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
       )
       const apiEnv = [
         'ENVIRONMENT=staging',
@@ -366,7 +388,7 @@ describe('template/scripts/setup-infra.mjs', () => {
       writeFileSync(join(dir, 'apps/api/.env.local'), apiEnv)
       writeFileSync(
         join(dir, 'apps/api/wrangler.jsonc'),
-        '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+        '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}',
       )
       const checks = inspectSetupState(dir)
       const devVars = checks.find((c) => c.area === 'apps/api/.dev.vars')
@@ -381,7 +403,7 @@ describe('template/scripts/setup-infra.mjs', () => {
     })
     assert.equal(
       uri,
-      'postgresql://postgres.abc123:p%40ss%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+      'postgresql://postgres.abc123:p%40ss%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
     )
   })
 
@@ -398,7 +420,7 @@ describe('template/scripts/setup-infra.mjs', () => {
     })
     assert.equal(
       noDoubleEncode,
-      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+      'postgresql://postgres.abc123:Manatek%402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
     )
 
     const { uri: literalPercent } = buildPostgresPoolerUri({
@@ -409,7 +431,7 @@ describe('template/scripts/setup-infra.mjs', () => {
     })
     assert.equal(
       literalPercent,
-      'postgresql://postgres.abc123:Manatek%25402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+      'postgresql://postgres.abc123:Manatek%25402026@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres',
     )
   })
 
@@ -425,7 +447,7 @@ describe('template/scripts/setup-infra.mjs', () => {
 
     assert.equal(
       classifyHyperdriveError('Invalid database credentials. [code: 2013]'),
-      'invalid_credentials'
+      'invalid_credentials',
     )
     assert.equal(classifyHyperdriveError('Network timeout'), 'other')
   })
@@ -515,7 +537,7 @@ print(json.dumps({"rc": rc, "out": text}))
       assert.doesNotMatch(
         beforeResult,
         /Secret|Secx|ret@123/,
-        `${runtime} leaked plaintext secret to PTY`
+        `${runtime} leaked plaintext secret to PTY`,
       )
       assert.match(beforeResult, /\*{10}/, `${runtime} should mask 10 characters with *`)
       const parsedResult = JSON.parse(resultLine.trim())
@@ -546,13 +568,15 @@ print(json.dumps({"rc": rc, "out": text}))
     mkdirSync(join(dir, 'apps/web'), { recursive: true })
     mkdirSync(join(dir, 'apps/api'), { recursive: true })
 
+    writeFileSync(join(dir, 'apps/web/.env.example'), '# VITE_API_URL=http://localhost:3761\n')
+    writeFileSync(join(dir, 'apps/web/.env.local'), 'VITE_API_URL=http://localhost:3761\n')
     writeFileSync(
-      join(dir, 'apps/web/.env.example'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      join(dir, 'apps/web/.dev.vars.example'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_STG_SB_PUBLISHABLE_KEY\n',
     )
     writeFileSync(
-      join(dir, 'apps/web/.env.local'),
-      'VITE_API_URL=http://localhost:3761\nVITE_SUPABASE_URL=https://demo.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n'
+      join(dir, 'apps/web/.dev.vars'),
+      'SUPABASE_URL=https://demo.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_123\n',
     )
 
     writeFileSync(
@@ -564,7 +588,7 @@ print(json.dumps({"rc": rc, "out": text}))
         'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://postgres.demo:REPLACE_WITH_PASSWORD@aws-1.pooler.supabase.com:5432/postgres',
         'CUSTOM_GATEWAY_TOKEN=REPLACE_WITH_GATEWAY_TOKEN',
         '# RESEND_API_KEY=',
-      ].join('\n')
+      ].join('\n'),
     )
 
     const baseApiVars = [
@@ -577,7 +601,7 @@ print(json.dumps({"rc": rc, "out": text}))
     writeFileSync(join(dir, 'apps/api/.dev.vars'), baseApiVars.join('\n'))
     writeFileSync(
       join(dir, 'apps/api/wrangler.jsonc'),
-      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}'
+      '{"name":"demo-api","hyperdrive":[{"binding":"HYPERDRIVE","id":"0123456789abcdef0123456789abcdef"}]}',
     )
 
     // Missing required custom key -> fails check
@@ -594,7 +618,7 @@ print(json.dumps({"rc": rc, "out": text}))
     const customSecret = 'SUPER_SECRET_CUSTOM_TOKEN_789'
     writeFileSync(
       join(dir, 'apps/api/.dev.vars'),
-      [...baseApiVars, `CUSTOM_GATEWAY_TOKEN=${customSecret}`].join('\n')
+      [...baseApiVars, `CUSTOM_GATEWAY_TOKEN=${customSecret}`].join('\n'),
     )
 
     const cliRes = spawnSync(process.execPath, [SCRIPT_PATH, 'check'], {
@@ -634,10 +658,7 @@ print(json.dumps({"rc": rc, "out": text}))
   })
 
   it('wraps long prompts and URLs cleanly to terminal viewport width', () => {
-    const wrapped = wrapTerminalText(
-      'Supabase Staging Project URL (https://<ref>.supabase.co)',
-      40,
-    )
+    const wrapped = wrapTerminalText('Supabase Staging Project URL (https://<ref>.supabase.co)', 40)
     const lines = wrapped.split('\n')
     assert.ok(lines.length >= 2)
     assert.ok(lines.every((line) => line.length <= 40))
@@ -654,5 +675,55 @@ print(json.dumps({"rc": rc, "out": text}))
     assert.equal(longPrompt.prompt, '  > ')
     assert.match(longPrompt.header, /https:\/\/hplixysclbyrqltilplo\.supabase\.co/)
     assert.doesNotMatch(longPrompt.header, /supabas\ne\.co/)
+  })
+
+  it('patches WEB_ORIGIN per environment without touching the other scope', () => {
+    const content = readFileSync(join(ROOT, 'template/apps/api/wrangler.jsonc'), 'utf8')
+    const staging = patchWranglerWebOrigin(content, 'https://stg.example.com', {
+      env: 'staging',
+    })
+    assert.equal(readWranglerWebOrigin(staging, { env: 'staging' }), 'https://stg.example.com')
+    assert.match(readWranglerWebOrigin(staging, { env: 'production' }), /localhost/)
+    const prod = patchWranglerWebOrigin(staging, 'https://app.example.com', {
+      env: 'production',
+    })
+    assert.equal(readWranglerWebOrigin(prod, { env: 'production' }), 'https://app.example.com')
+    assert.equal(readWranglerWebOrigin(prod, { env: 'staging' }), 'https://stg.example.com')
+    assert.throws(() => patchWranglerWebOrigin(content, 'bad"origin'))
+  })
+
+  it('patches production Hyperdrive id at top level only', () => {
+    const content = readFileSync(join(ROOT, 'template/apps/api/wrangler.jsonc'), 'utf8')
+    const patched = patchWranglerHyperdriveId(content, 'a'.repeat(32), {
+      env: 'production',
+    })
+    assert.equal(extractWranglerConfigMeta(patched).hyperdriveId, 'a'.repeat(32))
+    assert.match(
+      extractWranglerConfigMeta(patched, { env: 'staging' }).hyperdriveId,
+      /REPLACE_WITH_STAGING/,
+    )
+  })
+
+  it('detects never-deployed Worker secret errors and aligns gh login scopes', () => {
+    assert.ok(
+      isWorkerNotDeployedError(
+        'X [ERROR] This Worker does not exist on your account. [code: 10007]',
+      ),
+    )
+    assert.ok(!isWorkerNotDeployedError('Authentication error [code: 10000]'))
+    assert.deepEqual(GH_LOGIN_SCOPES, [
+      'repo',
+      'workflow',
+      'read:org',
+      'gist',
+      'project',
+      'admin:public_key',
+      'delete_repo',
+    ])
+  })
+
+  it('contains no gh auth switch calls', () => {
+    const src = readFileSync(SCRIPT_PATH, 'utf8').replace(/\/\/.*$/gm, '')
+    assert.ok(!/'auth',\s*'switch'/.test(src))
   })
 })

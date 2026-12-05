@@ -12,6 +12,9 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
+    // PRODUCTION web origin(s) allowed by API CORS (comma-separated). Replace with your deployed
+    // web URL (e.g. https://app.example.com); `bun run setup:prod` can patch this. Local dev
+    // origins live in apps/api/.dev.vars, not here.
     "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
   },
   "hyperdrive": [
@@ -32,6 +35,8 @@
     "staging": {
       "vars": {
         "ENVIRONMENT": "staging",
+        // STAGING web origin(s) allowed by API CORS. Replace with the staging web Worker URL
+        // (e.g. https://app-staging.example.com); `bun run setup:prod` can patch this.
         "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
       },
       "hyperdrive": [

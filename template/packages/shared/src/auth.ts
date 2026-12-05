@@ -84,11 +84,16 @@ export const MeResponseDTOSchema = z.object({
 export type MeResponseDTO = z.infer<typeof MeResponseDTOSchema>
 
 /**
- * Klien login lewat Supabase Auth (email + password), lalu memanggil
- * `Authorization: Bearer <access token>`. Middleware verifikasi JWT menyusul di issue auth.
+ * Kontrak auth (ADR 0006 BFF):
+ * - Browser → same-origin `/api/auth/*` (login/signup/logout/session); tokens hanya di
+ *   cookie HttpOnly pada web worker — JS tidak pernah menerima access/refresh token.
+ * - Browser/SSR → same-origin `/api/...` dengan `credentials: 'same-origin'`; proxy web
+ *   menyuntikkan `Authorization: Bearer <access>` ke API worker (JWKS verify).
+ * - `MeResponseDTO` / `GET /me` tetap payload non-secret (profil + memberships).
  */
 export const mePath = '/me'
 
+/** Bearer yang disuntikkan proxy BFF (atau fallback server-side) menuju API worker. */
 export const BearerAuthorizationDTOSchema = z
   .string({ error: 'Header Authorization wajib' })
   .check(z.regex(/^Bearer\s+\S+$/, { error: 'Authorization harus berupa Bearer token' }))
@@ -105,3 +110,40 @@ export const avatarPresetSchema = AvatarPresetDTOSchema
 export const MeResponseSchema = MeResponseDTOSchema
 export type MeResponse = MeResponseDTO
 export const bearerAuthorizationSchema = BearerAuthorizationDTOSchema
+
+export const AUTH_ERROR_CODE_LIST = [
+  'rate_limited',
+  'config',
+  'pkce_missing',
+  'oauth_failed',
+  'otp_expired',
+  'invalid_credentials',
+  'validation_failed',
+] as const
+
+export type AuthErrorCode = (typeof AUTH_ERROR_CODE_LIST)[number]
+
+export const AuthErrorCodeSchema = Object.assign(
+  z.union([
+    z.literal('rate_limited'),
+    z.literal('config'),
+    z.literal('pkce_missing'),
+    z.literal('oauth_failed'),
+    z.literal('otp_expired'),
+    z.literal('invalid_credentials'),
+    z.literal('validation_failed'),
+  ]),
+  { options: AUTH_ERROR_CODE_LIST },
+)
+
+/** Non-secret session payload returned by the web BFF `/api/auth/session`. */
+export const PublicAuthSessionSchema = z.object({
+  authenticated: z.boolean(),
+  email: z.nullable(z.string()),
+  expiresAt: z.nullable(z.number()),
+  organizationId: z.nullable(z.string()),
+  requiresConfirmation: z.optional(z.boolean()),
+  oauthGoogleEnabled: z.optional(z.boolean()),
+})
+
+export type PublicAuthSession = z.infer<typeof PublicAuthSessionSchema>

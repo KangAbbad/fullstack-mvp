@@ -11,7 +11,8 @@ API berjalan di Cloudflare Workers sebagai lapisan terpisah dari Supabase Auth d
 
 1. **Verifikasi JWT Asimetris (ES256 + JWKS)**: API memverifikasi bearer token secara lokal di edge menggunakan public key dari endpoint JWKS Supabase (`/auth/v1/.well-known/jwks.json`) dengan cache ber-TTL di memori worker (`apps/api/src/auth/jwt.ts` dan `apps/api/src/middleware/auth.ts`).
 2. **Lookup Principal Terisolasi**: Setelah tanda tangan ES256, `iss`, `aud`, dan `exp` tervalidasi, API memetakan `sub` ke profil `MeResponseDTO` dari tabel `users` dan `memberships` melalui database.
-3. **Tanpa `service_role` Key di Runtime API**: Worker tidak menyimpan maupun menggunakan `SUPABASE_SERVICE_ROLE_KEY`. Seluruh tabel inti (`organizations`, `users`, `memberships`, `audit_logs`) mengaktifkan RLS (`apps/api/drizzle/0000_baseline.sql`) sebagai lapisan pertahanan mendalam di level database.
+3. **Runtime PostgreSQL RLS (`withRlsContext`)**: Setiap query Drizzle yang terikat pengguna atau organisasi wajib berjalan di dalam transaksi database yang mengeksekusi `SELECT set_config('request.jwt.claims', json_build_object('sub', userId, 'role', 'authenticated')::text, true)` dan `SET LOCAL role = 'authenticated'` sebelum query dijalankan. Query berhak istimewa (level owner koneksi) dibatasi secara ketat hanya untuk provisioning baris `users` dari `auth.users` dan pembuatan workspace organisasi pertama saat lookup `/me` pertama bagi pengguna baru yang belum memiliki membership.
+4. **Tanpa `service_role` Key di Runtime API**: Worker tidak menyimpan maupun menggunakan `SUPABASE_SERVICE_ROLE_KEY`. Seluruh tabel inti (`organizations`, `users`, `memberships`, `audit_logs`) mengaktifkan RLS (`apps/api/drizzle/0000_baseline.sql`) sebagai lapisan pertahanan mendalam di level database.
 
 ## Alternatives Considered
 

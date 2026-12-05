@@ -38,12 +38,13 @@ Work top to bottom. Each step constrains the next. Most weak UI comes from start
 3. **Placement.** Pick the column by page type: 800px to read, 1200px for data, 440px for a form or flow. A section's actions sit at the right of its title, above the data they act on. Paging sits below the data, outside its card. A control sits next to what it sets.
 4. **Component.** Button role by weight (step 1). Plain rows for lists and navigation, a card for one unit of related data, a table for many records. Inline first. A modal only for a focused task or a confirm; on a phone it becomes a bottom sheet. A toast only for a result the user can't otherwise see.
 5. **Surface and layer.** Decide the ground, then raise or sink, taking fill, edge and drop from that ground. Light: raised = white + 1px ring + a crisp 1px drop. Dark: raised = one or two steps lighter + one solid 0.5px outline + a tight black drop. Fields are wells. Overlays are white in light, with a crisp shadow in both themes.
-6. **Type and spacing.** One weight. Hierarchy is a size step plus an ink step (12, 11, 10). 13/20 body, 16/24 card and dialog titles, 20/28 section titles. 4px grid: 4–8px inside a control, 12–16px between items, 24–32px between sections.
+6. **Type and spacing.** One weight. Hierarchy is a size step plus an ink step (12, 11, 10). 14/20 minimum body and meta floor, 16/24 card and dialog titles, 20/28 section titles. 4px grid: 4–8px inside a control, 12–16px between items, 24–32px between sections.
 7. **Colour roles.** The neutral carries structure. Hue carries meaning only: a status (success, danger, warning, info) or an identity (a category or tier), as the -3 tint with -11 text. Status wins a clash. Hue never ranks importance and fills no button except the final destructive confirm (red-9) and an opted-in accent primary.
 8. **Motion gate.** Should it move at all? The more often it's seen, the less it moves. If it moves: name one purpose, animate transform and opacity, use the strong ease-out, 150–300ms, exits faster than entrances, and ship a reduced-motion version.
 9. **Phone.** 44pt targets, 15px text floor (fields 16px), 20px gutters, stacked full-width actions, dialogs as sheets, nothing that only shows on hover.
 10. **Review.** Zoom in on both themes. Look for 1px seams, double borders, mismatched radii, wrapped or cropped labels, layout that jumps, and siblings that don't match.
 
+<!-- prettier-ignore-start -->
 ## Rules at a glance
 
 ### Tactile treatment
@@ -65,11 +66,11 @@ Every part comes from the parent, the surface the thing sits on. The tactile tok
 | Role | Default | Rule |
 | --- | --- | --- |
 | Weight | one weight (Inter at Medium) | For another face, pick it with the weight test in "Typeface fit" ([tokens.md](references/tokens.md)). Bold is rare emphasis. |
-| Body, controls | 13/20; values ink-12, descriptions ink-11 | 13px, not 14 |
-| Meta | 12/16, ink-10 | timestamps, footnotes, "/ total", "(optional)" |
+| Body, controls | 14/20; values ink-12, descriptions ink-11 | 14px minimum floor across all screens (aligned with `ui-ux-standards`) |
+| Meta | 14/20, ink-10 | timestamps, footnotes, "/ total", "(optional)"; use ink step rather than sub-14px text |
 | Card, dialog title | 16/24, ink-12 |  |
-| Section, in-column page title | 20/28, ink-12 | 13/20 ink-11 description 4–6px under it |
-| Top-strip page title | 13/20, ink-12 | centred in the 52px strip |
+| Section, in-column page title | 20/28, ink-12 | 14/20 ink-11 description 4–6px under it |
+| Top-strip page title | 14/20, ink-12 | centred in the 52px strip |
 | Display | 32/40, −0.02em | lead words ink-11, key noun ink-12 |
 | Button labels | −0.01em tracking |  |
 | Mono | IDs, code, keys, machine values only | a table keeps one typeface |
@@ -91,7 +92,7 @@ Every part comes from the parent, the surface the thing sits on. The tactile tok
 | Press | `scale(.97)`, 150ms; smaller targets squeeze more (.92 at 22px), cards less (.99) |
 | Field | a well: ink-3 fill, no border; focus deepens to ink-4, plus the focus ring for keyboard focus |
 | Focus | one token on every control, `--focus-ring` (ink-10), drawn 2px: 3:1 on white, wells and dark surfaces; never a hard-coded dark alpha |
-| Field error | 1px red-11 ring as a box-shadow; 12/16 red-11 message under it; validate on blur and submit |
+| Field error | 1px red-11 ring as a box-shadow; 14/20 red-11 message under it; validate on blur and submit |
 | Disabled | `.6` buttons, switches, fields; `.4` icon buttons; dark primary goes solid ink-4 / ink-8 |
 | Loading | label swaps in place to spinner + "Saving…" in the same button |
 
@@ -119,7 +120,7 @@ Every part comes from the parent, the surface the thing sits on. The tactile tok
 | Section | title 20/28, 6px, description, 24px, content; 32px above and below |
 | Actions | right of the title, above the data; under the title at full width on a phone |
 | Lists | 5–6 rows, then a pager under the card or "View all" after it |
-| Figure | 24/32 ink-12 number, 13/20 ink-10 label directly under it (ink-11 if ink-10 misses 4.5:1) |
+| Figure | 24/32 ink-12 number, 14/20 ink-10 label directly under it (ink-11 if ink-10 misses 4.5:1) |
 | Empty | bare centred ink-2 panel, 18px icon, two lines (ink-9, or ink-11 where ink-9 misses 4.5:1): what's missing, what to do |
 | Failed load | the empty layout, two lines, one secondary "Try again" |
 | Worst-case data | free text truncates past 32ch with a tooltip; figures over 6 digits go compact; missing values are an en dash |
@@ -148,6 +149,7 @@ Every part comes from the parent, the surface the thing sits on. The tactile tok
 | Stacking | full width; page stacks keep 12px, dialog and sheet footers 8px; a dialog's confirm goes on top |
 | Dialogs | bottom sheet, white in light, 14px top corners; a white tactile grab handle (36×5, the button's ring and drop, 44pt hit area) instead of ×, and a tap on it closes the sheet |
 | Sheet drag | from anywhere once a press moves 4px; closes past min(64px, 15% of its height) or on a 0.11 px/ms flick, else springs back |
+<!-- prettier-ignore-end -->
 
 ## Never ship
 

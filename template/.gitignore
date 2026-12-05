@@ -25,3 +25,8 @@ coverage
 supabase/.branches
 supabase/.temp
 supabase/.env
+
+playwright-report/
+test-results/
+.cursor/
+.gemini/

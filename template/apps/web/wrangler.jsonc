@@ -1,5 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // BFF Auth REST requires Worker secrets (not Vite build env):
+  //   wrangler secret put SUPABASE_URL --cwd apps/web
+  //   wrangler secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/web
+  // Origins: the web Worker has no WEB_ORIGIN var; the API Worker's WEB_ORIGIN
+  // (apps/api/wrangler.jsonc: top-level = production, env.staging = staging) must list this site's URL.
+  // Local: copy apps/web/.dev.vars.example → apps/web/.dev.vars
+  // Staging: add --env staging (CI deploy-staging syncs from STAGING_SUPABASE_* GitHub secrets)
   "name": "starter-app-web",
   "compatibility_date": "2026-11-17",
   "compatibility_flags": ["nodejs_compat"],

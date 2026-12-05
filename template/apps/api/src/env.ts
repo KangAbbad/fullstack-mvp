@@ -6,6 +6,8 @@ import type { AttachmentStorage } from './storage/r2'
 export type ApiEnv = {
   Bindings: {
     WEB_ORIGIN?: string
+    /** API error message locale: `id` (default) or `en`. */
+    APP_LOCALE?: string
     DATABASE_URL?: string
     SUPABASE_URL?: string
     SUPABASE_JWT_AUD?: string
@@ -16,7 +18,6 @@ export type ApiEnv = {
     RESEND_API_KEY?: string
     MAIL_FROM?: string
     UPLOADS_BUCKET?: R2Bucket
-    RECEIPTS_BUCKET?: R2Bucket
     IMAGES?: ImagesBinding
     /** Local `.dev.vars` only. Do not set in `wrangler.jsonc`. */
     ENVIRONMENT?: string

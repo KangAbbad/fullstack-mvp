@@ -2,11 +2,13 @@ import {
   avatarPresetPath,
   AvatarPresetDTOSchema,
   type AvatarPresetIdDTO,
+  type MembershipDTO,
 } from '@starter/shared/auth'
 import type {
   AuditLogDTO,
   AuditLogListParamsDTO,
   CreateMemberRequestBodyDTO,
+  CreateOrganizationInput,
   MemberDTO,
   UpdateMemberRequestBodyDTO,
 } from '@starter/shared/contracts'
@@ -28,6 +30,11 @@ export type DeleteMemberResult =
       avatarObjectKey: string | null
       canDeleteAuthAccount: boolean
     }
+
+export type OrganizationBootstrapResult = {
+  membership: MembershipDTO
+  activeOrganizationId: string
+}
 
 export type UserAvatarRecord = {
   userId: string
@@ -159,6 +166,19 @@ export function buildAvatarFields(input: {
 }
 
 export type AppRepository = {
+  /** Creates an organization with the user as `owner`. Privileged first-organization bootstrap. */
+  createOrganization(
+    userId: string,
+    input: CreateOrganizationInput,
+    actor?: AuditActor,
+  ): Promise<OrganizationBootstrapResult>
+  /** Creates a default personal organization only when the user has zero memberships. */
+  ensureDefaultOrganization(
+    userId: string,
+    name: string,
+    actor?: AuditActor,
+  ): Promise<OrganizationBootstrapResult | null>
+
   getUserAvatar(userId: string): Promise<UserAvatarRecord | null>
   getOrganizationMemberAvatar(
     organizationId: string,

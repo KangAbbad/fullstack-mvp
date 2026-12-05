@@ -26,6 +26,11 @@ __PACKAGE_MANAGER__ run db:migrate
 __PACKAGE_MANAGER__ run dev
 ```
 
+### Environment & Locale
+
+- **Secrets live in `.dev.vars`** (per Worker, e.g. `apps/web/.dev.vars` and `apps/api/.dev.vars`) locally and in `wrangler secret put` for staging/production. Supabase keys are read server-side by the BFF only; the browser never receives them, so there are no `VITE_SUPABASE_*` variables.
+- **`apps/web/.env.local`** holds only non-secret Vite variables such as `VITE_APP_LOCALE` (`id` | `en`, default `id`). The API uses `APP_LOCALE`. User-facing copy comes from `@starter/shared` bilingual messages.
+
 For manual environment variable details, production setup, and Cloudflare/GitHub CLI configuration, see [docs/ENVIRONMENT_SETUP.md](./docs/ENVIRONMENT_SETUP.md).
 
 ## Available Commands
@@ -53,12 +58,16 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 
 ## Included Features & Patterns
 
-- **Authentication & Recovery:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) and an `HttpOnly` cookie SSR bridge.
+- **Authentication & Recovery:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) and a same-origin BFF with `HttpOnly` cookies (`starter_app_access`, `starter_app_refresh`, `starter_app_org`); the client keeps only non-secret session metadata under `starter_app.auth.session`.
 - **Multi-Tenant Organizations & RBAC:** `owner`, `admin`, and `viewer` roles enforced with PostgreSQL Row-Level Security (RLS).
 - **User & Profile Management:** Owner-only user CRUD (`/settings/users`), profile editing with 15 WebP preset avatars + custom R2 avatar uploads (`/profile`), and paginated audit logs (`/settings/audit-logs`).
 - **Global Error Boundary & Feedback:** Root `errorComponent`, Legend State `Toaster`, and centralized locale/timezone configuration (`packages/shared/src/locale.ts`).
 - **API Production Hardening:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health` + `/health/ready` readiness probe, provider-agnostic `Mailer`, and Cloudflare Cron `scheduled()` entry point.
 - **R2 Storage & WebP Compression:** Client-side and server-side (`@cf-wasm/photon`) lossy WebP compression.
+
+## Editor Neutrality
+
+Agent rules in `.agents/` are plain Markdown/JSON and editor-agnostic: Antigravity, Cursor, Claude Code, or any editor can read them. Keep editor-specific internals out of app source. MCP server definitions are templated in `.agents/mcp_config.example.json`; copy it to your editor's MCP config and fill in your own project refs (never commit tokens).
 
 ## Documentation
 

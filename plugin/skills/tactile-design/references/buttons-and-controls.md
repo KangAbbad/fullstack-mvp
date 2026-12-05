@@ -207,7 +207,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 
 - No border and no shadow. Focus deepens the fill one step (plus the keyboard cue in §6).
 - Read-only keeps its resting fill on focus. Disabled is `opacity: .6`.
-- Label: 13/20 ink-12 (or ink-11 in flows), 6–8px above the field. Help text: 12/20 ink-10 under it. "(optional)" in ink-10.
+- Label: 14/20 ink-12 (or ink-11 in flows), 6–8px above the field. Help text: 14/20 ink-10 under it. "(optional)" in ink-10.
 - 20px between fields. Fields in a modal fill its width.
 - Textarea: same recipe, `min-h-21` (84px, three lines), `py-2`.
 - Placeholders start with a capital letter.
@@ -225,7 +225,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 ### Errors
 
 - **Invalid field:** keep the well and add a 1px red-11 ring as a box-shadow (`0 0 0 1px var(--red-11)`, the same error ring choice tiles and selects use), so nothing moves.
-- **Message:** 12/16 red-11 directly under the field, replacing the help text. Link it with `aria-describedby`; give it `role="alert"`. Say what to do: "That name already exists. Pick another name."
+- **Message:** 14/20 red-11 directly under the field, replacing the help text. Link it with `aria-describedby`; give it `role="alert"`. Say what to do: "That name already exists. Pick another name."
 - **When:** validate on blur and on submit, never on each keystroke. On submit, focus the first invalid field.
 - The primary stays enabled once the required fields are filled; errors show on submit rather than by disabling it.
 
@@ -235,7 +235,7 @@ Every interactive element needs a visible `:focus-visible` state, drawn with one
 
 - **View switching inside a page (Live / All) uses this toggle.** There are no underline tabs.
 - Track: fully round, 4px padding, 4px gap, one step darker than the surface it sits on (one step lighter in dark: a well).
-- Options: 28px tall (track 36px), 11px side padding, 13/20. Active text ink-12; inactive ink-11, ink-12 on hover.
+- Options: 28px tall (track 36px), 11px side padding, 14/20. Active text ink-12; inactive ink-11, ink-12 on hover.
 - One sliding pill behind the active option, raised like a button and borrowed from the surface: white + `--shadow-toggle` (the button's ring and 1px drop) in light; in dark the control fill (ground + 2, one step above the track) with `--shadow-toggle`: an outline three steps above the pill's fill plus the black drop, `0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / .5)` on a card.
 - The pill moves as a shared-layout spring, `{ bounce: 0.12, duration: 0.4 }`. Its overshoot has to stay inside the track's 4px inset: at `.35` a pill travelling 100px overshoots ~7px and is seen hitting the end of the track. Keep `overflow: hidden` at the track's full radius as a backstop, not as the fix.
 - The first placement snaps; only a real toggle animates.
@@ -297,7 +297,7 @@ Use tiles when options sit in a grid on a page, rather than a list in a modal.
 
 **Items**
 
-- 36px rows (40px in long lists, 48pt in a phone sheet), 2px apart, control radius, 13/20 ink-11.
+- 36px rows (40px in long lists, 48pt in a phone sheet), 2px apart, control radius, 14/20 ink-11.
 - Highlight (pointer or arrow keys, one state): local ground + 1 step, ink-12 text. Chosen: local ground + 2 steps, ink-12 text. So in a light menu `--root-ink-2` and `--root-ink-3`; in a dark ink-2 menu, ink-3 and ink-4. Highlight always stays a step below chosen.
 - The chosen item gets **no tick**; the grey fill in full ink alone says it.
 - A menu with no chosen item may highlight deeper, at ink-4 in light.
@@ -315,7 +315,7 @@ Use tiles when options sit in a grid on a page, rather than a list in a modal.
   - Dark: a solid outline in a dark shade of its own colour plus the tight black drop, `0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / .5)`. Never the hue's light text colour as a blurred shadow: on a dark ground it reads as a glow.
 - Neutral (a status with no hue, such as Released or Stopped, or a plain value, like a balance): white on the white card, ink-11 text, `--shadow-button`; the ring and drop give the edge, never a grey fill. In dark: one step above its parent (ink-3 on an ink-2 card) with `--shadow-button`, the control's solid 0.5px outline and black drop.
 - Numbers use `tabular-nums`.
-- Beside a 20px title the badge goes one size up: 24px tall, 13px text, 10px sides, 8px from the title.
+- Beside a 20px title the badge goes one size up: 24px tall, 14px text, 10px sides, 8px from the title.
 - Phone: 22px tall with 14px text.
 - Loading: a 48px pulsing ink-3 pill holds the badge's place.
 - The same formula for every badge in every size. No exceptions.
@@ -327,7 +327,7 @@ Two chips, one fill: `color-mix(in srgb, currentColor 14%, transparent)` with `-
 | Chip                | Where                                             | Size and type                                                                                                |
 | ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | **Button key chip** | after the label of the page's primary action only | 18px square (`--key-chip`), min width 18px, 4px side padding, 11px mono, `leading-none`, 8px after the label |
-| **Search key pill** | inside the search field (⌘K)                      | 20px tall (`--badge-h`), min width 20px, 6px side padding, 12/16 sans                                        |
+| **Search key pill** | inside the search field (⌘K)                      | 20px tall (`--badge-h`), min width 20px, 6px side padding, 14/20 sans                                        |
 
 ### Status dot
 

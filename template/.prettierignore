@@ -6,3 +6,7 @@ bun.lock
 coverage
 apps/web/src/routeTree.gen.ts
 worker-configuration.d.ts
+playwright-report/
+test-results/
+.cursor/
+.gemini/

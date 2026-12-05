@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { requestPasswordReset } from '@/lib/auth-client'
-import { authFieldErrors, authFlowCopy, forgotPasswordSchema, loginCopy } from '@/lib/login'
+import { authFieldErrors, authFlowCopy, authUi, forgotPasswordSchema, loginCopy } from '@/lib/login'
 
 export const Route = createFileRoute('/forgot-password')({
   ssr: false,
   head: () => ({
-    meta: [{ title: 'Lupa kata sandi - __PROJECT_NAME__' }],
+    meta: [{ title: `${authUi.forgot.title} - __PROJECT_NAME__` }],
   }),
   component: ForgotPasswordPage,
 })
@@ -24,7 +24,7 @@ function ForgotPasswordPage() {
   const [pending, setPending] = useState(false)
 
   useLayoutEffect(() => {
-    document.title = 'Lupa kata sandi - __PROJECT_NAME__'
+    document.title = `${authUi.forgot.title} - __PROJECT_NAME__`
   }, [])
 
   async function submitForgotForm(event: FormEvent<HTMLFormElement>) {
@@ -51,19 +51,17 @@ function ForgotPasswordPage() {
   }
 
   return (
-    <AuthCard title="Lupa kata sandi">
+    <AuthCard title={authUi.forgot.title}>
       {sent ? (
         <div className="mt-6">
           <Alert tone="success" message={authFlowCopy.forgotSent} />
         </div>
       ) : (
         <form noValidate className="mt-6 flex flex-col gap-4" onSubmit={submitForgotForm}>
-          <p className="text-sm text-muted-foreground">
-            Masukkan email akun Anda. Kami akan mengirim tautan untuk mengatur ulang kata sandi.
-          </p>
+          <p className="text-sm text-muted-foreground">{authUi.forgot.intro}</p>
           {formError ? <Alert tone="destructive" message={formError} /> : null}
 
-          <FormField label="Email" htmlFor="email" required error={fieldError}>
+          <FormField label={authUi.forgot.email} htmlFor="email" required error={fieldError}>
             <Input
               id="email"
               name="email"
@@ -77,14 +75,14 @@ function ForgotPasswordPage() {
           </FormField>
 
           <Button type="submit" size="lg" loading={pending} className="mt-1 w-full">
-            {pending ? 'Mengirim tautan...' : 'Kirim tautan'}
+            {pending ? authUi.forgot.pending : authUi.forgot.submit}
           </Button>
         </form>
       )}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         <Link to="/login" className="font-medium text-primary hover:underline">
-          Kembali ke halaman masuk
+          {authUi.forgot.back}
         </Link>
       </p>
     </AuthCard>

@@ -14,6 +14,7 @@ import {
   DEFAULT_NO_DELETE_RULESET_NAME,
   DEFAULT_RULESET_NAME,
   detectCiCheckContexts,
+  ensureInitialBranches,
   FULL_ACCESS_SCOPES,
   getMissingScopes,
   inspectGithubSetupState,
@@ -42,7 +43,9 @@ const SAMPLE_MULTI_ACCOUNT_STATUS = `github.com
 
 describe('template/scripts/setup-github.mjs', () => {
   it('passes Node.js syntax check', () => {
-    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], {
+      encoding: 'utf8',
+    })
     assert.equal(res.status, 0, res.stderr)
   })
 
@@ -73,17 +76,12 @@ describe('template/scripts/setup-github.mjs', () => {
     assert.equal(buildSshKeyPath('/Users/demo', 'Bob.Work', false), '/Users/demo/.ssh/id_ed25519')
     assert.equal(
       buildSshKeyPath('/Users/demo', 'Bob.Work', true),
-      '/Users/demo/.ssh/id_ed25519_bob-work'
+      '/Users/demo/.ssh/id_ed25519_bob-work',
     )
   })
 
   it('upserts SSH config blocks idempotently without clobbering existing hosts', () => {
-    const initial = [
-      'Host work-bastion',
-      '  HostName 10.0.0.5',
-      '  User ubuntu',
-      '',
-    ].join('\n')
+    const initial = ['Host work-bastion', '  HostName 10.0.0.5', '  User ubuntu', ''].join('\n')
 
     const first = upsertSshConfigBlock(initial, {
       hostAlias: 'github.com-bob-work',
@@ -129,8 +127,12 @@ describe('template/scripts/setup-github.mjs', () => {
       protocol: 'https',
     })
     assert.equal(
-      buildSshRemoteUrl({ hostAlias: 'github.com-bob-work', owner: 'bob-work', repo: 'demo-app' }),
-      'git@github.com-bob-work:bob-work/demo-app.git'
+      buildSshRemoteUrl({
+        hostAlias: 'github.com-bob-work',
+        owner: 'bob-work',
+        repo: 'demo-app',
+      }),
+      'git@github.com-bob-work:bob-work/demo-app.git',
     )
   })
 
@@ -191,7 +193,7 @@ jobs:
     assert.ok(withChecks.rules.some((r) => r.type === 'deletion'))
     assert.ok(withChecks.rules.some((r) => r.type === 'non_fast_forward'))
     const prRule = withChecks.rules.find((r) => r.type === 'pull_request')
-    assert.equal(prRule?.parameters.required_approving_review_count, 1)
+    assert.equal(prRule?.parameters.required_approving_review_count, 0)
     assert.equal(prRule?.parameters.dismiss_stale_reviews_on_push, true)
     assert.equal(prRule?.parameters.required_review_thread_resolution, true)
     const checksRule = withChecks.rules.find((r) => r.type === 'required_status_checks')
@@ -202,7 +204,7 @@ jobs:
     const withoutChecks = buildBranchProtectionRulesetPayload()
     assert.equal(
       withoutChecks.rules.some((r) => r.type === 'required_status_checks'),
-      false
+      false,
     )
   })
 
@@ -217,18 +219,17 @@ jobs:
     assert.equal(ruleset.name, DEFAULT_NO_DELETE_RULESET_NAME)
     assert.equal(ruleset.target, 'branch')
     assert.equal(ruleset.enforcement, 'active')
-    assert.deepEqual(ruleset.conditions.ref_name.include, [
-      'refs/heads/main',
-      'refs/heads/staging',
-    ])
+    assert.deepEqual(ruleset.conditions.ref_name.include, ['refs/heads/main', 'refs/heads/staging'])
     assert.deepEqual(ruleset.bypass_actors, [])
     assert.deepEqual(ruleset.rules, [{ type: 'deletion' }])
   })
 
   it('classifyRulesetApiError distinguishes plan restrictions from generic API errors', () => {
     assert.equal(
-      classifyRulesetApiError('gh: Upgrade to GitHub Pro or make this repository public to enable this feature (HTTP 403)'),
-      'plan_restricted'
+      classifyRulesetApiError(
+        'gh: Upgrade to GitHub Pro or make this repository public to enable this feature (HTTP 403)',
+      ),
+      'plan_restricted',
     )
     assert.equal(classifyRulesetApiError('HTTP 422: Validation Failed'), 'api_error')
   })
@@ -315,7 +316,11 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
       assert.equal(payload.rc, 0, `${runtime} exited ${payload.rc}:\n${payload.out}`)
       assert.match(payload.out, /CHILD_GOT=ok/, `${runtime} child did not receive canonical line`)
       const [, resultLine = ''] = payload.out.split('RESULT=')
-      assert.deepEqual(JSON.parse(resultLine.trim()), { a: 'y', status: 0, b: 'done' })
+      assert.deepEqual(JSON.parse(resultLine.trim()), {
+        a: 'y',
+        status: 0,
+        b: 'done',
+      })
     }
   })
 
@@ -337,7 +342,10 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
     const fromUserId = resolveActiveAccountGitEmail('babehwash-laundry', (_cmd, args) => {
       if (args[1] === 'user/emails') return { status: 1, stdout: '' }
       if (args[1] === 'user') {
-        return { status: 0, stdout: JSON.stringify({ id: 987654, login: 'babehwash-laundry' }) }
+        return {
+          status: 0,
+          stdout: JSON.stringify({ id: 987654, login: 'babehwash-laundry' }),
+        }
       }
       return { status: 1, stdout: '' }
     })
@@ -392,5 +400,44 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
         shouldPromptDefault: true,
       },
     )
+  })
+
+  it('defaults required approvals to 0 and honors explicit team approvals', () => {
+    const solo = buildBranchProtectionRulesetPayload()
+    const team = buildBranchProtectionRulesetPayload({ requiredApprovals: 2 })
+    const count = (payload) =>
+      payload.rules.find((r) => r.type === 'pull_request').parameters
+        .required_approving_review_count
+    assert.equal(count(solo), 0)
+    assert.equal(count(team), 2)
+    assert.ok(solo.rules.some((r) => r.type === 'deletion'))
+  })
+
+  it('ensureInitialBranches creates and pushes missing main + staging branches', () => {
+    const calls = []
+    const run = (cmd, args) => {
+      calls.push(args.join(' '))
+      if (args[0] === 'show-ref') return { status: 1 }
+      if (args[0] === 'ls-remote') return { status: 2 }
+      return { status: 0, stdout: '', stderr: '' }
+    }
+    const result = ensureInitialBranches('/tmp/x', run, () => {})
+    assert.deepEqual(result.created, ['main', 'staging'])
+    assert.deepEqual(result.pushed, ['main', 'staging'])
+    assert.ok(calls.includes('push -u origin staging:staging'))
+    assert.ok(!calls.some((c) => c.includes('--force')))
+  })
+
+  it('ensureInitialBranches skips cleanly when the repo has no commits', () => {
+    const run = () => ({ status: 1, stdout: '', stderr: '' })
+    const result = ensureInitialBranches('/tmp/x', run, () => {})
+    assert.equal(result.skipped, true)
+  })
+
+  it('never calls gh auth switch and defaults the origin prompt to 1', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(SCRIPT_PATH, 'utf8')
+    assert.ok(!/'auth',\s*'switch'|auth switch['"]/.test(src.replace(/\/\/.*$/gm, '')))
+    assert.match(src, /Skip\]',\s*'1',/)
   })
 })

@@ -6,7 +6,6 @@ import {
   jsonb,
   pgEnum,
   pgTable,
-  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -24,25 +23,13 @@ function updatedAt() {
   return timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }
 
-export const organizations = pgTable(
-  'organizations',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    name: text('name').notNull(),
-    currency: text('currency').notNull().default('IDR'),
-    currencyScale: smallint('currency_scale').notNull().default(0),
-    updatedBy: uuid('updated_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (table) => [
-    check('organizations_currency_code', sql`char_length(${table.currency}) = 3`),
-    check(
-      'organizations_currency_scale',
-      sql`${table.currencyScale} >= 0 and ${table.currencyScale} <= 4`,
-    ),
-  ],
-)
+export const organizations = pgTable('organizations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  updatedBy: uuid('updated_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
 
 export const users = pgTable(
   'users',

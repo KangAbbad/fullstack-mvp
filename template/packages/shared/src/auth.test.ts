@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { CreateOrganizationInputSchema } from './contracts'
 import {
+  AuthErrorCodeSchema,
+  PublicAuthSessionSchema,
   AVATAR_MAX_BYTES,
   AVATAR_PRESETS,
   MeResponseSchema,
@@ -105,5 +108,32 @@ describe('auth contracts', () => {
     expect(bearerAuthorizationSchema.parse('Bearer access-token')).toBe('Bearer access-token')
     expect(bearerAuthorizationSchema.safeParse('Bearer ').success).toBe(false)
     expect(bearerAuthorizationSchema.safeParse('Basic access-token').success).toBe(false)
+  })
+})
+
+describe('auth session, error codes, organization input', () => {
+  it('PublicAuthSessionSchema validates with optional flags', () => {
+    const base = { authenticated: true, email: 'a@b.co', expiresAt: 1, organizationId: null }
+    expect(PublicAuthSessionSchema.safeParse(base).success).toBe(true)
+    expect(PublicAuthSessionSchema.safeParse({ ...base, oauthGoogleEnabled: true }).success).toBe(
+      true,
+    )
+    expect(PublicAuthSessionSchema.safeParse({ ...base, oauthGoogleEnabled: 'yes' }).success).toBe(
+      false,
+    )
+    expect(PublicAuthSessionSchema.safeParse({ email: 'a@b.co' }).success).toBe(false)
+  })
+
+  it('AuthErrorCodeSchema accepts known codes only', () => {
+    for (const c of AuthErrorCodeSchema.options)
+      expect(AuthErrorCodeSchema.safeParse(c).success).toBe(true)
+    expect(AuthErrorCodeSchema.safeParse('nope').success).toBe(false)
+  })
+
+  it('CreateOrganizationInputSchema trims and validates name', () => {
+    expect(CreateOrganizationInputSchema.parse({ name: '  Acme ' })).toEqual({ name: 'Acme' })
+    expect(CreateOrganizationInputSchema.safeParse({ name: '   ' }).success).toBe(false)
+    expect(CreateOrganizationInputSchema.safeParse({ name: 'x'.repeat(121) }).success).toBe(false)
+    expect(CreateOrganizationInputSchema.safeParse({}).success).toBe(false)
   })
 })

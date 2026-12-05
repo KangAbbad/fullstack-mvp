@@ -219,27 +219,36 @@ const { isLoading: isCustomerLoading, create: createCustomer } = useCustomerForm
 - Use dynamic imports with `ssr: false`
 - Make timestamps consistent between server/client
 
-### 11. Clickable Cursor Rule
+### 11. Semantic Interactive Controls & Clickable Cursor Rule
 
-Every clickable component must visually indicate interactivity with pointer cursor.
+Every interactive trigger must use a semantic `<button type="button">` (or shared `Button` / link primitive) and visually indicate interactivity with a pointer cursor. Never attach `onClick` to a non-interactive `<div>` or `<span>` (violates accessibility and `antislop` R-39).
 
 **Already covered:** Shared UI `Button` includes `cursor-pointer` in its base variant.
 
-**Must add manually:** Raw `button`, clickable cards, custom triggers, clickable icons, and any non-Button element with `onClick`.
+**Must add manually:** Raw `<button type="button">` and custom button triggers.
 
 **Forbidden:**
 
 ```tsx
 <div onClick={openDetail}>Open</div>
-<button className="flex items-center" onClick={toggleOpen}>Toggle</button>
+<div className="cursor-pointer" onClick={openDetail}>Open</div>
+<button type="button" className="flex items-center" onClick={toggleOpen}>Toggle</button>
 ```
 
 **Correct:**
 
 ```tsx
-<div className="cursor-pointer" onClick={openDetail}>Open</div>
-<button className="flex cursor-pointer items-center" onClick={toggleOpen}>Toggle</button>
-<Card className="hover:cursor-pointer hover:bg-gray-50 transition-colors" onClick={openDetail} />
+<button type="button" className="flex cursor-pointer items-center" onClick={openDetail}>
+  Open
+</button>
+<button type="button" className="flex cursor-pointer items-center" onClick={toggleOpen}>
+  Toggle
+</button>
+<Card>
+  <button type="button" className="w-full cursor-pointer text-left" onClick={openDetail}>
+    ...
+  </button>
+</Card>
 ```
 
 ---
@@ -687,33 +696,14 @@ className={clsx(
 <p className="font-bold">Rp 50.000</p>
 ```
 
-**Ant Design important mark:**
+**Tailwind v4 important modifier:**
 
 ```tsx
 // ✅ Correct: Important mark at the end
-<Text className="text-left!">...</Text>
+<p className="text-left!">...</p>
 
 // ❌ Wrong: Important mark at start
-<Text className="!text-left">...</Text>
-```
-
-### 6. Ant Design Button Component
-
-**Forbidden:**
-
-```tsx
-// ❌ Never use icon prop
-<Button icon={<PlusIcon />}>Add Item</Button>
-```
-
-**Correct:**
-
-```tsx
-// ✅ Pass icon as child
-<Button>
-  <PlusIcon />
-  <span>Add Item</span>
-</Button>
+<p className="!text-left">...</p>
 ```
 
 ---
@@ -785,6 +775,5 @@ className={clsx(
 - [ ] Icon imports use Icon suffix (`PlusIcon` not `Plus`)
 - [ ] `clsx` used for conditional className
 - [ ] No mixing `gap-*` with `space-y-*`/`space-x-*`
-- [ ] Primary data uses default black (no `text-gray-900`)
-- [ ] Ant Design important mark at end (`text-left!` not `!text-left`)
-- [ ] Ant Design Button icons passed as children (not icon prop)
+- [ ] Primary data uses default foreground color (no `text-gray-900`)
+- [ ] Tailwind v4 important mark at end (`text-left!` not `!text-left`)

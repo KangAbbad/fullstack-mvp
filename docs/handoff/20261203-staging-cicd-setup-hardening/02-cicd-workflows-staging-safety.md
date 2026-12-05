@@ -12,7 +12,7 @@ Membuat `template/.github/workflows/deploy-staging.yml` aman pada push awal ke `
 
 - Saat ini `deploy-staging.yml` langsung gagal (`exit 1`) ketika `CLOUDFLARE_API_TOKEN` dan `CLOUDFLARE_ACCOUNT_ID` belum diset, sehingga push `docs(handoff)` pertama ke `staging` langsung merah.
 - Pola fallback aman sudah ada di `preview.yml`: saat kredensial Cloudflare kosong, jalankan `wrangler deploy --dry-run` dan cetak ringkasan panduan setup di `$GITHUB_STEP_SUMMARY`.
-- Sesuai dokumentasi resmi Cloudflare, CI/CD harus memakai **Account API Token** (`Manage Account -> Account API Tokens -> Create Token`) dengan template *Edit Cloudflare Workers*, izin product-level/account scope untuk deploy Worker baru pertama kali, dan `Zone -> Workers Routes: Write` jika memakai custom domain atau route.
+- Sesuai dokumentasi resmi Cloudflare, CI/CD harus memakai **Account API Token** (`Manage Account -> Account API Tokens -> Create Token`) dengan template _Edit Cloudflare Workers_, izin product-level/account scope untuk deploy Worker baru pertama kali, dan `Zone -> Workers Routes: Write` jika memakai custom domain atau route.
 - Tetap fail-fast di `deploy-staging.yml` bila secret hanya terpasang sebagian (misal kredensial Cloudflare sudah ada tetapi `STAGING_SUPABASE_URL` atau `STAGING_SUPABASE_PUBLISHABLE_KEY` kosong) atau bila `ENABLE_DB_MIGRATE=true` tanpa `STAGING_MIGRATE_DATABASE_URL`.
 
 ## Owned Files

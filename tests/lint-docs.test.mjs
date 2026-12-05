@@ -8,6 +8,7 @@ import { lintDocs, lintFileContent } from '../scripts/lint-docs.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const SCRIPT_PATH = join(ROOT, 'scripts', 'lint-docs.mjs')
+const TEMPLATE_SCRIPT_PATH = join(ROOT, 'template', 'scripts', 'lint-docs.mjs')
 const tempDirs = []
 
 function makeTempDir(prefix) {
@@ -51,40 +52,47 @@ describe('scripts/lint-docs.mjs', () => {
     assert.deepEqual(issues, [])
   })
 
-  it('detects broken local relative links with file and line number', () => {
+  it('detects broken local relative links and broken root-relative /docs links', () => {
     const dir = makeTempDir('lint-docs-link-')
+    mkdirSync(join(dir, 'docs'), { recursive: true })
+    writeFileSync(join(dir, 'docs', 'existing.md'), '# Existing\n')
     const filePath = join(dir, 'README.md')
     const content = [
       '# Docs',
       '',
       'Broken link: [missing](./docs/missing.md)',
       'Parent broken link: [also missing](../nope.md#sec)',
+      'Valid root link: [existing](/docs/existing.md)',
+      'Broken root link: [dead](/docs/knowledge-base/missing.md)',
+      'App route link: [login](/login)',
     ].join('\n')
 
     const issues = lintFileContent(filePath, content, { rootDir: dir })
-    assert.equal(issues.length, 2)
-    assert.equal(issues[0].rule, 'broken-link')
-    assert.equal(issues[0].file, 'README.md')
-    assert.equal(issues[0].line, 3)
-    assert.equal(issues[1].rule, 'broken-link')
-    assert.equal(issues[1].line, 4)
+    assert.equal(issues.length, 3)
+    assert.ok(issues.every((issue) => issue.rule === 'broken-link'))
+    assert.deepEqual(
+      issues.map((issue) => issue.line),
+      [3, 4, 6],
+    )
   })
 
-  it('detects old domain leaks outside code blocks and quotes', () => {
+  it('detects old domain and reference-brand leaks outside code blocks and quotes', () => {
     const dir = makeTempDir('lint-docs-domain-')
     const filePath = join(dir, 'README.md')
     const content = [
       '# Tokens',
       'Use bg-expense-soft for warnings.',
       'This starter is built for a laundry business.',
+      'Built for Babehwash with Molten workflows.',
     ].join('\n')
 
     const issues = lintFileContent(filePath, content, { rootDir: dir })
-    assert.equal(issues.length, 2)
-    assert.equal(issues[0].rule, 'domain-leak')
-    assert.equal(issues[0].line, 2)
-    assert.equal(issues[1].rule, 'domain-leak')
-    assert.equal(issues[1].line, 3)
+    assert.equal(issues.length, 3)
+    assert.ok(issues.every((issue) => issue.rule === 'domain-leak'))
+    assert.deepEqual(
+      issues.map((issue) => issue.line),
+      [2, 3, 4],
+    )
   })
 
   it('detects formulaic and AI-slop phrasing outside code blocks and quotes', () => {
@@ -137,13 +145,13 @@ describe('scripts/lint-docs.mjs', () => {
     assert.match(issues[0].message, /0002-second\.md/)
   })
 
-  it('enforces handoff overview sections from 20261203 and skips historical folders', () => {
+  it('enforces handoff overview sections from 20261203 and Cross-Task Conflict & Semantic Audit from 20261205', () => {
     const dir = makeTempDir('lint-docs-overview-')
     const write = (folder, body) => {
       mkdirSync(join(dir, 'docs', 'handoff', folder), { recursive: true })
       writeFileSync(join(dir, 'docs', 'handoff', folder, '00-overview.md'), body)
     }
-    const full = [
+    const base20261203 = [
       '# Overview',
       '',
       '## ADR Impact Assessment',
@@ -155,20 +163,47 @@ describe('scripts/lint-docs.mjs', () => {
       'N/A',
       '',
     ].join('\n')
+    const full20261205 = [
+      base20261203,
+      '## Cross-Task Conflict & Semantic Audit',
+      '',
+      'Disjoint file ownership verified.',
+      '',
+    ].join('\n')
 
-    write('20261203-ok', full)
+    write('20261203-ok', base20261203)
+    write('20261204-ok', base20261203)
+    write('20261205-ok', full20261205)
     write('20261202-old', '# Old overview\n')
     assert.equal(lintDocs(dir).issues.length, 0)
 
     write('20261204-missing', '# Overview\n\n## ADR Impact Assessment\n\nNo ADR required: x.\n')
-    write('20261205-empty', full.replace('N/A', '').replace('No ADR required: local change.', ''))
+    write('20261205-missing-audit', base20261203)
+    write(
+      '20261205-empty',
+      full20261205
+        .replace('N/A', '')
+        .replace('No ADR required: local change.', '')
+        .replace('Disjoint file ownership verified.', ''),
+    )
     const { issues } = lintDocs(dir)
     const rules = issues.map((i) => `${i.rule}:${i.file}`).sort()
     assert.deepEqual(rules, [
       'handoff-overview:docs/handoff/20261204-missing/00-overview.md',
       'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
       'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
+      'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
+      'handoff-overview:docs/handoff/20261205-missing-audit/00-overview.md',
     ])
+  })
+
+  it('passes when template/scripts/lint-docs.mjs is executed standalone', () => {
+    const res = spawnSync(process.execPath, [TEMPLATE_SCRIPT_PATH], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`)
+    assert.match(res.stdout, /lint:docs passed/)
   })
 
   it('passes when executed against the current repository', () => {

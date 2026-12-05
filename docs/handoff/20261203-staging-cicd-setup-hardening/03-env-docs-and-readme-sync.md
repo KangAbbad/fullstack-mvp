@@ -28,7 +28,7 @@ Only create or modify files listed here to keep parallel execution conflict-free
    - Ubah `# PROD_DATABASE_URL=...` menjadi `# PROD_MIGRATE_DATABASE_URL=...` pada bagian `MODE 3: Production`.
 2. Di `template/docs/ENVIRONMENT_SETUP.md`:
    - Ubah `PROD_DATABASE_URL` menjadi `PROD_MIGRATE_DATABASE_URL` pada tabel Repository Secrets Production.
-   - Perbarui baris `CLOUDFLARE_API_TOKEN` agar mengarahkan ke **Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token** (template *Edit Cloudflare Workers*), sertakan catatan izin Worker baru (scope account/product-level Admin) serta `Zone -> Workers Routes: Write` untuk custom domain/route, dan tambahkan tautan docs resmi Cloudflare (`https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/`).
+   - Perbarui baris `CLOUDFLARE_API_TOKEN` agar mengarahkan ke **Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token** (template _Edit Cloudflare Workers_), sertakan catatan izin Worker baru (scope account/product-level Admin) serta `Zone -> Workers Routes: Write` untuk custom domain/route, dan tambahkan tautan docs resmi Cloudflare (`https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/`).
    - Tambahkan sub-tabel **Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)** yang mendokumentasikan `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_MIGRATE_DATABASE_URL`, `STAGING_VITE_API_URL`, dan `ENABLE_DB_MIGRATE`.
    - Perbarui ringkasan `setup:staging` dan `setup:prod` di bagian atas agar sesuai dengan fitur terbaru.
 3. Di `template/README.md`:

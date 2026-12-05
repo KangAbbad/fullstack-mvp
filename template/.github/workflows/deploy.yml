@@ -61,9 +61,8 @@ jobs:
 
       - name: Build packages
         env:
+          # Prefer same-origin /api. Never bake client-side Supabase keys — BFF secrets go to the web Worker.
           VITE_API_URL: ${{ vars.PROD_VITE_API_URL || '/api' }}
-          VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
         run: bun run build
 
       - name: Run database migrations
@@ -83,14 +82,25 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
+          PROD_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
 
           echo "Deploying @starter/api (starter-app-api)..."
-          bun --cwd apps/api wrangler deploy
+          (cd apps/api && bunx wrangler deploy)
 
           echo "Deploying @starter/web (starter-app-web)..."
-          bun --cwd apps/web wrangler deploy
+          (cd apps/web && bunx wrangler deploy)
+
+          # Secrets require an existing Worker; batch-sync in one call per Worker.
+          echo "Syncing API Worker SUPABASE_URL (JWKS)..."
+          node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL }))" \
+            | (cd apps/api && bunx wrangler secret bulk)
+
+          echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
+          node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.PROD_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: process.env.PROD_SUPABASE_PUBLISHABLE_KEY }))" \
+            | (cd apps/web && bunx wrangler secret bulk)
 
           {
             echo "## Cloudflare Production Deploy Summary"
@@ -98,5 +108,6 @@ jobs:
             echo "- **Commit**: \`${GITHUB_SHA}\`"
             echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
             echo "- **Workers**: \`starter-app-api\` (\`@starter/api\`), \`starter-app-web\` (\`@starter/web\`)"
+            echo "- **Web BFF secrets**: \`SUPABASE_URL\`, \`SUPABASE_PUBLISHABLE_KEY\` (runtime; not Vite)"
             echo "- **Status**: Deploy produksi berhasil via \`wrangler deploy\`."
           } >> "$GITHUB_STEP_SUMMARY"

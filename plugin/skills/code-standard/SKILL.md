@@ -12,7 +12,7 @@ Analyze file against standards, then apply fixes:
 1. **Check TypeScript patterns** - enums, naming, types, imports, hook aliases, suppressHydrationWarning
 2. **Check API contracts** - schema naming, argument patterns, boundaries, service/hook layers
 3. **Check Drizzle patterns** - queries, relations, repositories, RLS
-4. **Check React component patterns** - JSX ordering, self-contained logic, data extraction, Tailwind/Ant Design rules
+4. **Check React component patterns** - JSX ordering, self-contained logic, data extraction, Tailwind and semantic HTML rules
 
 ## Workflows
 
@@ -58,35 +58,33 @@ Before changing code:
 - [ ] Are React components self-contained? (own their logic via hooks)
 - [ ] Is JSX property order correct? (required → components → styling → handlers)
 - [ ] Is conditional data extracted to variables before JSX?
-- [ ] Does every clickable component show pointer cursor? (raw `button`, custom trigger, clickable icon/card, or any non-Button `onClick` needs `cursor-pointer` / `hover:cursor-pointer`)
+- [ ] Does every interactive trigger use a semantic `<button type="button">` (or shared `Button`) with `cursor-pointer`? Never use `<div onClick>` or `<span onClick>`
 - [ ] Are icon imports using Icon suffix? (`PlusIcon` not `Plus`)
 - [ ] Is `clsx` used for conditional className?
-- [ ] Are Ant Design Button icons passed as children (not icon prop)?
 
 ## Common Standards Table
 
-| Pattern                  | Find                                           | Replace With                                         |
-| ------------------------ | ---------------------------------------------- | ---------------------------------------------------- |
-| Enums                    | `enum Status` or `z.enum()`                    | `const STATUS_LIST` + `z.union([z.literal(...)])`    |
-| Any types                | `: any`                                        | `: unknown` + Zod validation                         |
-| Manual JOINs             | `.leftJoin()`                                  | `db.query.*` with `with`                             |
-| Generic "item"           | `deleteItem`, `itemList`                       | `deleteProduct`, `productList`                       |
-| Plural forms             | `users`, `products`                            | `userList`, `productList`                            |
-| handle prefix            | `handleSubmit`                                 | `submitForm`                                         |
-| on prefix (internal)     | `onSubmitForm`                                 | `submitForm`                                         |
-| Generic destructuring    | `{ isLoading, create }`                        | `{ isLoading: isXLoading, create: createX }`         |
-| Barrel files             | `index.ts` exports                             | Direct imports                                       |
-| Namespace imports        | `import * as React`                            | Named imports                                        |
-| suppressHydrationWarning | `suppressHydrationWarning`                     | Remove, fix root cause                               |
-| zod import               | `from 'zod'`                                   | `from 'zod/v4-mini'`                                 |
-| Raw types                | `type X = { ... }`                             | Schema + `z.infer<typeof Schema>`                    |
-| JSX ordering             | `onClick` before `className`                   | Required → Components → className → style → Handlers |
-| Prop drilling            | `onSave={saveData}` from parent                | Component owns logic via custom hook                 |
-| Inline conditionals      | `{data ? format() : 'N/A'}`                    | Extract to variable: `const value = data ? ...`      |
-| Clickable cursor         | `<div onClick={...}>` without pointer cursor   | Add `cursor-pointer` / `hover:cursor-pointer`        |
-| Lucide imports           | `import { Plus }`                              | `import { PlusIcon }`                                |
-| Tailwind conditionals    | `className={isActive ? 'bg-blue' : 'bg-gray'}` | Use `clsx` for conditional classes                   |
-| Ant Button icon          | `<Button icon={<PlusIcon />}>`                 | `<Button><PlusIcon />...</Button>`                   |
+| Pattern                  | Find                                            | Replace With                                             |
+| ------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
+| Enums                    | `enum Status` or `z.enum()`                     | `const STATUS_LIST` + `z.union([z.literal(...)])`        |
+| Any types                | `: any`                                         | `: unknown` + Zod validation                             |
+| Manual JOINs             | `.leftJoin()`                                   | `db.query.*` with `with`                                 |
+| Generic "item"           | `deleteItem`, `itemList`                        | `deleteProduct`, `productList`                           |
+| Plural forms             | `users`, `products`                             | `userList`, `productList`                                |
+| handle prefix            | `handleSubmit`                                  | `submitForm`                                             |
+| on prefix (internal)     | `onSubmitForm`                                  | `submitForm`                                             |
+| Generic destructuring    | `{ isLoading, create }`                         | `{ isLoading: isXLoading, create: createX }`             |
+| Barrel files             | `index.ts` exports                              | Direct imports                                           |
+| Namespace imports        | `import * as React`                             | Named imports                                            |
+| suppressHydrationWarning | `suppressHydrationWarning`                      | Remove, fix root cause                                   |
+| zod import               | `from 'zod'`                                    | `from 'zod/v4-mini'`                                     |
+| Raw types                | `type X = { ... }`                              | Schema + `z.infer<typeof Schema>`                        |
+| JSX ordering             | `onClick` before `className`                    | Required → Components → className → style → Handlers     |
+| Prop drilling            | `onSave={saveData}` from parent                 | Component owns logic via custom hook                     |
+| Inline conditionals      | `{data ? format() : 'N/A'}`                     | Extract to variable: `const value = data ? ...`          |
+| Clickable element        | `<div onClick={...}>` or missing pointer cursor | Use semantic `<button type="button">` + `cursor-pointer` |
+| Lucide imports           | `import { Plus }`                               | `import { PlusIcon }`                                    |
+| Tailwind conditionals    | `className={isActive ? 'bg-blue' : 'bg-gray'}`  | Use `clsx` for conditional classes                       |
 
 ## References
 

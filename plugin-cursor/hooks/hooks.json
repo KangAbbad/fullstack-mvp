@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "hooks/safety-guard.mjs",
+        "failClosed": true
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "hooks/check-update.mjs"
+      }
+    ]
+  }
+}

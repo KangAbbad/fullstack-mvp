@@ -44,7 +44,9 @@ Getting User settings...
 
 describe('template/scripts/setup-cloudflare.mjs', () => {
   it('passes Node.js syntax check', () => {
-    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], { encoding: 'utf8' })
+    const res = spawnSync(process.execPath, ['--check', SCRIPT_PATH], {
+      encoding: 'utf8',
+    })
     assert.equal(res.status, 0, res.stderr)
   })
 
@@ -78,9 +80,7 @@ describe('template/scripts/setup-cloudflare.mjs', () => {
       { name: 'Personal Account', id: 'fedcba9876543210fedcba9876543210' },
     ])
 
-    const unauth = parseWranglerWhoami(
-      'You are not authenticated. Please run `wrangler login`.'
-    )
+    const unauth = parseWranglerWhoami('You are not authenticated. Please run `wrangler login`.')
     assert.equal(unauth.authenticated, false)
     assert.deepEqual(unauth.accounts, [])
   })
@@ -223,7 +223,11 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
       assert.equal(payload.rc, 0, `${runtime} exited ${payload.rc}:\n${payload.out}`)
       assert.match(payload.out, /CHILD_GOT=ok/, `${runtime} child did not receive canonical line`)
       const [, resultLine = ''] = payload.out.split('RESULT=')
-      assert.deepEqual(JSON.parse(resultLine.trim()), { a: 'y', status: 0, b: 'done' })
+      assert.deepEqual(JSON.parse(resultLine.trim()), {
+        a: 'y',
+        status: 0,
+        b: 'done',
+      })
     }
   })
 })
