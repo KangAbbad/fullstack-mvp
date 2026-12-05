@@ -10,7 +10,7 @@ Memperkuat aturan riset di `plugin/rules/AGENTS.md` agar agent selalu memverifik
 
 ## Context & Constraints
 
-- Saat ini butir `Research before settling` di `plugin/rules/AGENTS.md` hanya berbunyi: *"When facing technical constraints, library limitations, or awkward UX behavior, consult official documentation and established patterns before accepting suboptimal defaults or workarounds."*
+- Saat ini butir `Research before settling` di `plugin/rules/AGENTS.md` hanya berbunyi: _"When facing technical constraints, library limitations, or awkward UX behavior, consult official documentation and established patterns before accepting suboptimal defaults or workarounds."_
 - Rumusan tersebut terlalu sempit karena hanya aktif ketika menemui kendala/limitasi, sehingga agent berisiko menjawab konfigurasi cloud, token/permissions, auth, atau CI/CD dari memori lama atau asumsi.
 - Pastikan perubahan tetap ringkas, memakai bahasa Inggris yang konsisten dengan `AGENTS.md`, dan lolos `node scripts/lint-docs.mjs`.
 
