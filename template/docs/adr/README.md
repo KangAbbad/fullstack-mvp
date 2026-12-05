@@ -30,3 +30,4 @@ Keputusan lokal yang mudah diubah (penamaan helper internal, refactor UI kompone
 | [0004](./0004-r2-webp-compression-pipeline.md)              | Pipeline Upload R2 dengan Kompresi Lossy WebP                                 | Accepted                                                  | 2026-12-02 |
 | [0005](./0005-cloudflare-staging-env-and-cicd-isolation.md) | Isolasi Environment Staging Cloudflare Workers dan CI/CD                      | Accepted                                                  | 2026-12-03 |
 | [0006](./0006-bff-httponly-auth-session.md)                 | BFF HttpOnly Auth Session (TanStack + RFC 10017)                              | Accepted                                                  | 2026-12-03 |
+| [0007](./0007-domain-neutral-schema-and-bilingual-i18n.md)  | Skema Baseline Netral Domain dan Lokalisasi Dwi-Bahasa (`id`/`en`)            | Accepted                                                  | 2026-12-05 |
