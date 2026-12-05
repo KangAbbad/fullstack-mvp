@@ -8,28 +8,30 @@ Suitable for any fullstack web application: SaaS products, marketplaces, public 
 
 ## Quick Start
 
-### Step 0 (Automatic): Required Antigravity Plugins
+### Step 0 (Automatic): Required Editor Plugins (Antigravity & Cursor)
 
-Both required Antigravity plugins — **`fullstack-mvp-kit`** (including `tactile-design`) and **`antislop`** — are installed automatically by the `fullstack-mvp` CLI without user confirmation.
+When scaffolding, the CLI automatically ensures the required Antigravity plugins — **`fullstack-mvp-kit`** (including `tactile-design`) and **`antislop`** — are installed in `~/.gemini/config/plugins/`.
 
-If you need to install them manually (one-time fallback):
+You can also install or update plugins explicitly for **Antigravity**, **Cursor**, or **both** using `--target <antigravity|cursor|all>` (isolated per editor with zero cross-contamination):
+
+```bash
+# Antigravity (default): plugin/ + antislop → ~/.gemini/config/plugins/
+bunx github:KangAbbad/fullstack-mvp install-plugin --target antigravity
+bunx github:KangAbbad/fullstack-mvp update-plugin --check --all
+
+# Cursor: plugin-cursor/ → ~/.cursor/plugins/local/fullstack-mvp-kit-cursor
+bunx github:KangAbbad/fullstack-mvp install-plugin --target cursor
+bunx github:KangAbbad/fullstack-mvp update-plugin --target cursor
+
+# Both editors
+bunx github:KangAbbad/fullstack-mvp update-plugin --target all
+```
+
+Manual `agy` fallback for Antigravity:
 
 ```bash
 agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
 agy plugin install https://github.com/miqdadbadjuber/anti-slop
-```
-
-Existing users can check for and install plugin updates from GitHub at any time:
-
-```bash
-bunx github:KangAbbad/fullstack-mvp update-plugin --check
-bunx github:KangAbbad/fullstack-mvp update-plugin --all
-```
-
-Manual `agy` fallback:
-
-```bash
-agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
 ```
 
 ### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
@@ -75,10 +77,22 @@ bunx github:KangAbbad/fullstack-mvp my-saas --locale en --type saas --yes --no-g
 # Inspect all CLI options
 bunx github:KangAbbad/fullstack-mvp --help
 
-# Check or update installed Antigravity plugins from GitHub
-bunx github:KangAbbad/fullstack-mvp update-plugin --check
+# Check or update installed plugins from GitHub
+bunx github:KangAbbad/fullstack-mvp update-plugin --check --target all
 bunx github:KangAbbad/fullstack-mvp update-plugin --all
+
+# Sync infrastructure files into an existing downstream project
+bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app --dry-run
+bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app
 ```
+
+#### Syncing Infrastructure in Existing Projects (`sync-infra`)
+
+Downstream projects scaffolded from an older version of `fullstack-mvp` can refresh their setup/lint scripts, git hooks, and CI/CD workflows without touching domain code:
+
+- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.github/workflows/*.yml`
+- **Preserved:** Project slug, package manager (`bun` / `pnpm` / `npm`), `apps/`, `packages/`, `supabase/`, `.env*`, and any infra file containing `fullstack-mvp:keep`
+- **Preview first:** Pass `--dry-run` to inspect diffs before writing changes
 
 For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, `SUPABASE_PROD_REF`, `STARTER_PM`, or `STARTER_NON_INTERACTIVE=1`.
 
@@ -92,7 +106,7 @@ For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, 
 
 ### Step 4: Configure Environment & Run Locally
 
-Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)):
+Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)). Server-side BFF auth secrets (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_LOCALE`) live in `apps/web/.dev.vars` (never prefixed with `VITE_`) and are populated by `setup:staging`:
 
 ```bash
 cd my-app

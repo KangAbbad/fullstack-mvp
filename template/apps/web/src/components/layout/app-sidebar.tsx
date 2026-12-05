@@ -40,6 +40,7 @@ import {
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { can, isNavActive, roleLabel, visibleNav, type AppAction, type NavId } from '@/lib/access'
 import { signOut } from '@/lib/auth-client'
+import { shellCopy } from '@/components/layout/shell-copy'
 import { cn } from '@/lib/utils'
 import { profileStore } from '@/stores/profile'
 import { uiStore } from '@/stores/ui'
@@ -59,10 +60,10 @@ type SettingsNavLink = {
 }
 
 const settingsNavList: readonly SettingsNavLink[] = [
-  { to: '/settings/users', label: 'Pengguna', icon: UsersIcon, action: 'users.manage' },
+  { to: '/settings/users', label: shellCopy.users, icon: UsersIcon, action: 'users.manage' },
   {
     to: '/settings/audit-logs',
-    label: 'Riwayat audit',
+    label: shellCopy.auditLogs,
     icon: HistoryIcon,
     action: 'audit.read',
   },
