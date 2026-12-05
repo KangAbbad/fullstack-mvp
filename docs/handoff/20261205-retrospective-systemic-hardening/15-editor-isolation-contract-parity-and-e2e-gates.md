@@ -1,7 +1,7 @@
 # Task 15: Editor Isolation Tests, Contract Parity Suite, `sync-infra` Tests, & Full Quality Gates
 
 - **Wave**: 4
-- **Depends On**: Task 06, Task 07, Task 08, Task 09, Task 10, Task 11, Task 12, Task 13, Task 14
+- **Depends On**: Task 06, Task 07, Task 08, Task 09, Task 10, Task 11, Task 12, Task 13, Task 14, Task 16
 - **Status**: Todo
 
 ## Objective
