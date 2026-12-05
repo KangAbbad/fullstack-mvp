@@ -12,7 +12,7 @@ Memperbarui skill `strategy-handoff-breakdown` agar secara otomatis menjalankan 
 
 - Selama ini Step 5 (`Verify Before Reporting`) hanya memeriksa overlap path `Owned Files` secara permukaan, belum mengaudit konflik semantik antar-task (misalnya perubahan struktur config yang memengaruhi skrip checker lain, guard existing seperti `linksOnly` yang dapat melewati validasi baru, atau task audit di wave akhir yang belum mencakup modul baru dari wave awal).
 - Task ini berjalan di Wave 2 setelah Task 08 selesai agar bebas konflik kepemilikan file, lalu hasilnya ikut diaudit oleh Task 09 di Wave 3.
-- Semua tambahan SOP harus mengikuti prinsip *Principle-Governed Scaffolding* (prinsip lintas proyek, invariant eksplisit, dan contoh ilustratif berlabel).
+- Semua tambahan SOP harus mengikuti prinsip _Principle-Governed Scaffolding_ (prinsip lintas proyek, invariant eksplisit, dan contoh ilustratif berlabel).
 
 ## Owned Files
 

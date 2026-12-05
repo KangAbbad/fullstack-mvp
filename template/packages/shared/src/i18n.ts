@@ -52,6 +52,10 @@ const id = {
     nameTooLong: 'Nama organisasi maksimal 120 karakter.',
     defaultWorkspaceName: 'Ruang Kerja Pribadi',
   },
+  shell: {
+    users: 'Pengguna',
+    auditLogs: 'Riwayat audit',
+  },
 }
 
 type Dict = typeof id
@@ -95,6 +99,10 @@ const en: Dict = {
     nameRequired: 'Organization name is required.',
     nameTooLong: 'Organization name must be at most 120 characters.',
     defaultWorkspaceName: 'Personal Workspace',
+  },
+  shell: {
+    users: 'Users',
+    auditLogs: 'Audit log',
   },
 }
 

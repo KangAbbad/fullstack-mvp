@@ -33,9 +33,79 @@ import {
   useEditMemberForm,
   useUsersSettings,
 } from '@/hooks/domain/useUsersSettings'
+import { appLocale } from '@/lib/login'
+
+const usersCopy = {
+  id: {
+    headTitle: 'Pengguna · __PROJECT_NAME__',
+    title: 'Pengguna',
+    loadingAria: 'Memuat daftar pengguna',
+    emptyTitle: 'Belum ada pengguna',
+    emptyDescription: 'Tambahkan akun pengguna dan tentukan perannya di organisasi ini.',
+    colName: 'Nama',
+    colEmail: 'Email',
+    colRole: 'Peran',
+    colActions: 'Aksi',
+    selfBadge: 'Anda',
+    unnamed: 'Tanpa nama',
+    addUser: 'Tambah pengguna',
+    deleteTitle: 'Hapus pengguna',
+    defaultUserName: 'Pengguna',
+    deleteImpact:
+      'akan dicabut aksesnya dari organisasi ini. Akun yang tidak terhubung ke organisasi lain juga akan dihapus permanen.',
+    deleteConfirm: 'Hapus pengguna',
+    saveLabel: 'Simpan',
+    fullNameLabel: 'Nama lengkap',
+    fullNameHelper: 'Kosongkan untuk mengisi otomatis dari nama email.',
+    autoNamePlaceholder: 'Otomatis dari email jika kosong',
+    emailLabel: 'Email',
+    passwordLabel: 'Kata sandi',
+    passwordHelper: 'Minimal 8 karakter.',
+    roleLabel: 'Peran',
+    roleAriaLabel: 'Peran pengguna',
+    editTitlePrefix: 'Edit',
+    editFallbackTitle: 'Edit pengguna',
+    lastOwnerHelper: 'Minimal harus ada satu owner di organisasi.',
+    optionalPasswordLabel: 'Kata sandi baru (opsional)',
+    optionalPasswordPlaceholder: 'Kosongkan jika tidak diubah',
+  },
+  en: {
+    headTitle: 'Users · __PROJECT_NAME__',
+    title: 'Users',
+    loadingAria: 'Loading user list',
+    emptyTitle: 'No users yet',
+    emptyDescription: 'Add user accounts and assign their roles in this organization.',
+    colName: 'Name',
+    colEmail: 'Email',
+    colRole: 'Role',
+    colActions: 'Actions',
+    selfBadge: 'You',
+    unnamed: 'Unnamed',
+    addUser: 'Add user',
+    deleteTitle: 'Remove user',
+    defaultUserName: 'User',
+    deleteImpact:
+      'will lose access to this organization. Accounts not linked to any other organization will also be permanently deleted.',
+    deleteConfirm: 'Remove user',
+    saveLabel: 'Save',
+    fullNameLabel: 'Full name',
+    fullNameHelper: 'Leave blank to derive automatically from the email address.',
+    autoNamePlaceholder: 'Derived from email if blank',
+    emailLabel: 'Email',
+    passwordLabel: 'Password',
+    passwordHelper: 'At least 8 characters.',
+    roleLabel: 'Role',
+    roleAriaLabel: 'User role',
+    editTitlePrefix: 'Edit',
+    editFallbackTitle: 'Edit user',
+    lastOwnerHelper: 'An organization must keep at least one owner.',
+    optionalPasswordLabel: 'New password (optional)',
+    optionalPasswordPlaceholder: 'Leave blank to keep unchanged',
+  },
+}[appLocale]
 
 export const Route = createFileRoute('/_app/settings/users')({
-  head: () => ({ meta: [{ title: 'Pengguna · __PROJECT_NAME__' }] }),
+  head: () => ({ meta: [{ title: usersCopy.headTitle }] }),
   component: UsersSettingsPage,
 })
 
@@ -86,7 +156,7 @@ function UsersSettingsPage() {
 
   let contentView
   if (isLoadingMembers) {
-    contentView = <ResponsiveListSkeleton rows={4} columns={4} ariaLabel="Memuat daftar pengguna" />
+    contentView = <ResponsiveListSkeleton rows={4} columns={4} ariaLabel={usersCopy.loadingAria} />
   } else if (isMembersError) {
     contentView = (
       <ErrorState description={membersErrorMessage} onRetry={() => void refetchMembers()} />
@@ -95,8 +165,8 @@ function UsersSettingsPage() {
     contentView = (
       <EmptyState
         icon={UsersIcon}
-        title="Belum ada pengguna"
-        description="Tambahkan akun pengguna dan tentukan perannya di organisasi ini."
+        title={usersCopy.emptyTitle}
+        description={usersCopy.emptyDescription}
       />
     )
   } else {
@@ -105,10 +175,10 @@ function UsersSettingsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Nama</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Peran</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
+              <TableHead>{usersCopy.colName}</TableHead>
+              <TableHead>{usersCopy.colEmail}</TableHead>
+              <TableHead>{usersCopy.colRole}</TableHead>
+              <TableHead className="text-right">{usersCopy.colActions}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -117,7 +187,7 @@ function UsersSettingsPage() {
               const isLastOwner = member.role === 'owner' && ownerCount <= 1
               const displayName = member.fullName?.trim() || member.email
               const selfBadge = isSelf ? (
-                <span className="text-sm text-muted-foreground">Anda</span>
+                <span className="text-sm text-muted-foreground">{usersCopy.selfBadge}</span>
               ) : null
               const memberActions = isSelf ? null : (
                 <RowActionButtons
@@ -142,7 +212,7 @@ function UsersSettingsPage() {
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <TruncatedText
                           as="span"
-                          text={member.fullName?.trim() || 'Tanpa nama'}
+                          text={member.fullName?.trim() || usersCopy.unnamed}
                           className="font-medium"
                         />
                         {selfBadge}
@@ -166,10 +236,10 @@ function UsersSettingsPage() {
   return (
     <RequireRole role={role} action="users.manage">
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
-        <PageHeader title="Pengguna">
+        <PageHeader title={usersCopy.title}>
           <Button type="button" disabled={!organizationId} onClick={showCreateDialog}>
             <PlusIcon className="size-4" aria-hidden="true" />
-            Tambah pengguna
+            {usersCopy.addUser}
           </Button>
         </PageHeader>
         {noticeBanner}
@@ -193,10 +263,12 @@ function UsersSettingsPage() {
       <ConfirmDeleteDialog
         open={removingMember !== null}
         loading={isRemovingMember}
-        title="Hapus pengguna"
-        itemName={removingMember?.fullName?.trim() || removingMember?.email || 'Pengguna'}
-        impactText="akan dicabut aksesnya dari organisasi ini. Akun yang tidak terhubung ke organisasi atau catatan modal lain juga akan dihapus permanen."
-        confirmLabel="Hapus pengguna"
+        title={usersCopy.deleteTitle}
+        itemName={
+          removingMember?.fullName?.trim() || removingMember?.email || usersCopy.defaultUserName
+        }
+        impactText={usersCopy.deleteImpact}
+        confirmLabel={usersCopy.deleteConfirm}
         onOpenChange={changeRemoveDialogOpen}
         onConfirm={confirmRemoveMember}
       />
@@ -236,11 +308,11 @@ function CreateMemberDialog({
     onSaved,
   })
 
-  const fullNamePlaceholder = defaultFullNameFromEmail(email) || 'Otomatis dari email jika kosong'
+  const fullNamePlaceholder = defaultFullNameFromEmail(email) || usersCopy.autoNamePlaceholder
   const dialogFooter = (
     <FormDialogFooter
       formId="add-member-form"
-      submitLabel="Simpan"
+      submitLabel={usersCopy.saveLabel}
       loading={isPending}
       onCancel={() => changeDialogOpen(false)}
     />
@@ -249,7 +321,7 @@ function CreateMemberDialog({
   return (
     <Dialog
       open={open}
-      title="Tambah pengguna"
+      title={usersCopy.addUser}
       footer={dialogFooter}
       onOpenChange={changeDialogOpen}
     >
@@ -260,9 +332,9 @@ function CreateMemberDialog({
       >
         <FormErrorAlert message={errors.form} />
         <FormField
-          label="Nama lengkap"
+          label={usersCopy.fullNameLabel}
           htmlFor="member-full-name"
-          helperText="Kosongkan untuk mengisi otomatis dari nama email."
+          helperText={usersCopy.fullNameHelper}
           error={errors.fullName}
         >
           <Input
@@ -274,7 +346,12 @@ function CreateMemberDialog({
             onChange={(event) => updateFullName(event.target.value)}
           />
         </FormField>
-        <FormField label="Email" htmlFor="member-email" required error={errors.email}>
+        <FormField
+          label={usersCopy.emailLabel}
+          htmlFor="member-email"
+          required
+          error={errors.email}
+        >
           <Input
             id="member-email"
             type="email"
@@ -285,10 +362,10 @@ function CreateMemberDialog({
           />
         </FormField>
         <FormField
-          label="Kata sandi"
+          label={usersCopy.passwordLabel}
           htmlFor="member-password"
           required
-          helperText="Minimal 8 karakter."
+          helperText={usersCopy.passwordHelper}
           error={errors.password}
         >
           <PasswordInput
@@ -301,10 +378,10 @@ function CreateMemberDialog({
             onChange={(event) => updatePassword(event.target.value)}
           />
         </FormField>
-        <FormField label="Peran" htmlFor="member-role" required error={errors.role}>
+        <FormField label={usersCopy.roleLabel} htmlFor="member-role" required error={errors.role}>
           <SimpleSelect
             id="member-role"
-            ariaLabel="Peran pengguna"
+            ariaLabel={usersCopy.roleAriaLabel}
             options={ROLE_OPTIONS}
             value={roleValue}
             disabled={isPending}
@@ -352,12 +429,14 @@ function EditMemberDialog({
     onSaved,
   })
 
-  const dialogTitle = member ? `Edit ${member.fullName?.trim() || member.email}` : 'Edit pengguna'
-  const roleHelperText = isLastOwner ? 'Minimal harus ada satu owner di organisasi.' : undefined
+  const dialogTitle = member
+    ? `${usersCopy.editTitlePrefix} ${member.fullName?.trim() || member.email}`
+    : usersCopy.editFallbackTitle
+  const roleHelperText = isLastOwner ? usersCopy.lastOwnerHelper : undefined
   const dialogFooter = (
     <FormDialogFooter
       formId="edit-member-form"
-      submitLabel="Simpan"
+      submitLabel={usersCopy.saveLabel}
       loading={isPending}
       onCancel={() => onOpenChange(false)}
     />
@@ -377,7 +456,7 @@ function EditMemberDialog({
       >
         <FormErrorAlert message={errors.form} />
         <FormField
-          label="Nama lengkap"
+          label={usersCopy.fullNameLabel}
           htmlFor="member-edit-full-name"
           required
           error={errors.fullName}
@@ -390,7 +469,12 @@ function EditMemberDialog({
             onChange={(event) => updateFullName(event.target.value)}
           />
         </FormField>
-        <FormField label="Email" htmlFor="member-edit-email" required error={errors.email}>
+        <FormField
+          label={usersCopy.emailLabel}
+          htmlFor="member-edit-email"
+          required
+          error={errors.email}
+        >
           <Input
             id="member-edit-email"
             type="email"
@@ -401,7 +485,7 @@ function EditMemberDialog({
           />
         </FormField>
         <FormField
-          label="Peran"
+          label={usersCopy.roleLabel}
           htmlFor="member-edit-role"
           required
           helperText={roleHelperText}
@@ -409,7 +493,7 @@ function EditMemberDialog({
         >
           <SimpleSelect
             id="member-edit-role"
-            ariaLabel="Peran pengguna"
+            ariaLabel={usersCopy.roleAriaLabel}
             options={ROLE_OPTIONS}
             value={roleValue}
             disabled={isPending || isLastOwner}
@@ -418,7 +502,7 @@ function EditMemberDialog({
           />
         </FormField>
         <FormField
-          label="Kata sandi baru (opsional)"
+          label={usersCopy.optionalPasswordLabel}
           htmlFor="member-edit-password"
           error={errors.password}
         >
@@ -426,7 +510,7 @@ function EditMemberDialog({
             id="member-edit-password"
             value={password}
             autoComplete="new-password"
-            placeholder="Kosongkan jika tidak diubah"
+            placeholder={usersCopy.optionalPasswordPlaceholder}
             disabled={isPending}
             isPasswordVisible={isPasswordVisible}
             onTogglePasswordVisibility={togglePasswordVisibility}

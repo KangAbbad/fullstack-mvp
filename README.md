@@ -53,20 +53,20 @@ pnpm dlx github:KangAbbad/fullstack-mvp my-app
 npx github:KangAbbad/fullstack-mvp my-app
 ```
 
-*(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)*
+_(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)_
 
 The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`) and guides you through optional customization (`shadcn/ui` preset, Supabase Staging/Production `project_ref`, and global Antigravity MCP registration).
 
 #### CLI Options & Flags
 
-| Flag | Values / Alias | Default | Purpose |
-| :--- | :--- | :--- | :--- |
-| `--pm` | `bun` \| `pnpm` \| `npm` | Auto-detected | Force a specific package manager (`--pm bun` or `--pm=bun`) |
-| `--locale` | `id` \| `en` | `id` | Set initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`) |
-| `--type` | `dashboard` \| `saas` \| `minimal` | `dashboard` | Record starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt |
-| `--yes` | `-y` | `false` | Non-interactive mode (accept defaults without prompting) |
-| `--no-global-mcp` | - | `false` | Skip registering project MCP servers into `~/.gemini/config/mcp_config.json` |
-| `--help` | `-h` | `false` | Print CLI usage and options |
+| Flag              | Values / Alias                     | Default       | Purpose                                                                                               |
+| :---------------- | :--------------------------------- | :------------ | :---------------------------------------------------------------------------------------------------- |
+| `--pm`            | `bun` \| `pnpm` \| `npm`           | Auto-detected | Force a specific package manager (`--pm bun` or `--pm=bun`)                                           |
+| `--locale`        | `id` \| `en`                       | `id`          | Set initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`)   |
+| `--type`          | `dashboard` \| `saas` \| `minimal` | `dashboard`   | Record starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt |
+| `--yes`           | `-y`                               | `false`       | Non-interactive mode (accept defaults without prompting)                                              |
+| `--no-global-mcp` | -                                  | `false`       | Skip registering project MCP servers into `~/.gemini/config/mcp_config.json`                          |
+| `--help`          | `-h`                               | `false`       | Print CLI usage and options                                                                           |
 
 Examples:
 

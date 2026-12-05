@@ -131,12 +131,11 @@ Implementation notes:
 
 /* Dark. Steps stay root; each surface redeclares the control outline, three steps above
    the control fill that sits on it. Repeat under prefers-color-scheme, as in the template. */
-:root[data-theme="dark"] .surface-panel {
-  --shadow-button:
-    0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-3 fill */
+:root[data-theme='dark'] .surface-panel {
+  --shadow-button: 0 0 0 0.5px var(--root-ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-3 fill */
   --shadow-toggle: var(--shadow-button);
 }
-:root[data-theme="dark"] :is(.surface-raised, .surface-overlay) {
+:root[data-theme='dark'] :is(.surface-raised, .surface-overlay) {
   --shadow-button:
     0 0 0 0.5px var(--root-ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* ink-4 fill; a table takes .surface-raised */
   --shadow-toggle: var(--shadow-button);
@@ -433,26 +432,22 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
   /* Shadows: every light shadow reads --shadow-ink. Crisp: ring + 1px drop + at most one tight drop. */
   --shadow-ink: 33 32 28; /* light ink-12 as RGB */
   --shadow-button:
-    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
-    0 0 0 1px rgb(var(--shadow-ink) / 0.08);
+    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12), 0 0 0 1px rgb(var(--shadow-ink) / 0.08);
   --shadow-primary: 0 0 0 1px var(--ink-1);
   --shadow-toggle: var(--shadow-button);
   --shadow-card:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.07),
-    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
     0 3px 4px -2px rgb(var(--shadow-ink) / 0.08);
   --shadow-table: 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12);
   --shadow-panel:
     0 0 0 0.5px var(--ink-a4), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.015),
     0 3px 4px -2px rgb(var(--shadow-ink) / 0.025);
   --shadow-menu:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.08),
-    0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.08), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.12),
     0 4px 8px -4px rgb(var(--shadow-ink) / 0.16);
   --shadow-popover: var(--shadow-menu);
   --shadow-modal:
-    0 0 0 1px rgb(var(--shadow-ink) / 0.07),
-    0 1px 2px 0 rgb(var(--shadow-ink) / 0.14),
+    0 0 0 1px rgb(var(--shadow-ink) / 0.07), 0 1px 2px 0 rgb(var(--shadow-ink) / 0.14),
     0 6px 8px -4px rgb(var(--shadow-ink) / 0.14);
   --shadow-badge:
     0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent),
@@ -478,8 +473,8 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
   --row-h: 38px;
 
   /* Type */
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
   --font-weight-ui: 500;
   --text-meta: 14px;
   --leading-meta: 20px;
@@ -529,7 +524,7 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
 }
 
 /* Dark values. Colour and shadow only: never padding, height, radius or border width. */
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --root-ink-1: #111110;
   --root-ink-2: #191918;
   --root-ink-3: #222221;
@@ -557,25 +552,20 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
     0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5); /* panel; ink-7 on cards, tables and overlays (§3) */
   --shadow-primary: 0 0 0 0.5px var(--primary-bg), 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-card:
-    0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5),
-    0 3px 4px -2px rgb(0 0 0 / 0.4);
+    0 0 0 0.5px var(--ink-6), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-table: 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --shadow-panel:
-    0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5),
-    0 3px 4px -2px rgb(0 0 0 / 0.4);
+    0 0 0 0.5px var(--ink-a3), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
   --shadow-menu:
-    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5),
-    0 4px 8px -4px rgb(0 0 0 / 0.5);
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-modal:
-    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5),
-    0 6px 8px -4px rgb(0 0 0 / 0.5);
+    0 0 0 0.5px var(--ink-7), 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 6px 8px -4px rgb(0 0 0 / 0.5);
   --shadow-badge:
-    0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000),
-    0 1px 2px 0 rgb(0 0 0 / 0.5);
+    0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000), 0 1px 2px 0 rgb(0 0 0 / 0.5);
   --backdrop: rgb(0 0 0 / 0.9);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme='light']) {
     /* repeat the dark block */
   }
 }
@@ -589,9 +579,7 @@ Tailwind grays to ink steps: 50 → 1, 100 → 2–3, 200 → 4–5, 300 → 6�
 @theme inline {
   --color-ink-1: var(--ink-1); /* ... through ink-12 */
   --color-line: var(--line);
-  --color-focus-ring: var(
-    --focus-ring
-  ); /* outline-focus-ring, ring-focus-ring */
+  --color-focus-ring: var(--focus-ring); /* outline-focus-ring, ring-focus-ring */
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-overlay: var(--overlay);

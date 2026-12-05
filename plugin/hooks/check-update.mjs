@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -155,7 +162,8 @@ async function main() {
   let installedVersion = ''
   try {
     const localManifest = JSON.parse(readFileSync(join(pluginRoot, 'plugin.json'), 'utf8'))
-    installedVersion = typeof localManifest?.version === 'string' ? localManifest.version.trim() : ''
+    installedVersion =
+      typeof localManifest?.version === 'string' ? localManifest.version.trim() : ''
   } catch {
     return
   }

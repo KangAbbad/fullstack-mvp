@@ -52,7 +52,7 @@ Diverifikasi pada `2026-12-03`:
 - Cloudflare Workers Roles & Permissions (`wrangler deploy` existing vs new Worker, route/custom domain permissions): https://developers.cloudflare.com/workers/platform/limits/
 - Cloudflare Wrangler Environments & Non-inheritable Resource Bindings (`env.staging`, `services`, `hyperdrive`, `r2_buckets`): https://developers.cloudflare.com/workers/wrangler/environments/
 - Prinsip AI Coding Agent Guardrails (pemisahan judgment pada rules teks vs enforcement deterministik pada hooks dan lint gates).
-- Prinsip *Principle-Governed Scaffolding* untuk penulisan SOP/skill AI agent (pemisahan Explicit Invariants, Adaptive Principles, dan Labeled Illustrative Examples untuk mencegah *template overfitting* dan aturan implisit yang ambigu).
+- Prinsip _Principle-Governed Scaffolding_ untuk penulisan SOP/skill AI agent (pemisahan Explicit Invariants, Adaptive Principles, dan Labeled Illustrative Examples untuk mencegah _template overfitting_ dan aturan implisit yang ambigu).
 
 ## Parallel Execution Plan
 

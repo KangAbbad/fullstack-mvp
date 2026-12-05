@@ -90,7 +90,10 @@ describe('hooks/check-update.mjs', () => {
     const output = JSON.parse(res.stdout.trim())
     assert.ok(Array.isArray(output.injectSteps) && output.injectSteps.length === 1)
     const msg = output.injectSteps[0].systemMessage?.systemMessage ?? ''
-    assert.match(msg, new RegExp(`v${INSTALLED_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> v9\\.9\\.9`))
+    assert.match(
+      msg,
+      new RegExp(`v${INSTALLED_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> v9\\.9\\.9`),
+    )
     assert.match(msg, /update-plugin/)
     assert.ok(existsSync(sharedCache), 'cache file should be written')
 
