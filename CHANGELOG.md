@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.20-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.19-beta.2...v0.1.20-beta.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** fallback to PR when staging rejects direct sync push ([#169](https://github.com/KangAbbad/fullstack-mvp/issues/169)) ([32330bd](https://github.com/KangAbbad/fullstack-mvp/commit/32330bdd67c44a8970aaf0aa89bd48ecc9ec19a5)), closes [#168](https://github.com/KangAbbad/fullstack-mvp/issues/168)
+
 ## [0.1.19-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.18-beta.2...v0.1.19-beta.2) (2026-12-05)
 
 
