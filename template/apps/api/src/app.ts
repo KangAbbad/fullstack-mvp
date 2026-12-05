@@ -2,6 +2,8 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod/v4-mini'
+import { AUTH_ROUTE_PREFIX } from '@starter/shared/auth'
+import { resolveAllowedWebOrigins } from './auth/env'
 import type { PrincipalLookup } from './auth/jwt'
 import { createDatabase, getDevelopmentDatabase } from './db/client'
 import { createDrizzleRepository } from './db/drizzle-repository'
@@ -18,22 +20,11 @@ import {
 } from './middleware/auth'
 import { observability, reportError } from './middleware/observability'
 import { rateLimit } from './middleware/rate-limit'
+import { authRoutes } from './routes/auth'
 import { coreRoutes } from './routes/core'
 import { healthRoutes } from './routes/health'
 import { meRoutes } from './routes/me'
 import { organizationRoutes } from './routes/organizations'
-
-const defaultWebOrigins = ['http://localhost:3760', 'http://127.0.0.1:3760']
-
-function webOrigins(raw: string | undefined) {
-  const parsed =
-    raw
-      ?.split(',')
-      .map((origin) => origin.trim())
-      .filter((origin) => origin.length > 0) ?? []
-
-  return parsed.length > 0 ? parsed : defaultWebOrigins
-}
 
 export function createApp(options?: {
   repository?: AppRepository
@@ -46,7 +37,7 @@ export function createApp(options?: {
   app.use('*', secureHeaders())
   app.use('*', async (c, next) => {
     const middleware = cors({
-      origin: webOrigins(c.env?.WEB_ORIGIN),
+      origin: resolveAllowedWebOrigins(c.env?.WEB_ORIGIN),
       allowHeaders: ['Content-Type', 'Authorization'],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       maxAge: 86400,
@@ -99,6 +90,9 @@ export function createApp(options?: {
   )
 
   app.route('/', healthRoutes)
+
+  /** API-owned Auth BFF (ADR 0008): login/signup/logout/refresh/session/OAuth/callback. */
+  app.route(AUTH_ROUTE_PREFIX, authRoutes)
 
   /** Every repository query runs under the RLS identity of the authenticated caller. */
   const authenticatedUser = (c: Context<ApiEnv>) => {

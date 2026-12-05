@@ -1,13 +1,8 @@
 import { getMessages } from '@starter/shared/i18n'
 import { createAuthRestClient, type AuthTokenSuccess } from './auth-rest'
-import {
-  readAccessTokenCookie,
-  readAccessTokenFromHeader,
-  readRefreshTokenCookie,
-  readRefreshTokenFromHeader,
-} from './cookies'
-import { getAuthRuntimeFlags, getAuthServerEnv } from './env'
-import { decodeAccessJwtClaims } from './jwt'
+import { readAccessTokenCookie, readRefreshTokenCookie, type AuthCookieContext } from './cookies'
+import { getAuthRuntimeFlags, getAuthServerEnv, type AuthBindings, type AuthServerEnv } from './env'
+import { decodeAccessJwtClaims } from './access-claims'
 import { applyTokenCookies, clearSessionCookies } from './session'
 
 /** Refresh when access JWT expires within this skew (clock skew + concurrent SSR). */
@@ -34,7 +29,7 @@ export type SerializedRefreshFailure = {
 
 export type SerializedRefreshResult = SerializedRefreshSuccess | SerializedRefreshFailure
 
-export type ResolveProxyAccessResult = {
+export type ResolveSessionAccessResult = {
   accessToken: string | null
   didRefresh: boolean
   refreshFailed: SerializedRefreshFailure | null
@@ -64,13 +59,12 @@ export function isAccessTokenNearExpiry(
   return claims.exp <= nowSec + skewSec
 }
 
-function readRefreshToken(request: Request, override?: string): string | undefined {
-  if (override) return override
-  return readRefreshTokenCookie() ?? readRefreshTokenFromHeader(request.headers.get('cookie'))
+function readRefreshToken(ctx: AuthCookieContext, override?: string): string | undefined {
+  return override || readRefreshTokenCookie(ctx.request)
 }
 
-function readAccessToken(request: Request): string | null {
-  return readAccessTokenCookie() ?? readAccessTokenFromHeader(request.headers.get('cookie')) ?? null
+function readAccessToken(ctx: AuthCookieContext): string | null {
+  return readAccessTokenCookie(ctx.request) ?? null
 }
 
 async function hashRefreshToken(refreshToken: string): Promise<string> {
@@ -112,42 +106,20 @@ function toTokenSuccess(cached: CachedRefreshTokens): AuthTokenSuccess {
   }
 }
 
-function safeClearSessionCookies(request: Request) {
-  try {
-    clearSessionCookies(request)
-  } catch {
-    // Outside TanStack Start ALS (unit tests) — response still 401.
-  }
-}
-
-function safeApplyTokenCookies(tokens: AuthTokenSuccess, request: Request) {
-  try {
-    return applyTokenCookies(tokens, request)
-  } catch {
-    const claims = decodeAccessJwtClaims(tokens.access_token)
-    const expiresAt =
-      typeof tokens.expires_at === 'number' && Number.isFinite(tokens.expires_at)
-        ? Math.floor(tokens.expires_at)
-        : (claims?.exp ?? Math.floor(Date.now() / 1000) + (tokens.expires_in ?? 3600))
-    return { expiresAt }
-  }
-}
-
 function applyTokensForRequest(
   tokens: AuthTokenSuccess,
-  request: Request,
+  ctx: AuthCookieContext,
   applyCookies?: typeof applyTokenCookies,
 ) {
-  if (applyCookies) {
-    return applyCookies(tokens, request)
-  }
-  return safeApplyTokenCookies(tokens, request)
+  return (applyCookies ?? applyTokenCookies)(tokens, ctx)
 }
 
 export type RefreshSessionOptions = {
   refreshToken?: string
+  /** Worker bindings (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_LOCALE`, ...). */
+  bindings?: AuthBindings
   /** Test seam: override Auth env lookup. */
-  getEnv?: typeof getAuthServerEnv
+  getEnv?: () => AuthServerEnv | null | Promise<AuthServerEnv | null>
   /** Test seam: override Auth REST client factory. */
   createClient?: typeof createAuthRestClient
   /** Test seam: observe/override response cookie application. */
@@ -160,19 +132,19 @@ export type RefreshSessionOptions = {
  * Cloudflare `workerd`-safe token refresh:
  * - Never shares in-flight `fetch()` Promises across `Request` contexts.
  * - Caches only plain `{ accessToken, refreshToken, expiresAt }` briefly by token hash.
- * - Always calls `applyTokenCookies` on the caller's own `Request` context.
+ * - Always calls `applyTokenCookies` on the caller's own cookie context (`ctx.jar`).
  */
 export async function refreshSessionSerialized(
-  request: Request,
+  ctx: AuthCookieContext,
   options?: RefreshSessionOptions,
 ): Promise<SerializedRefreshResult> {
   const now = options?.nowMs ?? Date.now
-  const flags = await getAuthRuntimeFlags()
+  const flags = getAuthRuntimeFlags(options?.bindings)
   const fallbackMessages = getMessages(flags.appLocale)
 
-  const refreshToken = readRefreshToken(request, options?.refreshToken)
+  const refreshToken = readRefreshToken(ctx, options?.refreshToken)
   if (!refreshToken) {
-    safeClearSessionCookies(request)
+    clearSessionCookies(ctx)
     return { ok: false, status: 401, message: fallbackMessages.api.unauthorized }
   }
 
@@ -180,11 +152,11 @@ export async function refreshSessionSerialized(
   const cached = readCachedRefresh(tokenHash, now())
   if (cached) {
     const tokens = toTokenSuccess(cached)
-    const { expiresAt } = applyTokensForRequest(tokens, request, options?.applyCookies)
+    const { expiresAt } = applyTokensForRequest(tokens, ctx, options?.applyCookies)
     return { ok: true, tokens, expiresAt }
   }
 
-  const getEnv = options?.getEnv ?? getAuthServerEnv
+  const getEnv = options?.getEnv ?? (() => getAuthServerEnv(options?.bindings))
   const createClient = options?.createClient ?? createAuthRestClient
 
   const env = await getEnv()
@@ -201,10 +173,10 @@ export async function refreshSessionSerialized(
       const raceCached = readCachedRefresh(tokenHash, now())
       if (raceCached) {
         const tokens = toTokenSuccess(raceCached)
-        const { expiresAt } = applyTokensForRequest(tokens, request, options?.applyCookies)
+        const { expiresAt } = applyTokensForRequest(tokens, ctx, options?.applyCookies)
         return { ok: true, tokens, expiresAt }
       }
-      safeClearSessionCookies(request)
+      clearSessionCookies(ctx)
     }
 
     return {
@@ -214,7 +186,7 @@ export async function refreshSessionSerialized(
     }
   }
 
-  const { expiresAt } = applyTokensForRequest(result.data, request, options?.applyCookies)
+  const { expiresAt } = applyTokensForRequest(result.data, ctx, options?.applyCookies)
   writeCachedRefresh(
     tokenHash,
     {
@@ -230,15 +202,16 @@ export async function refreshSessionSerialized(
 }
 
 /**
- * Resolve a usable access JWT for the API proxy / SSR bootstrap.
- * Proactively refreshes when missing or near expiry.
+ * Resolve a usable access JWT from the HttpOnly cookies.
+ * Proactively refreshes (serialized) when missing or near expiry; new `Set-Cookie` values land
+ * in `ctx.jar`.
  */
-export async function resolveProxyAccessToken(
-  request: Request,
+export async function resolveSessionAccessToken(
+  ctx: AuthCookieContext,
   options?: RefreshSessionOptions,
-): Promise<ResolveProxyAccessResult> {
-  const accessToken = readAccessToken(request)
-  const refreshToken = readRefreshToken(request, options?.refreshToken)
+): Promise<ResolveSessionAccessResult> {
+  const accessToken = readAccessToken(ctx)
+  const refreshToken = readRefreshToken(ctx, options?.refreshToken)
 
   if (!isAccessTokenNearExpiry(accessToken)) {
     return { accessToken, didRefresh: false, refreshFailed: null }
@@ -252,7 +225,7 @@ export async function resolveProxyAccessToken(
     return { accessToken: null, didRefresh: false, refreshFailed: null }
   }
 
-  const refreshed = await refreshSessionSerialized(request, { ...options, refreshToken })
+  const refreshed = await refreshSessionSerialized(ctx, { ...options, refreshToken })
   if (!refreshed.ok) {
     return { accessToken: null, didRefresh: false, refreshFailed: refreshed }
   }
