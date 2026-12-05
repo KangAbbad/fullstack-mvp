@@ -9,6 +9,7 @@ import { signUp } from '@/lib/auth-client'
 import {
   authFieldErrors,
   authFlowCopy,
+  authUi,
   loginCopy,
   signupSchema,
   type AuthFieldErrors,
@@ -17,7 +18,7 @@ import {
 export const Route = createFileRoute('/signup')({
   ssr: false,
   head: () => ({
-    meta: [{ title: 'Daftar - __PROJECT_NAME__' }],
+    meta: [{ title: `${authUi.signup.title} - __PROJECT_NAME__` }],
   }),
   component: SignupPage,
 })
@@ -33,7 +34,7 @@ function SignupPage() {
   const [pending, setPending] = useState(false)
 
   useLayoutEffect(() => {
-    document.title = 'Daftar - __PROJECT_NAME__'
+    document.title = `${authUi.signup.title} - __PROJECT_NAME__`
   }, [])
 
   async function submitSignupForm(event: FormEvent<HTMLFormElement>) {
@@ -63,7 +64,7 @@ function SignupPage() {
   }
 
   return (
-    <AuthCard title="Daftar">
+    <AuthCard title={authUi.signup.title}>
       {success ? (
         <div
           role="status"
@@ -84,7 +85,7 @@ function SignupPage() {
             </div>
           ) : null}
 
-          <FormField label="Email" htmlFor="email" required error={fieldError.email}>
+          <FormField label={authUi.signup.email} htmlFor="email" required error={fieldError.email}>
             <Input
               id="email"
               name="email"
@@ -97,7 +98,12 @@ function SignupPage() {
             />
           </FormField>
 
-          <FormField label="Kata sandi" htmlFor="password" required error={fieldError.password}>
+          <FormField
+            label={authUi.signup.password}
+            htmlFor="password"
+            required
+            error={fieldError.password}
+          >
             <Input
               id="password"
               name="password"
@@ -111,7 +117,7 @@ function SignupPage() {
           </FormField>
 
           <FormField
-            label="Konfirmasi kata sandi"
+            label={authUi.signup.confirmPassword}
             htmlFor="confirmPassword"
             required
             error={fieldError.confirmPassword}
@@ -129,15 +135,15 @@ function SignupPage() {
           </FormField>
 
           <Button type="submit" size="lg" loading={pending} className="mt-1 w-full">
-            {pending ? 'Membuat akun...' : 'Daftar'}
+            {pending ? authUi.signup.pending : authUi.signup.submit}
           </Button>
         </form>
       )}
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Sudah punya akun?{' '}
+        {authUi.signup.haveAccount}{' '}
         <Link to="/login" className="font-medium text-primary hover:underline">
-          Masuk
+          {authUi.signup.login}
         </Link>
       </p>
     </AuthCard>
