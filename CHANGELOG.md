@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.21-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.20-beta.2...v0.1.21-beta.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** eliminate sync-main-to-staging and bot PR CI race conditions ([#174](https://github.com/KangAbbad/fullstack-mvp/issues/174)) ([ef44d5e](https://github.com/KangAbbad/fullstack-mvp/commit/ef44d5e3d17cd099a909c3cf186ae67b6c618fb3)), closes [#173](https://github.com/KangAbbad/fullstack-mvp/issues/173)
+
 ## [0.1.20-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.19-beta.2...v0.1.20-beta.2) (2026-12-05)
 
 
