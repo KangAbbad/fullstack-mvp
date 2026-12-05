@@ -1,8 +1,10 @@
+import { getMessages } from '@starter/shared/i18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AuthRestClient } from './auth-rest'
 import type { AuthServerEnv } from './env'
 import {
   ACCESS_NEAR_EXPIRY_SKEW_SEC,
+  REFRESH_REUSE_CACHE_TTL_MS,
   isAccessTokenNearExpiry,
   refreshSessionSerialized,
   resetRefreshLockForTests,
@@ -38,8 +40,8 @@ describe('isAccessTokenNearExpiry', () => {
 })
 
 describe('refreshSessionSerialized', () => {
-  it('single-flights concurrent refreshes for the same refresh token', async () => {
-    let calls = 0
+  it('caches plain token data within the reuse window and applies cookies per caller request', async () => {
+    let clockMs = 1_000_000
     const tokens = {
       access_token: encodeJwtPayload({ exp: 2_000_000, email: 'sari@example.com' }),
       refresh_token: 'refresh-rotated',
@@ -47,11 +49,12 @@ describe('refreshSessionSerialized', () => {
       user: { email: 'sari@example.com' },
     }
 
-    const refreshGrant = vi.fn(async () => {
-      calls += 1
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      return { ok: true as const, data: tokens }
-    })
+    const refreshGrant = vi.fn(async () => ({ ok: true as const, data: tokens }))
+    const applyCookies = vi.fn((_tokens, _request: Request) => ({
+      security: { secure: false },
+      expiresAt: 2_000_000,
+      accessMaxAge: 86_400,
+    }))
 
     const createClient = () =>
       ({
@@ -63,40 +66,149 @@ describe('refreshSessionSerialized', () => {
       publishableKey: 'sb_publishable_test',
     })
 
-    const request = new Request('http://localhost:3760/api/me', {
-      headers: { cookie: 'starter_refresh=refresh-shared' },
+    const request1 = new Request('http://localhost:3760/api/me', {
+      headers: { cookie: 'starter_app_refresh=refresh-shared' },
+    })
+    const request2 = new Request('http://localhost:3760/api/members', {
+      headers: { cookie: 'starter_app_refresh=refresh-shared' },
+    })
+
+    const first = await refreshSessionSerialized(request1, {
+      getEnv,
+      createClient,
+      applyCookies,
+      nowMs: () => clockMs,
+    })
+
+    clockMs += 1_000
+    const second = await refreshSessionSerialized(request2, {
+      getEnv,
+      createClient,
+      applyCookies,
+      nowMs: () => clockMs,
+    })
+
+    expect(refreshGrant).toHaveBeenCalledTimes(1)
+    expect(applyCookies).toHaveBeenCalledTimes(2)
+    expect(applyCookies.mock.calls[0]?.[1]).toBe(request1)
+    expect(applyCookies.mock.calls[1]?.[1]).toBe(request2)
+    expect(first.ok).toBe(true)
+    expect(second.ok).toBe(true)
+    if (first.ok && second.ok) {
+      expect(second.tokens.access_token).toBe(first.tokens.access_token)
+      expect(second.tokens.refresh_token).toBe('refresh-rotated')
+      expect(second.expiresAt).toBe(2_000_000)
+    }
+
+    clockMs += REFRESH_REUSE_CACHE_TTL_MS
+    const request3 = new Request('http://localhost:3760/api/me', {
+      headers: { cookie: 'starter_app_refresh=refresh-shared' },
+    })
+    await refreshSessionSerialized(request3, {
+      getEnv,
+      createClient,
+      applyCookies,
+      nowMs: () => clockMs,
+    })
+    expect(refreshGrant).toHaveBeenCalledTimes(2)
+    expect(applyCookies).toHaveBeenCalledTimes(3)
+    expect(applyCookies.mock.calls[2]?.[1]).toBe(request3)
+  })
+
+  it('does not share in-flight fetch promises across concurrent requests (workerd-safe)', async () => {
+    const tokens = {
+      access_token: encodeJwtPayload({ exp: 2_000_000, email: 'sari@example.com' }),
+      refresh_token: 'refresh-rotated',
+      expires_at: 2_000_000,
+      user: { email: 'sari@example.com' },
+    }
+
+    const refreshGrant = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      return { ok: true as const, data: tokens }
+    })
+    const applyCookies = vi.fn((_tokens, _request: Request) => ({
+      security: { secure: false },
+      expiresAt: 2_000_000,
+      accessMaxAge: 86_400,
+    }))
+
+    const createClient = () =>
+      ({
+        refreshGrant,
+      }) as unknown as AuthRestClient
+
+    const getEnv = async (): Promise<AuthServerEnv> => ({
+      supabaseUrl: 'https://auth.example',
+      publishableKey: 'sb_publishable_test',
+    })
+
+    const reqA = new Request('http://localhost:3760/api/me', {
+      headers: { cookie: 'starter_app_refresh=refresh-concurrent' },
+    })
+    const reqB = new Request('http://localhost:3760/api/members', {
+      headers: { cookie: 'starter_app_refresh=refresh-concurrent' },
     })
 
     const [a, b] = await Promise.all([
-      refreshSessionSerialized(request, { getEnv, createClient }),
-      refreshSessionSerialized(request, { getEnv, createClient }),
+      refreshSessionSerialized(reqA, { getEnv, createClient, applyCookies }),
+      refreshSessionSerialized(reqB, { getEnv, createClient, applyCookies }),
     ])
 
-    expect(calls).toBe(1)
-    expect(refreshGrant).toHaveBeenCalledTimes(1)
-    expect(a).toEqual(b)
+    // Each request executes its own fetch without awaiting another request's Promise,
+    // and both requests apply cookies on their own response context.
+    expect(refreshGrant).toHaveBeenCalledTimes(2)
+    expect(applyCookies).toHaveBeenCalledTimes(2)
+    expect(applyCookies.mock.calls.map((call) => call[1])).toEqual([reqA, reqB])
     expect(a.ok).toBe(true)
-    if (a.ok) {
-      expect(a.tokens.refresh_token).toBe('refresh-rotated')
-    }
+    expect(b.ok).toBe(true)
   })
 
-  it('returns 401 when no refresh cookie is present', async () => {
+  it('returns localized 401 when no refresh cookie is present', async () => {
     const result = await refreshSessionSerialized(new Request('http://localhost:3760/api/me'))
     expect(result).toEqual({
       ok: false,
       status: 401,
-      message: 'No refresh session',
+      message: getMessages('id').api.unauthorized,
+    })
+  })
+
+  it('returns localized 429 when Supabase Auth rate limits refresh', async () => {
+    const createClient = () =>
+      ({
+        refreshGrant: vi.fn(async () => ({
+          ok: false as const,
+          error: { status: 429, message: 'Too many requests' },
+        })),
+      }) as unknown as AuthRestClient
+
+    const getEnv = async (): Promise<AuthServerEnv> => ({
+      supabaseUrl: 'https://auth.example',
+      publishableKey: 'sb_publishable_test',
+      appLocale: 'en',
+    })
+
+    const result = await refreshSessionSerialized(
+      new Request('http://localhost:3760/api/me', {
+        headers: { cookie: 'starter_app_refresh=refresh-rate-limited' },
+      }),
+      { getEnv, createClient },
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      status: 429,
+      message: getMessages('en').auth.rateLimited,
     })
   })
 })
 
 describe('resolveProxyAccessToken', () => {
-  it('returns a fresh access cookie without refreshing', async () => {
+  it('returns a fresh starter_app_access cookie without refreshing', async () => {
     const now = Math.floor(Date.now() / 1000)
     const access = encodeJwtPayload({ exp: now + 3_600 })
     const request = new Request('http://localhost:3760/api/me', {
-      headers: { cookie: `starter_access=${access}` },
+      headers: { cookie: `starter_app_access=${access}` },
     })
 
     const resolved = await resolveProxyAccessToken(request)
@@ -105,5 +217,49 @@ describe('resolveProxyAccessToken', () => {
       didRefresh: false,
       refreshFailed: null,
     })
+  })
+
+  it('refreshes near-expiry access token and applies cookies on the caller request', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const staleAccess = encodeJwtPayload({ exp: now + 10 })
+    const rotatedAccess = encodeJwtPayload({ exp: now + 3_600 })
+    const applyCookies = vi.fn((_tokens: unknown, _request: Request) => ({
+      security: { secure: false },
+      expiresAt: now + 3_600,
+      accessMaxAge: 3_600,
+    }))
+
+    const request = new Request('http://localhost:3760/api/me', {
+      headers: {
+        cookie: `starter_app_access=${staleAccess}; starter_app_refresh=refresh-near-expiry`,
+      },
+    })
+
+    const resolved = await resolveProxyAccessToken(request, {
+      getEnv: async () => ({
+        supabaseUrl: 'https://auth.example',
+        publishableKey: 'sb_publishable_test',
+      }),
+      createClient: () =>
+        ({
+          refreshGrant: vi.fn(async () => ({
+            ok: true as const,
+            data: {
+              access_token: rotatedAccess,
+              refresh_token: 'refresh-next',
+              expires_at: now + 3_600,
+            },
+          })),
+        }) as unknown as AuthRestClient,
+      applyCookies,
+    })
+
+    expect(resolved).toEqual({
+      accessToken: rotatedAccess,
+      didRefresh: true,
+      refreshFailed: null,
+    })
+    expect(applyCookies).toHaveBeenCalledTimes(1)
+    expect(applyCookies.mock.calls[0]?.[1]).toBe(request)
   })
 })

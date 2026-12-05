@@ -1,3 +1,4 @@
+import { getServerApiOrigin } from '@/server/auth/env'
 import { AUTH_NO_STORE_HEADERS } from '@/server/auth/responses'
 import {
   refreshSessionSerialized,
@@ -62,6 +63,12 @@ function buildUpstreamHeaders(request: Request, accessToken: string | null): Hea
   return headers
 }
 
+export async function resolveProxyApiOrigin(override?: string | null): Promise<string> {
+  const trimmed = override?.trim()
+  if (trimmed) return trimmed.replace(/\/+$/, '')
+  return (await getServerApiOrigin()) ?? LOCAL_API_ORIGIN
+}
+
 async function fetchUpstream({
   strippedPath,
   search,
@@ -69,6 +76,7 @@ async function fetchUpstream({
   headers,
   body,
   apiBinding,
+  apiOriginOverride,
 }: {
   strippedPath: string
   search: string
@@ -76,6 +84,7 @@ async function fetchUpstream({
   headers: Headers
   body: ArrayBuffer | undefined
   apiBinding: ApiServiceBinding | null
+  apiOriginOverride?: string | null
 }): Promise<Response> {
   const init: RequestInit = {
     method,
@@ -88,7 +97,8 @@ async function fetchUpstream({
     return apiBinding.fetch(new Request(`${SERVICE_BINDING_ORIGIN}${strippedPath}${search}`, init))
   }
 
-  return fetch(`${LOCAL_API_ORIGIN}${strippedPath}${search}`, init)
+  const origin = await resolveProxyApiOrigin(apiOriginOverride)
+  return fetch(`${origin}${strippedPath}${search}`, init)
 }
 
 function sessionErrorResponse(status: number, message: string): Response {
@@ -105,10 +115,12 @@ function sessionErrorResponse(status: number, message: string): Response {
 export async function proxyToApi({
   request,
   apiBindingOverride,
+  apiOriginOverride,
   authHooks,
 }: {
   request: Request
   apiBindingOverride?: ApiServiceBinding | null
+  apiOriginOverride?: string | null
   authHooks?: ProxyAuthHooks
 }): Promise<Response> {
   const resolveAccess = authHooks?.resolveAccess ?? resolveProxyAccessToken
@@ -143,6 +155,7 @@ export async function proxyToApi({
     headers,
     body: rawBody,
     apiBinding,
+    apiOriginOverride,
   })
 
   // One serialized refresh + retry on upstream 401 when we have not already refreshed.
@@ -159,6 +172,7 @@ export async function proxyToApi({
         headers,
         body: rawBody,
         apiBinding,
+        apiOriginOverride,
       })
     } else if (refreshed.status === 401 || refreshed.status === 429) {
       safeClearSession(request, clearSession)

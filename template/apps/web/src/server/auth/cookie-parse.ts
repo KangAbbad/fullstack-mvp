@@ -4,12 +4,12 @@
  */
 
 /** Prefer `__Host-` on HTTPS; fall back on local HTTP (prefix requires Secure). */
-export const ACCESS_COOKIE_HOST = '__Host-starter_access'
-export const ACCESS_COOKIE_LOCAL = 'starter_access'
-export const REFRESH_COOKIE_HOST = '__Host-starter_refresh'
-export const REFRESH_COOKIE_LOCAL = 'starter_refresh'
-export const PKCE_COOKIE_HOST = '__Host-starter_oauth'
-export const PKCE_COOKIE_LOCAL = 'starter_pkce'
+export const ACCESS_COOKIE_HOST = '__Host-starter_app_access'
+export const ACCESS_COOKIE_LOCAL = 'starter_app_access'
+export const REFRESH_COOKIE_HOST = '__Host-starter_app_refresh'
+export const REFRESH_COOKIE_LOCAL = 'starter_app_refresh'
+export const PKCE_COOKIE_HOST = '__Host-starter_app_pkce'
+export const PKCE_COOKIE_LOCAL = 'starter_app_pkce'
 export const ORG_COOKIE_NAME = 'starter_app_org'
 /** ADR 0002 bridge cookie; cleared on logout so upgrades do not leave a stale token. */
 export const LEGACY_SESSION_COOKIE_NAME = 'starter_app_session'
