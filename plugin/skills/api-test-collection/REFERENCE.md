@@ -189,6 +189,5 @@ Use this checklist when creating a new scoped flow:
 
 For complete documentation, see:
 
-- `docs/knowledge-base/09-bruno-scoped-flows.md` (project knowledge base)
 - `SKILL.md` (this skill's main documentation)
 - Guidelines in `guidelines/` directory

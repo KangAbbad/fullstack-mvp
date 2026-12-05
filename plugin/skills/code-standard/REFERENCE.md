@@ -9,21 +9,21 @@
 ```typescript
 // ❌ TypeScript enum
 enum Status {
-  Pending = 'pending',
-  Active = 'active',
+  Pending = "pending",
+  Active = "active",
 }
 
 // ❌ z.enum
-const StatusSchema = z.enum(['pending', 'active'])
+const StatusSchema = z.enum(["pending", "active"]);
 ```
 
 **Correct:**
 
 ```typescript
 // ✅ Define const array, derive type, use z.literal union
-const STATUS_LIST = ['pending', 'active'] as const
-type Status = (typeof STATUS_LIST)[number]
-const StatusSchema = z.union([z.literal('pending'), z.literal('active')])
+const STATUS_LIST = ["pending", "active"] as const;
+type Status = (typeof STATUS_LIST)[number];
+const StatusSchema = z.union([z.literal("pending"), z.literal("active")]);
 ```
 
 ### 2. Any → Unknown + Validation
@@ -39,10 +39,10 @@ const processData = (data: any) => { ... }
 
 ```typescript
 // ✅ Use unknown for unvalidated data
-const rawData: unknown = await fetchUserData()
-const validationResult = UserDataSchema.safeParse(rawData)
+const rawData: unknown = await fetchUserData();
+const validationResult = UserDataSchema.safeParse(rawData);
 if (validationResult.success) {
-  const userData: UserData = validationResult.data
+  const userData: UserData = validationResult.data;
 }
 ```
 
@@ -117,15 +117,15 @@ type TransactionDTO {
 ```typescript
 // ❌ Barrel file
 // components/BulkInputSelect/index.ts
-export { BulkInputSelect } from './BulkInputSelect.component'
-import { BulkInputSelect } from '@/components/BulkInputSelect'
+export { BulkInputSelect } from "./BulkInputSelect.component";
+import { BulkInputSelect } from "@/components/BulkInputSelect";
 ```
 
 **Correct:**
 
 ```typescript
 // ✅ Direct import
-import { BulkInputSelect } from '@/components/BulkInputSelect/BulkInputSelect.component'
+import { BulkInputSelect } from "@/components/BulkInputSelect/BulkInputSelect.component";
 ```
 
 ### 5. No Namespace Imports
@@ -134,16 +134,16 @@ import { BulkInputSelect } from '@/components/BulkInputSelect/BulkInputSelect.co
 
 ```typescript
 // ❌ Namespace import
-import * as React from 'react'
-React.useState(0)
+import * as React from "react";
+React.useState(0);
 ```
 
 **Correct:**
 
 ```typescript
 // ✅ Named imports
-import { useState } from 'react'
-useState(0)
+import { useState } from "react";
+useState(0);
 ```
 
 ### 6. Use Zod/v4-mini
@@ -152,20 +152,20 @@ useState(0)
 
 ```typescript
 // ❌ Standard zod
-import { z } from 'zod'
+import { z } from "zod";
 const UserSchema = z.object({
   name: z.string().nullish(),
-})
+});
 ```
 
 **Correct:**
 
 ```typescript
 // ✅ zod/v4-mini
-import { z } from 'zod/v4-mini'
+import { z } from "zod/v4-mini";
 const UserSchema = z.object({
   name: z.nullish(z.string()),
-})
+});
 ```
 
 ### 7. Schema-First Types
@@ -174,22 +174,22 @@ const UserSchema = z.object({
 
 ```typescript
 // ❌ Raw type without schema
-type CreateUserDTO = { name: string; email: string }
+type CreateUserDTO = { name: string; email: string };
 ```
 
 **Correct:**
 
 ```typescript
 // ✅ Schema first, then infer
-const CreateUserSchema = z.object({ name: z.string(), email: z.string() })
-type CreateUserDTO = z.infer<typeof CreateUserSchema>
+const CreateUserSchema = z.object({ name: z.string(), email: z.string() });
+type CreateUserDTO = z.infer<typeof CreateUserSchema>;
 ```
 
 ### 8. Prefer Type Over Interface
 
 ```typescript
 // ✅ Use type for shapes
-type User = { id: string; name: string }
+type User = { id: string; name: string };
 ```
 
 ### 9. Descriptive Aliases for Hooks
@@ -198,7 +198,8 @@ type User = { id: string; name: string }
 
 ```typescript
 // ✅ Descriptive aliases when destructuring
-const { isLoading: isCustomerLoading, create: createCustomer } = useCustomerForm()
+const { isLoading: isCustomerLoading, create: createCustomer } =
+  useCustomerForm();
 ```
 
 ### 10. NEVER Use suppressHydrationWarning
@@ -219,27 +220,36 @@ const { isLoading: isCustomerLoading, create: createCustomer } = useCustomerForm
 - Use dynamic imports with `ssr: false`
 - Make timestamps consistent between server/client
 
-### 11. Clickable Cursor Rule
+### 11. Semantic Interactive Controls & Clickable Cursor Rule
 
-Every clickable component must visually indicate interactivity with pointer cursor.
+Every interactive trigger must use a semantic `<button type="button">` (or shared `Button` / link primitive) and visually indicate interactivity with a pointer cursor. Never attach `onClick` to a non-interactive `<div>` or `<span>` (violates accessibility and `antislop` R-39).
 
 **Already covered:** Shared UI `Button` includes `cursor-pointer` in its base variant.
 
-**Must add manually:** Raw `button`, clickable cards, custom triggers, clickable icons, and any non-Button element with `onClick`.
+**Must add manually:** Raw `<button type="button">` and custom button triggers.
 
 **Forbidden:**
 
 ```tsx
 <div onClick={openDetail}>Open</div>
-<button className="flex items-center" onClick={toggleOpen}>Toggle</button>
+<div className="cursor-pointer" onClick={openDetail}>Open</div>
+<button type="button" className="flex items-center" onClick={toggleOpen}>Toggle</button>
 ```
 
 **Correct:**
 
 ```tsx
-<div className="cursor-pointer" onClick={openDetail}>Open</div>
-<button className="flex cursor-pointer items-center" onClick={toggleOpen}>Toggle</button>
-<Card className="hover:cursor-pointer hover:bg-gray-50 transition-colors" onClick={openDetail} />
+<button type="button" className="flex cursor-pointer items-center" onClick={openDetail}>
+  Open
+</button>
+<button type="button" className="flex cursor-pointer items-center" onClick={toggleOpen}>
+  Toggle
+</button>
+<Card>
+  <button type="button" className="w-full cursor-pointer text-left" onClick={openDetail}>
+    ...
+  </button>
+</Card>
 ```
 
 ---
@@ -272,10 +282,10 @@ Every clickable component must visually indicate interactivity with pointer curs
 const ProductDataDTOSchema = z.object({
   item_id: z.string(),
   item_name: z.string(),
-})
+});
 
 // Alias when consuming
-const { item_id: productId, item_name: productName } = data?.data ?? {}
+const { item_id: productId, item_name: productName } = data?.data ?? {};
 ```
 
 ### 3. Service Layer Naming
@@ -366,14 +376,14 @@ export const CreateCustomerRequestBodyDTOSchema = z.object(...)
 ❌ **Changing backend field names**
 
 ```typescript
-export const Schema = z.object({ customerId: z.string() }) // Backend sends customer_id
+export const Schema = z.object({ customerId: z.string() }); // Backend sends customer_id
 ```
 
 ✅ **Match backend, alias in frontend**
 
 ```typescript
-export const Schema = z.object({ customer_id: z.string() })
-const { customer_id: customerId } = data
+export const Schema = z.object({ customer_id: z.string() });
+const { customer_id: customerId } = data;
 ```
 
 ### 7. AI Reminder Checklist
@@ -403,7 +413,7 @@ Before implementing:
 const memberList = await db
   .select({ id: outletMembers.id, profile: { id: profiles.id } })
   .from(outletMembers)
-  .leftJoin(profiles, eq(outletMembers.userId, profiles.id))
+  .leftJoin(profiles, eq(outletMembers.userId, profiles.id));
 ```
 
 **Correct:**
@@ -413,7 +423,7 @@ const memberList = await db
 const memberList = await db.query.outletMembers.findMany({
   where: eq(outletMembers.outletId, outletId),
   with: { user: true },
-})
+});
 ```
 
 ### 2. Define Relations in Schema
@@ -426,7 +436,7 @@ export const outletsRelations = relations(outlets, ({ one, many }) => ({
     references: [profiles.id],
   }),
   members: many(outletMembers),
-}))
+}));
 ```
 
 ### 3. Repository Pattern
@@ -459,22 +469,22 @@ src/routes/contacts/repositories/
 ```typescript
 // Receive db as parameter
 export function findOutletById(db: Database, id: string) {
-  return db.query.outlets.findFirst({ where: eq(outlets.id, id) })
+  return db.query.outlets.findFirst({ where: eq(outlets.id, id) });
 }
 
 // Usage in route
-const outlet = await runWithRLS((db) => findOutletById(db, outletId))
+const outlet = await runWithRLS((db) => findOutletById(db, outletId));
 ```
 
 ### 4. Type Inference
 
 ```typescript
 // ✅ Infer base types from schema
-export type ProfileDTO = typeof profiles.$inferSelect
-export type CreateProfileDTO = typeof profiles.$inferInsert
+export type ProfileDTO = typeof profiles.$inferSelect;
+export type CreateProfileDTO = typeof profiles.$inferInsert;
 
 // ✅ Define types for entities with relations
-export type OutletWithOwner = OutletDTO & { owner: ProfileDTO | null }
+export type OutletWithOwner = OutletDTO & { owner: ProfileDTO | null };
 ```
 
 ### 5. Transactions
@@ -511,7 +521,7 @@ const memberList = await db.query.outletMembers.findMany({
       },
     },
   },
-})
+});
 ```
 
 ### 7. RLS-Aware Queries
@@ -520,19 +530,19 @@ When using Row Level Security, pass the RLS executor to repository functions.
 
 ```typescript
 // Route handler
-outletRoute.get('/:id', async (c) => {
-  const { id } = c.req.valid('param')
-  const runWithRLS = c.get('runWithRLS')
+outletRoute.get("/:id", async (c) => {
+  const { id } = c.req.valid("param");
+  const runWithRLS = c.get("runWithRLS");
 
   // RLS is applied automatically via the executor
-  const outlet = await runWithRLS((db) => findOutletByIdWithOwner(db, id))
+  const outlet = await runWithRLS((db) => findOutletByIdWithOwner(db, id));
 
   if (!outlet) {
-    throw new HTTPException(404, { message: 'Outlet not found' })
+    throw new HTTPException(404, { message: "Outlet not found" });
   }
 
-  return c.json({ data: outlet })
-})
+  return c.json({ data: outlet });
+});
 ```
 
 ### 8. Database Connection Pattern
@@ -552,7 +562,7 @@ export async function findOutletById(id: string) {
 ```typescript
 // ✅ Receive db as parameter
 export function findOutletById(db: Database, id: string) {
-  return db.query.outlets.findFirst({ where: eq(outlets.id, id) })
+  return db.query.outlets.findFirst({ where: eq(outlets.id, id) });
 }
 ```
 
@@ -626,7 +636,11 @@ export function MyComponent() {
 
 ```tsx
 // ❌ Conditional logic in JSX
-<p>{latestPurchase ? format(new Date(latestPurchase.createdAt), 'dd/MM/yyyy') : 'N/A'}</p>
+<p>
+  {latestPurchase
+    ? format(new Date(latestPurchase.createdAt), "dd/MM/yyyy")
+    : "N/A"}
+</p>
 ```
 
 **Correct:**
@@ -634,10 +648,10 @@ export function MyComponent() {
 ```tsx
 // ✅ Extract to variables before JSX
 const formattedDate = latestPurchase
-  ? format(new Date(latestPurchase.createdAt), 'dd/MM/yyyy')
-  : 'N/A'
+  ? format(new Date(latestPurchase.createdAt), "dd/MM/yyyy")
+  : "N/A";
 
-return <p>{formattedDate}</p>
+return <p>{formattedDate}</p>;
 ```
 
 ### 4. Icon Import Rules
@@ -645,13 +659,13 @@ return <p>{formattedDate}</p>
 **Forbidden:**
 
 ```typescript
-import { Plus } from 'lucide-react'
+import { Plus } from "lucide-react";
 ```
 
 **Correct:**
 
 ```typescript
-import { PlusIcon } from 'lucide-react'
+import { PlusIcon } from "lucide-react";
 ```
 
 Always use the `Icon` suffix for lucide imports.
@@ -687,33 +701,14 @@ className={clsx(
 <p className="font-bold">Rp 50.000</p>
 ```
 
-**Ant Design important mark:**
+**Tailwind v4 important modifier:**
 
 ```tsx
 // ✅ Correct: Important mark at the end
-<Text className="text-left!">...</Text>
+<p className="text-left!">...</p>
 
 // ❌ Wrong: Important mark at start
-<Text className="!text-left">...</Text>
-```
-
-### 6. Ant Design Button Component
-
-**Forbidden:**
-
-```tsx
-// ❌ Never use icon prop
-<Button icon={<PlusIcon />}>Add Item</Button>
-```
-
-**Correct:**
-
-```tsx
-// ✅ Pass icon as child
-<Button>
-  <PlusIcon />
-  <span>Add Item</span>
-</Button>
+<p className="!text-left">...</p>
 ```
 
 ---
@@ -785,6 +780,5 @@ className={clsx(
 - [ ] Icon imports use Icon suffix (`PlusIcon` not `Plus`)
 - [ ] `clsx` used for conditional className
 - [ ] No mixing `gap-*` with `space-y-*`/`space-x-*`
-- [ ] Primary data uses default black (no `text-gray-900`)
-- [ ] Ant Design important mark at end (`text-left!` not `!text-left`)
-- [ ] Ant Design Button icons passed as children (not icon prop)
+- [ ] Primary data uses default foreground color (no `text-gray-900`)
+- [ ] Tailwind v4 important mark at end (`text-left!` not `!text-left`)

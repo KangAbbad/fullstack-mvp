@@ -305,4 +305,3 @@ If issues persist:
 1. Check the [Bruno documentation](https://docs.usebruno.com/)
 2. Review the flow's `flow.md` for expected behavior
 3. Compare with working flows in the same collection
-4. Check the main project knowledge base: `docs/knowledge-base/09-bruno-scoped-flows.md`

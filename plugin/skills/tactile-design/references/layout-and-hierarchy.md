@@ -25,15 +25,13 @@ For type, one weight everywhere. Rank text with **a size step plus an ink step**
 
 Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (default sand doesn't), tune it or use ink-11 for that text. See [tokens.md](tokens.md) §1.
 
-| Size           | Use                                                         |
-| -------------- | ----------------------------------------------------------- |
-| 32/40, −0.02em | display title, one hero stat                                |
-| 24/32          | display figures                                             |
-| 20/28          | section titles and in-column page titles                    |
-| 16/24          | card, step, dialog and alert titles ("a step up" from body) |
-| 13/20          | body, descriptions, controls, the top-strip page title      |
-| 12/16–20       | badges, footnotes, meta                                     |
-| 11             | counts, the button key chip; rare                           |
+| Size           | Use                                                                         |
+| -------------- | --------------------------------------------------------------------------- |
+| 32/40, −0.02em | display title, one hero stat                                                |
+| 24/32          | display figures                                                             |
+| 20/28          | section titles and in-column page titles                                    |
+| 16/24          | card, step, dialog and alert titles ("a step up" from body)                 |
+| 14/20          | body, descriptions, controls, meta, footnotes, badges, top-strip page title |
 
 **Mixed-ink lines** lead the eye to what changes:
 
@@ -55,7 +53,7 @@ Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (d
 
 | Page type                                   | Column                                          | Why                                                                              |
 | ------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
-| Read top to bottom (home, overview, guides) | 800px, centred                                  | a comfortable line for 13px text and a single scan path                          |
+| Read top to bottom (home, overview, guides) | 800px, centred                                  | a comfortable line for 14px text and a single scan path                          |
 | Data (tables, charts, usage, plans)         | 1200px                                          | tables and charts need width                                                     |
 | Form, flow, sign-in                         | 440px (a sign-in card: 464px with 32px padding) | one field per line, eyes don't travel                                            |
 | Rail                                        | 292px                                           | widest nav label + 16px icon + 6px gap + row and rail padding, rounded up to 4px |
@@ -67,7 +65,7 @@ Text a user must read to act passes 4.5:1. Where your ink-9 or ink-10 doesn't (d
 
 ## 3. Rhythm
 
-The default section, summarised: **20px titles over 13px lines, 24px apart, in 32px of room.**
+The default section, summarised: **20px titles over 14px lines, 24px apart, in 32px of room.**
 
 | Gap                                   | Value                                                                    |
 | ------------------------------------- | ------------------------------------------------------------------------ |
@@ -104,7 +102,7 @@ The default section, summarised: **20px titles over 13px lines, 24px apart, in 3
 
 | Element                       | Goes                                                                                                                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page title                    | 13/20 ink-12, centred in the top strip, absolutely positioned so it doesn't move with the switcher. A 20/28 title is only for an in-column page or section heading. |
+| Page title                    | 14/20 ink-12, centred in the top strip, absolutely positioned so it doesn't move with the switcher. A 20/28 title is only for an in-column page or section heading. |
 | Breadcrumbs                   | top strip, left. They replace back buttons. Parent crumbs ink-10, small ink-8 chevrons.                                                                             |
 | Page-level actions            | top strip, right                                                                                                                                                    |
 | Section actions               | right of the section title, vertically centred on title + description together (`flex items-center justify-between gap-4`)                                          |
@@ -152,7 +150,7 @@ Design for the shortest and longest real values, not the sample.
 
 | Case                                         | Rule                                                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Free text in cells (names, emails, URLs)     | one line; hug up to 32ch (about 240px at 13px), then end-truncate with "…"; full value in a tooltip and still selectable |
+| Free text in cells (names, emails, URLs)     | one line; hug up to 32ch (about 260px at 14px), then end-truncate with "…"; full value in a tooltip and still selectable |
 | Names in the rail, breadcrumbs, modal titles | the same rule at the container's width                                                                                   |
 | Descriptions in cards                        | clamp to 2 lines                                                                                                         |
 | Badges                                       | at most 24ch                                                                                                             |
@@ -165,7 +163,7 @@ Preview each component with the shortest and longest real values before shipping
 
 ## 8. Figures and meters
 
-- **Figure:** 24/32 ink-12 number, with a 13/20 ink-10 label directly under it (no gap). The range goes in brackets after the label: "Runs (24h)". Two figures side by side sit 32px apart.
+- **Figure:** 24/32 ink-12 number, with a 14/20 ink-10 label directly under it (no gap). The range goes in brackets after the label: "Runs (24h)". Two figures side by side sit 32px apart.
 - While loading, the number shows a pulsing ink-10 dash; the label stays put.
 - **Meter:** label (ink-11) and amount (ink-12 with an ink-10 "/ total") on one line, then a 10px bar 12px under it. Every bar is 10px. An amount of 0 shows no fill; anything above 0 shows at least a 2% sliver. A bar takes its identity hue. It turns red at 10% remaining or below (or the product's own threshold), and only for quantities that run down, never for progress.
 - **Chart type:** bars for counts per period and for status or health; a line for continuous measures where the trend is the question (latency, a balance over time).
@@ -184,7 +182,7 @@ Preview each component with the shortest and longest real values before shipping
 
 ## 10. Badges beside titles
 
-8px from the title. A 20px pill normally; beside a 20px title it goes one size up (24px, 13px text). A badge used as a heading uses 14px. Full spec in [buttons-and-controls.md](buttons-and-controls.md).
+8px from the title. A 22px pill normally (14px text); beside a 20px title it goes one size up (24px, 14px text). Full spec in [buttons-and-controls.md](buttons-and-controls.md).
 
 ## 11. Empty, loading and error states
 

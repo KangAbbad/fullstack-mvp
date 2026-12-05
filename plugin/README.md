@@ -1,6 +1,6 @@
 # fullstack-mvp-kit
 
-Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp](https://github.com/KangAbbad/fullstack-mvp) and fullstack web MVPs. This plugin lives in [`plugin/`](https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin) inside the `fullstack-mvp` monorepo.
+Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI system, and deterministic `PreToolUse` safety hooks for [fullstack-mvp](https://github.com/KangAbbad/fullstack-mvp) and fullstack web MVPs. This plugin lives in [`plugin/`](https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin) inside the `fullstack-mvp` monorepo and targets Antigravity exclusively (`~/.gemini/config/plugins/fullstack-mvp-kit`).
 
 ## Install
 
@@ -8,10 +8,13 @@ Antigravity Plugin bundling the engineering rules, workflow skills, tactile UI s
 agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
 ```
 
-Or from a local clone of [`fullstack-mvp`](https://github.com/KangAbbad/fullstack-mvp):
+Or install via the `fullstack-mvp` CLI or from a local clone of [`fullstack-mvp`](https://github.com/KangAbbad/fullstack-mvp):
 
 ```bash
-# Install from ./plugin
+# Install Antigravity plugin via the CLI
+bunx github:KangAbbad/fullstack-mvp install-plugin --target antigravity
+
+# Or install directly from ./plugin
 agy plugin install ./plugin
 
 # Or symlink ./plugin for live local development
@@ -27,13 +30,13 @@ Because this plugin is distributed through GitHub rather than the Antigravity Ma
 
 ```bash
 # Check installed vs latest GitHub version
-bunx github:KangAbbad/fullstack-mvp update-plugin --check
+bunx github:KangAbbad/fullstack-mvp update-plugin --check --target antigravity
 
 # Update fullstack-mvp-kit from GitHub main
-bunx github:KangAbbad/fullstack-mvp update-plugin
+bunx github:KangAbbad/fullstack-mvp update-plugin --target antigravity
 
 # Update both fullstack-mvp-kit and companion antislop
-bunx github:KangAbbad/fullstack-mvp update-plugin --all
+bunx github:KangAbbad/fullstack-mvp update-plugin --all --target antigravity
 ```
 
 Or run `agy` directly if you prefer not to use the CLI wrapper:
@@ -45,7 +48,7 @@ agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/
 To pin a specific release tag instead of tracking `main`:
 
 ```bash
-bunx github:KangAbbad/fullstack-mvp update-plugin --ref v0.1.10-beta.2
+bunx github:KangAbbad/fullstack-mvp update-plugin --target antigravity --ref v0.1.10-beta.2
 # or:
 agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/v0.1.10-beta.2/plugin
 ```
@@ -55,19 +58,25 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
 ## What Is Included
 
 ### Always-On Rules (`rules/AGENTS.md`)
+
 - Engineering workflow & delivery discipline (discuss-before-edit, staging/PR governance, Conventional Commits, `release-please` SemVer, mandatory quality gate)
 - Natural writing style & product-facing copy hygiene
 - Reactive, non-blocking delegation for subagents and swarms
 
 ### Hooks (`hooks.json`)
-- **Safety guard (`PreToolUse`, `hooks/safety-guard.mjs`):** Blocks forbidden shell commands deterministically before `run_command` executes:
+
+- **Safety guard (`PreToolUse`, `hooks/safety-guard.mjs`):** Blocks forbidden shell commands deterministically before `run_command` executes (with quote-aware segment scanning and `git -C` support):
   - Bulk `git add -A`, `git add --all`, and bare `git add .` (allows explicit paths and `git add -u`)
   - `git commit --no-verify` / `-n`
-  - Direct `git push` to `main` when a `staging` branch exists
+  - Direct `git push` to `main` (or implicit `git push` / `HEAD` push while checked out on `main`) when a `staging` branch exists
+  - `gh pr create` targeting `main` from branches other than `staging` or `release-please--*`
+  - `gh pr merge ... --delete-branch` on `staging` (targeting `main` or merging `staging` into `main`)
+  - `gh auth switch` (use per-process `GH_TOKEN` instead)
   - Unprofiled mutating `wrangler` commands (allows `--profile <name>` and `--dry-run`)
 - **Update notifier (`SessionStart`, `hooks/check-update.mjs`):** Checks `plugin.json` on `main` at most once every 24 hours (1.5s timeout, silent offline failure) and prints a one-time reminder when a newer version is published.
 
 ### Bundled Skills (`skills/`)
+
 - **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`
 - **Design & Code Craft:** `tactile-design` (MIT, `kosta4a/tactile-design`), `code-standard`
 - **Contextual Domain Standards (on-demand):** `backend-data-standards`, `rest-api-design`, `sql-migrations`, `ui-ux-standards`
