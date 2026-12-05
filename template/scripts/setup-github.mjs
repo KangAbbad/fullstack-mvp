@@ -15,6 +15,8 @@ import { dirname, join, resolve } from 'node:path'
 import readline from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
+import { formatResponsivePrompt } from './setup-infra.mjs'
+
 export const FULL_ACCESS_SCOPES = [
   'repo',
   'workflow',
@@ -364,7 +366,7 @@ export function buildNoDeleteRulesetPayload({
 export function buildBranchProtectionRulesetPayload({
   name = DEFAULT_RULESET_NAME,
   branches = ['main', 'staging'],
-  requiredApprovals = 1,
+  requiredApprovals = 0,
   ciCheckContexts = [],
 } = {}) {
   const rules = [
@@ -506,29 +508,46 @@ export function resolveLocalGitIdentityDefaults({
   return { defaultName, defaultEmail, shouldPromptDefault }
 }
 
+function askResponsive(rl, question, suffix, plainSuffix) {
+  const { header, prompt } = formatResponsivePrompt(
+    question,
+    suffix,
+    process.stdout.columns || 80,
+    { plainSuffix },
+  )
+  if (header) process.stdout.write(header)
+  return new Promise((resolveAnswer) => rl.question(prompt, resolveAnswer))
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question}${suffix}: `, (answer) => {
-      resolveAnswer(answer.trim() || defaultValue)
-    })
-  })
+  const plainSuffix = defaultValue ? ` (${defaultValue})` : ''
+  return askResponsive(rl, question, suffix, plainSuffix).then(
+    (answer) => answer.trim() || defaultValue,
+  )
 }
 
 function promptConfirm(rl, question, defaultYes = true) {
   const hint = defaultYes ? 'Y/n' : 'y/N'
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+  return askResponsive(rl, question, ` ${C.dim}(${hint})${C.reset}`, ` (${hint})`).then(
+    (answer) => {
       const normalized = answer.trim().toLowerCase()
-      if (!normalized) return resolveAnswer(defaultYes)
-      resolveAnswer(normalized === 'y' || normalized === 'yes')
-    })
-  })
+      if (!normalized) return defaultYes
+      return normalized === 'y' || normalized === 'yes'
+    },
+  )
 }
 
+// Per-process GitHub token for the chosen account. Never mutates ~/.config/gh/hosts.yml
+// (never switches the global gh account), so parallel workspaces cannot race on the active gh account.
+let selectedGhToken = ''
+
 function runCmd(cmd, args, { cwd = process.cwd(), inherit = false, input } = {}) {
+  const env = { ...process.env }
+  if (cmd === 'gh' && selectedGhToken) env.GH_TOKEN = selectedGhToken
   return spawnSync(cmd, args, {
     cwd,
+    env,
     input,
     encoding: 'utf8',
     stdio: inherit ? 'inherit' : 'pipe',
@@ -614,7 +633,10 @@ function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, paylo
   return { status, message: '' }
 }
 
-function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
+function applyBranchProtectionRuleset(
+  rootDir,
+  { owner, repo, ciCheckContexts = [], requiredApprovals = 0 },
+) {
   const listRes = runCmd(
     'gh',
     [
@@ -663,9 +685,53 @@ function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = 
     owner,
     repo,
     existingRulesets,
-    payload: buildBranchProtectionRulesetPayload({ ciCheckContexts }),
+    payload: buildBranchProtectionRulesetPayload({ ciCheckContexts, requiredApprovals }),
     detail: ciDetail,
   })
+}
+
+/**
+ * Ensure local `main` and `staging` branches exist and are pushed to `origin`, so the first
+ * `staging -> main` release PR works immediately. Never force-pushes or rewrites existing refs.
+ * `run` is injectable for tests.
+ */
+export function ensureInitialBranches(rootDir, run = runCmd, log = console.log) {
+  const result = { created: [], pushed: [], skipped: false }
+  const hasCommit = run('git', ['rev-parse', '--verify', 'HEAD'], { cwd: rootDir }).status === 0
+  if (!hasCommit) {
+    log(
+      `${C.yellow}No commits yet:${C.reset} commit once, then re-run \`setup:github\` to create and push \`main\` + \`staging\`.`,
+    )
+    result.skipped = true
+    return result
+  }
+  for (const branch of ['main', 'staging']) {
+    const exists =
+      run('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: rootDir })
+        .status === 0
+    if (!exists) {
+      const res = run('git', ['branch', branch, 'HEAD'], { cwd: rootDir })
+      if (res.status === 0) {
+        result.created.push(branch)
+        log(`${C.green}Created local branch:${C.reset} ${branch}`)
+      } else {
+        log(`${C.yellow}Could not create ${branch}:${C.reset} ${(res.stderr || '').trim()}`)
+        continue
+      }
+    }
+    const remoteHas = run('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
+      cwd: rootDir,
+    })
+    if (remoteHas.status === 0) continue
+    const push = run('git', ['push', '-u', 'origin', `${branch}:${branch}`], { cwd: rootDir })
+    if (push.status === 0) {
+      result.pushed.push(branch)
+      log(`${C.green}Pushed branch to origin:${C.reset} ${branch}`)
+    } else {
+      log(`${C.yellow}Could not push ${branch}:${C.reset} ${(push.stderr || '').trim()}`)
+    }
+  }
+  return result
 }
 
 function getGhStatusOutput() {
@@ -727,6 +793,7 @@ async function runInteractiveSetup(rootDir) {
     // Step B: Account selection / login & full-access scopes
     let accounts = parseGhAuthStatus(getGhStatusOutput())
     let activeAccount = null
+    let chosenUsername = ''
 
     if (accounts.length > 0) {
       console.log(`${C.bold}Existing GitHub CLI accounts:${C.reset}`)
@@ -742,15 +809,24 @@ async function runInteractiveSetup(rootDir) {
 
       if (choice >= 1 && choice <= accounts.length) {
         const chosen = accounts[choice - 1]
+        chosenUsername = chosen.username
         if (!chosen.active) {
-          const sw = withCanonicalTty(rl, () =>
-            runCmd('gh', ['auth', 'switch', '--user', chosen.username], {
-              inherit: true,
-            }),
-          )
-          if (sw.status !== 0) {
-            throw new Error(`Failed to switch gh account to ${chosen.username}.`)
+          const tokenRes = runCmd('gh', [
+            'auth',
+            'token',
+            '--hostname',
+            'github.com',
+            '--user',
+            chosen.username,
+          ])
+          const token = (tokenRes.stdout || '').trim()
+          if (tokenRes.status !== 0 || !token) {
+            throw new Error(`Failed to read gh token for ${chosen.username}.`)
           }
+          selectedGhToken = token
+          console.log(
+            `${C.green}Using gh account ${chosen.username} for this run (global gh state untouched).${C.reset}`,
+          )
         }
       } else {
         const loginRes = withCanonicalTty(rl, () =>
@@ -799,7 +875,9 @@ async function runInteractiveSetup(rootDir) {
     }
 
     accounts = parseGhAuthStatus(getGhStatusOutput())
-    activeAccount = accounts.find((a) => a.active)
+    activeAccount =
+      (chosenUsername && accounts.find((a) => a.username === chosenUsername)) ||
+      accounts.find((a) => a.active)
     if (!activeAccount) {
       throw new Error('Could not determine active GitHub account after login.')
     }
@@ -811,7 +889,11 @@ async function runInteractiveSetup(rootDir) {
         `\nActive account "${activeAccount.username}" is missing full-access scopes (${missingScopes.join(', ')}). Refresh now?`,
         true,
       )
-      if (doRefresh) {
+      if (doRefresh && selectedGhToken) {
+        console.log(
+          `${C.yellow}Run \`gh auth refresh -h github.com -s ${FULL_ACCESS_SCOPES.join(',')}\` after making ${activeAccount.username} the active gh account; skipped to keep global gh state untouched.${C.reset}`,
+        )
+      } else if (doRefresh) {
         withCanonicalTty(rl, () =>
           runCmd(
             'gh',
@@ -936,7 +1018,7 @@ async function runInteractiveSetup(rootDir) {
         const action = await promptText(
           rl,
           '\nNo `origin` remote found. [1 = Create new GitHub repo, 2 = Connect existing repo, 3 = Skip]',
-          '3',
+          '1',
         )
         if (action === '1') {
           const defaultRepoName = rootDir.split('/').pop() || 'my-app'
@@ -1034,6 +1116,7 @@ async function runInteractiveSetup(rootDir) {
 
       const finalOrigin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
       if (finalOrigin) {
+        ensureInitialBranches(rootDir)
         const cleanupRes = applyRepositoryBranchCleanupSettings(rootDir, {
           owner: finalOrigin.owner,
           repo: finalOrigin.repo,
@@ -1049,10 +1132,22 @@ async function runInteractiveSetup(rootDir) {
         )
         if (protectBranches) {
           const ciCheckContexts = readCiCheckContexts(rootDir)
+          const needsTeamReview = await promptConfirm(
+            rl,
+            'Require >= 1 approving review per PR (team collaboration)? Solo maintainers should keep No.',
+            false,
+          )
+          const requiredApprovals = needsTeamReview
+            ? Math.max(
+                1,
+                Number.parseInt(await promptText(rl, 'Required approving reviews', '1'), 10) || 1,
+              )
+            : 0
           const res = applyBranchProtectionRuleset(rootDir, {
             owner: finalOrigin.owner,
             repo: finalOrigin.repo,
             ciCheckContexts,
+            requiredApprovals,
           })
           if (res.status === 'error') {
             console.log(`${C.yellow}Ruleset warning:${C.reset} ${res.message}`)
