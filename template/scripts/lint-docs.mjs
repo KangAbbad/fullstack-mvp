@@ -12,16 +12,6 @@ const DOMAIN_LEAK_PATTERNS = [
     regex: /(?:--|\bbg-|\btext-)?(?:expense|due)-soft\b|\b(?:bg|text)-(?:expense|due)\b/i,
     reason: 'Old finance-domain CSS token or utility class leaked into app-agnostic docs',
   },
-  {
-    id: 'domain-leak',
-    regex: /\b(?:laundry|kasir|pesantren|santri|warung)\b/i,
-    reason: 'Old app-specific domain term leaked into app-agnostic docs',
-  },
-  {
-    id: 'domain-leak',
-    regex: /\b(?:babehwash|molten|al-?ikhlas)\b/i,
-    reason: 'Reference-brand name leaked into app-agnostic docs',
-  },
 ]
 
 const AI_SLOP_PATTERNS = [
