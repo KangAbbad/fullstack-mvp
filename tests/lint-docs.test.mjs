@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
-import { lintDocs, lintFileContent } from '../scripts/lint-docs.mjs'
+import { collectMarkdownFiles, lintDocs, lintFileContent } from '../scripts/lint-docs.mjs'
+import { collectMarkdownFiles as collectTemplateMarkdownFiles } from '../template/scripts/lint-docs.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const SCRIPT_PATH = join(ROOT, 'scripts', 'lint-docs.mjs')
@@ -195,6 +196,45 @@ describe('scripts/lint-docs.mjs', () => {
       'handoff-overview:docs/handoff/20261205-empty/00-overview.md',
       'handoff-overview:docs/handoff/20261205-missing-audit/00-overview.md',
     ])
+  })
+
+  it('collects all expanded markdown scan targets in root and template lint-docs', () => {
+    const rootDir = makeTempDir('lint-docs-targets-root-')
+    const expectedRootFiles = [
+      'README.md',
+      'docs/guide.md',
+      'template/README.md',
+      'template/docs/arch.md',
+      'template/.agents/rules/project-context.md',
+      'plugin/README.md',
+      'plugin/rules/rule.md',
+      'plugin/skills/my-skill/SKILL.md',
+    ]
+    for (const rel of expectedRootFiles) {
+      const full = join(rootDir, rel)
+      mkdirSync(join(full, '..'), { recursive: true })
+      writeFileSync(full, '# Doc\n')
+    }
+    const collectedRoot = collectMarkdownFiles(rootDir).map((p) =>
+      p.slice(rootDir.length + 1).replaceAll('\\', '/'),
+    )
+    assert.deepEqual(collectedRoot, [...expectedRootFiles].sort())
+
+    const templateDir = makeTempDir('lint-docs-targets-template-')
+    const expectedTemplateFiles = [
+      'README.md',
+      'docs/arch.md',
+      '.agents/rules/project-context.md',
+    ]
+    for (const rel of expectedTemplateFiles) {
+      const full = join(templateDir, rel)
+      mkdirSync(join(full, '..'), { recursive: true })
+      writeFileSync(full, '# Doc\n')
+    }
+    const collectedTemplate = collectTemplateMarkdownFiles(templateDir).map((p) =>
+      p.slice(templateDir.length + 1).replaceAll('\\', '/'),
+    )
+    assert.deepEqual(collectedTemplate, [...expectedTemplateFiles].sort())
   })
 
   it('passes when template/scripts/lint-docs.mjs is executed standalone', () => {
