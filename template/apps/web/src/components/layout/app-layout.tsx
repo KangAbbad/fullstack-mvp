@@ -6,9 +6,9 @@ import { SessionWatch } from '@/components/auth/session-watch'
 import { AppShell } from '@/components/layout/app-shell'
 import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton'
 import { activeRole, routeAccess } from '@/lib/access'
-import { isLogoutInProgress, restoreSession } from '@/lib/auth-client'
+import { isLogoutInProgress, restoreSession, signOut } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions } from '@/lib/me'
-import { clearClientSession, currentInternalPath } from '@/lib/session'
+import { currentInternalPath } from '@/lib/session'
 import { useOptionalAppProfile } from '@/lib/use-app-profile'
 import { profileStore } from '@/stores/profile'
 
@@ -55,7 +55,8 @@ export function AppLayout() {
         } catch (error) {
           if (cancelled || isLogoutInProgress()) return
           if (!(error instanceof SessionExpiredError)) return
-          clearClientSession()
+          await signOut()
+          if (cancelled) return
           await navigate({
             to: '/login',
             search: {

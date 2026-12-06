@@ -38,6 +38,7 @@ export const Route = createFileRoute('/login')({
     return next
   },
   beforeLoad: async ({ search }) => {
+    if (search.reason === 'session-expired') return
     const restored = await restoreSession()
     if (restored.session && !restored.expired) {
       throw redirect({
@@ -45,7 +46,7 @@ export const Route = createFileRoute('/login')({
         replace: true,
       })
     }
-    if (restored.expired && search.reason !== 'session-expired') {
+    if (restored.expired) {
       const searchNext: { redirect?: string; reason: 'session-expired' } = {
         reason: 'session-expired',
       }
