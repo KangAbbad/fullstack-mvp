@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.23-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.22-beta.2...v0.1.23-beta.2) (2026-12-06)
+
+
+### Features
+
+* auth proxy 503 fallback, Antigravity-only plugin, and explicit tenant onboarding ([#201](https://github.com/KangAbbad/fullstack-mvp/issues/201)) ([dd3d24c](https://github.com/KangAbbad/fullstack-mvp/commit/dd3d24c9ad8c2e232d7c5db37e50e27b942b3d89)), closes [#200](https://github.com/KangAbbad/fullstack-mvp/issues/200)
+* move Auth BFF to apps/api with thin Cookie/Set-Cookie proxy in apps/web ([#194](https://github.com/KangAbbad/fullstack-mvp/issues/194)) ([4960b3a](https://github.com/KangAbbad/fullstack-mvp/commit/4960b3a16f573f70fecacb08c3db25ae785b6fd8)), closes [#193](https://github.com/KangAbbad/fullstack-mvp/issues/193) [#183](https://github.com/KangAbbad/fullstack-mvp/issues/183)
+
+
+### Bug Fixes
+
+* **web:** clear HttpOnly session on SessionExpiredError and prevent login redirect loop (Refs [#203](https://github.com/KangAbbad/fullstack-mvp/issues/203)) ([#204](https://github.com/KangAbbad/fullstack-mvp/issues/204)) ([5d4b601](https://github.com/KangAbbad/fullstack-mvp/commit/5d4b6017bf310ff776ea2bac9f61515f314447d0))
+
 ## [0.1.22-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.21-beta.2...v0.1.22-beta.2) (2026-12-05)
 
 
