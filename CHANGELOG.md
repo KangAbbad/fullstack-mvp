@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.25-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.24-beta.2...v0.1.25-beta.2) (2026-12-06)
+
+
+### Features
+
+* **evals:** add deterministic skill compliance eval suite (Refs [#230](https://github.com/KangAbbad/fullstack-mvp/issues/230)) ([#231](https://github.com/KangAbbad/fullstack-mvp/issues/231)) ([15e4de3](https://github.com/KangAbbad/fullstack-mvp/commit/15e4de3aaadf300865d965ccb2ca217b1d8cf75b))
+
 ## [0.1.24-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.23-beta.2...v0.1.24-beta.2) (2026-12-06)
 
 
