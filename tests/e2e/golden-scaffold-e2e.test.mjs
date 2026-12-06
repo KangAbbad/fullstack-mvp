@@ -48,7 +48,7 @@ describe('golden-path scaffold E2E verification', () => {
     { timeout: 180_000 },
     () => {
       tempRoot = mkdtempSync(join(tmpdir(), 'fms-golden-'))
-      const targetDir = join(tempRoot, 'golden-saas')
+      const targetDir = join(tempRoot, 'demo-laundry')
 
       runCommand(
         process.execPath,

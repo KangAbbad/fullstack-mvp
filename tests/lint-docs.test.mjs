@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { collectMarkdownFiles, lintDocs, lintFileContent } from '../scripts/lint-docs.mjs'
-import { collectMarkdownFiles as collectTemplateMarkdownFiles } from '../template/scripts/lint-docs.mjs'
+import {
+  collectMarkdownFiles as collectTemplateMarkdownFiles,
+  lintFileContent as lintTemplateFileContent,
+} from '../template/scripts/lint-docs.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const SCRIPT_PATH = join(ROOT, 'scripts', 'lint-docs.mjs')
@@ -244,6 +247,26 @@ describe('scripts/lint-docs.mjs', () => {
     })
     assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`)
     assert.match(res.stdout, /lint:docs passed/)
+  })
+
+  it('allows downstream domain terms in template/scripts/lint-docs.mjs while guarding --expense-soft and AI slop', () => {
+    const dir = makeTempDir('lint-docs-downstream-')
+    const filePath = join(dir, 'README.md')
+    const domainProse = '# Babehwash Laundry\nAplikasi kasir laundry dan warung.\n'
+
+    assert.deepEqual(lintTemplateFileContent(filePath, domainProse, { rootDir: dir }), [])
+    assert.ok(
+      lintFileContent(filePath, domainProse, { rootDir: dir }).some(
+        (issue) => issue.rule === 'domain-leak',
+      ),
+    )
+
+    const badDownstream = 'Use --expense-soft because it is not just fast, but also great.\n'
+    const downstreamIssues = lintTemplateFileContent(filePath, badDownstream, { rootDir: dir })
+    assert.deepEqual(
+      downstreamIssues.map((i) => i.rule),
+      ['domain-leak', 'ai-slop'],
+    )
   })
 
   it('passes when executed against the current repository', () => {
