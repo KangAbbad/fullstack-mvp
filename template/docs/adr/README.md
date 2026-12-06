@@ -33,3 +33,4 @@ Keputusan lokal yang mudah diubah (penamaan helper internal, refactor UI kompone
 | [0007](./0007-domain-neutral-schema-and-bilingual-i18n.md)  | Skema Baseline Netral Domain dan Lokalisasi Dwi-Bahasa (`id`/`en`)            | Accepted                                                  | 2026-12-05 |
 | [0008](./0008-api-worker-auth-bff.md)                       | Auth BFF Dimiliki `apps/api` dengan Two-Way Cookie Forwarding                 | Accepted                                                  | 2026-12-05 |
 | [0009](./0009-explicit-owner-member-tenant-onboarding.md)   | Onboarding Tenant Eksplisit Owner dan Member tanpa Auto-Provision             | Accepted                                                  | 2026-12-05 |
+| [0010](./0010-cicd-supply-chain-environments-and-rollback.md) | Keamanan Supply-Chain CI/CD, GitHub Environments, dan Rollback Otomatis       | Accepted                                                  | 2026-12-06 |
