@@ -23,6 +23,7 @@ jobs:
     name: Branch Policy
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Enforce PR target branch policy for main
         env:
@@ -36,16 +37,17 @@ jobs:
   changes:
     name: Detect Changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       plugin: ${{ steps.filter.outputs.plugin }}
       starter: ${{ steps.filter.outputs.starter }}
       docs: ${{ steps.filter.outputs.docs }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Check changed paths
-        uses: dorny/paths-filter@v4
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -56,6 +58,8 @@ jobs:
               - 'template/**'
               - 'tests/**'
               - 'package.json'
+              - '.github/actions/**'
+              - '.github/workflows/**'
             docs:
               - 'README.md'
               - 'docs/**'
@@ -75,12 +79,13 @@ jobs:
       github.ref == 'refs/heads/main' ||
       github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -97,12 +102,13 @@ jobs:
       github.ref == 'refs/heads/main' ||
       github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -117,12 +123,13 @@ jobs:
       github.ref == 'refs/heads/main' ||
       github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -137,23 +144,17 @@ jobs:
       github.ref == 'refs/heads/main' ||
       github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
         with:
-          bun-version: 1.4.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
-      - name: Install template dependencies
-        working-directory: template
-        run: bun install
+          working-directory: template
+          node-version-file: ''
+          node-version: '24'
 
       - name: Run template quality gate
         working-directory: template

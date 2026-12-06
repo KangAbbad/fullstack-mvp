@@ -120,7 +120,7 @@ For offline Docker development, run `supabase start && bun run db:migrate && bun
 - **API Hardening & Patterns:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health/ready` DB readiness check, transactional `Mailer` (Resend + console fallback), and Cloudflare Cron `scheduled()` entry point
 - **Cloudflare R2 Storage + Lossy WebP Compression:** Client-side and server-side WebP compression (2 MB limit, 3 files per record)
 - **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, global `errorComponent` + Legend State `Toaster`, centralized locale/timezone config, and layout-matched skeletons
-- **Built-In Governance & QA:** Lightweight ADR system (`docs/adr/`), CI/CD staging auto-deploy + DB migration guard, and Playwright smoke E2E suite (`test:e2e`)
+- **Hardened CI/CD & QA:** Lightweight ADR system (`docs/adr/`), SHA-pinned GitHub Actions with Dependabot, parallel CI with JUnit artifacts, SCA/SAST security scanning (`security.yml`), GitHub Environments (`staging`/`production`) with post-deploy health checks and Wrangler rollback, DB migration guard, and Playwright E2E (`e2e.yml` / `test:e2e`)
 
 ## Architecture
 

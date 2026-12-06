@@ -3,8 +3,8 @@
  * Self-service interactive GitHub SSH & full-access `gh auth` setup CLI.
  *
  * Run directly in your own terminal so credentials & SSH keys stay local:
- *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset
- *   - `setup:github protect` : apply/update best-practice GitHub Ruleset on `main` & `staging`
+ *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset & environments
+ *   - `setup:github protect` : apply/update best-practice GitHub Ruleset & Environments on `main` & `staging`
  *   - `setup:github check`   : read-only readiness check (never prints tokens or private keys)
  */
 
@@ -29,6 +29,10 @@ export const FULL_ACCESS_SCOPES = [
 
 export const DEFAULT_RULESET_NAME = 'Protect main & staging'
 export const DEFAULT_NO_DELETE_RULESET_NAME = 'Prevent deletion of main & staging'
+export const DEFAULT_ENVIRONMENTS = [
+  { name: 'staging', branch: 'staging' },
+  { name: 'production', branch: 'main' },
+]
 
 const C = {
   reset: '\x1b[0m',
@@ -298,34 +302,79 @@ export function inspectGithubSetupState({ ghStatusOutput, remoteUrl }) {
 }
 
 /**
- * Extract job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ * Extract unconditional job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ * Jobs with a job-level `if:` condition (e.g. PR-only `Branch Policy`) are skipped so
+ * rulesets only require checks that run on every PR/push.
  */
 export function detectCiCheckContexts(workflowYaml) {
   if (!workflowYaml) return []
   const contexts = []
   const seen = new Set()
   let inJobs = false
+  let jobIndent = null
+  let propIndent = null
+  let currentJob = null
+
+  const flushJob = () => {
+    if (!currentJob || currentJob.hasIf || !currentJob.name) return
+    if (!seen.has(currentJob.name)) {
+      seen.add(currentJob.name)
+      contexts.push(currentJob.name)
+    }
+  }
 
   for (const rawLine of workflowYaml.split(/\r?\n/)) {
-    if (/^jobs\s*:\s*$/.test(rawLine)) {
+    if (/^jobs\s*:\s*(?:#.*)?$/.test(rawLine)) {
       inJobs = true
-      continue
-    }
-    if (inJobs && /^\S/.test(rawLine) && !rawLine.trim().startsWith('#')) {
-      inJobs = false
+      jobIndent = null
+      propIndent = null
+      currentJob = null
       continue
     }
     if (!inJobs) continue
 
-    const jobNameMatch = rawLine.match(/^ {4}name:\s*(.+)$/)
-    if (!jobNameMatch) continue
-    const cleaned = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
-    if (cleaned && !seen.has(cleaned)) {
-      seen.add(cleaned)
-      contexts.push(cleaned)
+    const trimmed = rawLine.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+
+    if (/^\S/.test(rawLine)) {
+      flushJob()
+      currentJob = null
+      inJobs = false
+      continue
+    }
+
+    const indent = rawLine.match(/^ */)[0].length
+    if (jobIndent === null) {
+      jobIndent = indent
+    }
+
+    if (indent === jobIndent) {
+      flushJob()
+      currentJob = /^[A-Za-z0-9_.-]+\s*:/.test(trimmed) ? { name: '', hasIf: false } : null
+      propIndent = null
+      continue
+    }
+
+    if (!currentJob) continue
+
+    if (propIndent === null && indent > jobIndent) {
+      propIndent = indent
+    }
+
+    if (indent !== propIndent) continue
+
+    if (/^if\s*:/.test(trimmed)) {
+      currentJob.hasIf = true
+      continue
+    }
+
+    const jobNameMatch = trimmed.match(/^name\s*:\s*(.+)$/)
+    if (jobNameMatch) {
+      currentJob.name = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
     }
   }
 
+  flushJob()
   return contexts
 }
 
@@ -422,6 +471,40 @@ export function buildBranchProtectionRulesetPayload({
 export function classifyRulesetApiError(errorOutput) {
   if (
     /upgrade to github pro|403|not available on your plan|make this repository public/i.test(
+      errorOutput || '',
+    )
+  ) {
+    return 'plan_restricted'
+  }
+  return 'api_error'
+}
+
+/**
+ * Build GitHub Environment and deployment branch-policy payloads for `staging` and `production`.
+ */
+export function buildEnvironmentPayloads(environments = DEFAULT_ENVIRONMENTS) {
+  return environments.map(({ name, branch }) => ({
+    name,
+    branch,
+    environmentPayload: {
+      deployment_branch_policy: {
+        protected_branches: false,
+        custom_branch_policies: true,
+      },
+    },
+    branchPolicyPayload: {
+      name: branch,
+      type: 'branch',
+    },
+  }))
+}
+
+/**
+ * Classify GitHub Environment API errors into plan restrictions (403/422) vs hard API errors.
+ */
+export function classifyEnvironmentApiError(errorOutput) {
+  if (
+    /upgrade to github pro|not available on your plan|make this repository public|HTTP 403|HTTP 422|\b403\b|\b422\b/i.test(
       errorOutput || '',
     )
   ) {
@@ -554,6 +637,26 @@ function runCmd(cmd, args, { cwd = process.cwd(), inherit = false, input } = {})
   })
 }
 
+function ghApiRequest(rootDir, { method = 'GET', endpoint, payload, run = runCmd }) {
+  const args = ['api']
+  if (method && method !== 'GET') {
+    args.push('--method', method)
+  }
+  args.push(
+    '-H',
+    'Accept: application/vnd.github+json',
+    '-H',
+    'X-GitHub-Api-Version: 2022-11-28',
+    endpoint,
+  )
+  const options = { cwd: rootDir }
+  if (payload !== undefined) {
+    args.push('--input', '-')
+    options.input = JSON.stringify(payload)
+  }
+  return run('gh', args, options)
+}
+
 function readCiCheckContexts(rootDir) {
   const ciPath = join(rootDir, '.github/workflows/ci.yml')
   if (!existsSync(ciPath)) return []
@@ -561,23 +664,11 @@ function readCiCheckContexts(rootDir) {
 }
 
 function applyRepositoryBranchCleanupSettings(rootDir, { owner, repo }) {
-  const payload = buildRepositorySettingsPayload()
-  const patchRes = runCmd(
-    'gh',
-    [
-      'api',
-      '--method',
-      'PATCH',
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      `/repos/${owner}/${repo}`,
-      '--input',
-      '-',
-    ],
-    { cwd: rootDir, input: JSON.stringify(payload) },
-  )
+  const patchRes = ghApiRequest(rootDir, {
+    method: 'PATCH',
+    endpoint: `/repos/${owner}/${repo}`,
+    payload: buildRepositorySettingsPayload(),
+  })
 
   if (patchRes.status !== 0) {
     const errText = `${patchRes.stderr || ''}\n${patchRes.stdout || ''}`.trim()
@@ -598,22 +689,7 @@ function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, paylo
     ? `/repos/${owner}/${repo}/rulesets/${existing.id}`
     : `/repos/${owner}/${repo}/rulesets`
 
-  const saveRes = runCmd(
-    'gh',
-    [
-      'api',
-      '--method',
-      method,
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      endpoint,
-      '--input',
-      '-',
-    ],
-    { cwd: rootDir, input: JSON.stringify(payload) },
-  )
+  const saveRes = ghApiRequest(rootDir, { method, endpoint, payload })
 
   if (saveRes.status !== 0) {
     const errText = `${saveRes.stderr || ''}\n${saveRes.stdout || ''}`.trim()
@@ -637,18 +713,10 @@ function applyBranchProtectionRuleset(
   rootDir,
   { owner, repo, ciCheckContexts = [], requiredApprovals = 0 },
 ) {
-  const listRes = runCmd(
-    'gh',
-    [
-      'api',
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      `/repos/${owner}/${repo}/rulesets`,
-    ],
-    { cwd: rootDir },
-  )
+  const listRes = ghApiRequest(rootDir, {
+    method: 'GET',
+    endpoint: `/repos/${owner}/${repo}/rulesets`,
+  })
 
   if (listRes.status !== 0) {
     const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
@@ -688,6 +756,151 @@ function applyBranchProtectionRuleset(
     payload: buildBranchProtectionRulesetPayload({ ciCheckContexts, requiredApprovals }),
     detail: ciDetail,
   })
+}
+
+function parseBranchPoliciesResponse(stdout) {
+  try {
+    const parsed = JSON.parse(stdout || '{}')
+    if (Array.isArray(parsed?.branch_policies)) return parsed.branch_policies
+    if (Array.isArray(parsed)) return parsed
+  } catch {
+    // Ignore malformed JSON and treat as empty policy list
+  }
+  return []
+}
+
+function ensureSingleGitHubEnvironment(rootDir, { owner, repo, env, run, log }) {
+  const envEndpoint = `/repos/${owner}/${repo}/environments/${env.name}`
+  const policiesEndpoint = `${envEndpoint}/deployment-branch-policies`
+
+  const handlePlanOrError = (
+    res,
+    { allowBareEnvFallback = false, environmentCreated = true } = {},
+  ) => {
+    const errText = `${res.stderr || ''}\n${res.stdout || ''}`.trim()
+    if (classifyEnvironmentApiError(errText) !== 'plan_restricted') {
+      return { name: env.name, branch: env.branch, status: 'error', message: errText }
+    }
+
+    let created = environmentCreated
+    if (allowBareEnvFallback) {
+      const fallbackRes = ghApiRequest(rootDir, {
+        method: 'PUT',
+        endpoint: envEndpoint,
+        payload: {},
+        run,
+      })
+      created = fallbackRes.status === 0
+    }
+
+    log(
+      `${C.yellow}Environment protection skipped (${env.name}):${C.reset} ${
+        created ? 'environment created without branch restriction because ' : ''
+      }custom deployment branch policies on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+    )
+    return {
+      name: env.name,
+      branch: env.branch,
+      status: 'skipped_plan',
+      environmentCreated: created,
+      message: errText,
+    }
+  }
+
+  const putRes = ghApiRequest(rootDir, {
+    method: 'PUT',
+    endpoint: envEndpoint,
+    payload: env.environmentPayload,
+    run,
+  })
+  if (putRes.status !== 0) {
+    return handlePlanOrError(putRes, { allowBareEnvFallback: true })
+  }
+
+  const listRes = ghApiRequest(rootDir, {
+    method: 'GET',
+    endpoint: policiesEndpoint,
+    run,
+  })
+  if (listRes.status !== 0) {
+    return handlePlanOrError(listRes)
+  }
+
+  const existingPolicies = parseBranchPoliciesResponse(listRes.stdout)
+  const hasPolicy = existingPolicies.some(
+    (policy) => policy?.name === env.branch && (!policy?.type || policy.type === 'branch'),
+  )
+  if (hasPolicy) {
+    log(
+      `${C.green}Environment ready:${C.reset} "${env.name}" on ${owner}/${repo} (branch policy: ${env.branch})`,
+    )
+    return { name: env.name, branch: env.branch, status: 'unchanged' }
+  }
+
+  const postRes = ghApiRequest(rootDir, {
+    method: 'POST',
+    endpoint: policiesEndpoint,
+    payload: env.branchPolicyPayload,
+    run,
+  })
+  if (postRes.status !== 0) {
+    return handlePlanOrError(postRes)
+  }
+
+  log(
+    `${C.green}Environment configured:${C.reset} "${env.name}" on ${owner}/${repo} (branch policy: ${env.branch})`,
+  )
+  return { name: env.name, branch: env.branch, status: 'configured' }
+}
+
+/**
+ * Idempotently create/update `staging` and `production` GitHub Environments with custom
+ * branch deployment policies (`staging` -> `staging`, `production` -> `main`), handling
+ * plan-restricted 403/422 responses gracefully without failing setup.
+ */
+export function ensureGitHubEnvironments(
+  rootDir,
+  { owner, repo, environments = DEFAULT_ENVIRONMENTS } = {},
+  run = runCmd,
+  log = console.log,
+) {
+  if (!owner || !repo) {
+    return {
+      status: 'error',
+      environments: [],
+      message: 'Repository owner and name are required.',
+    }
+  }
+
+  const results = []
+  for (const env of buildEnvironmentPayloads(environments)) {
+    const envResult = ensureSingleGitHubEnvironment(rootDir, { owner, repo, env, run, log })
+    results.push(envResult)
+    if (envResult.status === 'error') {
+      return { status: 'error', environments: results, message: envResult.message }
+    }
+  }
+
+  const prodResult = results.find((r) => r.name === 'production')
+  if (prodResult) {
+    const envSettingsUrl = `https://github.com/${owner}/${repo}/settings/environments`
+    if (prodResult.status === 'skipped_plan') {
+      log(
+        `${C.yellow}Next step (production):${C.reset} Upgrade to GitHub Pro, Team, or Enterprise (or make the repo public), then enable Required Reviewers and restrict deployment branches to \`${prodResult.branch}\` at ${envSettingsUrl}`,
+      )
+    } else {
+      log(
+        `${C.cyan}Next step (production):${C.reset} Enable Required Reviewers in GitHub Settings -> Environments -> production (${envSettingsUrl}) to require manual approval before production deployments.`,
+      )
+    }
+  }
+
+  const hasSkippedPlan = results.some((r) => r.status === 'skipped_plan')
+  return {
+    status: hasSkippedPlan ? 'skipped_plan' : 'configured',
+    environments: results,
+    message: '',
+  }
 }
 
 /**
@@ -1153,6 +1366,14 @@ async function runInteractiveSetup(rootDir) {
             console.log(`${C.yellow}Ruleset warning:${C.reset} ${res.message}`)
           }
         }
+
+        const envRes = ensureGitHubEnvironments(rootDir, {
+          owner: finalOrigin.owner,
+          repo: finalOrigin.repo,
+        })
+        if (envRes.status === 'error') {
+          console.log(`${C.yellow}Environments warning:${C.reset} ${envRes.message}`)
+        }
       }
     }
 
@@ -1194,6 +1415,14 @@ async function runProtectCommand(rootDir) {
   })
   if (res.status === 'error') {
     console.error(`${C.red}Failed to apply branch protection ruleset:${C.reset} ${res.message}`)
+    return false
+  }
+  const envRes = ensureGitHubEnvironments(rootDir, {
+    owner: origin.owner,
+    repo: origin.repo,
+  })
+  if (envRes.status === 'error') {
+    console.error(`${C.red}Failed to configure GitHub Environments:${C.reset} ${envRes.message}`)
     return false
   }
   return true

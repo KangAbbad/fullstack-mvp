@@ -1,19 +1,24 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
 import {
   buildBranchProtectionRulesetPayload,
+  buildEnvironmentPayloads,
   buildNoDeleteRulesetPayload,
   buildRepositorySettingsPayload,
   buildSshHostAlias,
   buildSshKeyPath,
   buildSshRemoteUrl,
+  classifyEnvironmentApiError,
   classifyRulesetApiError,
+  DEFAULT_ENVIRONMENTS,
   DEFAULT_NO_DELETE_RULESET_NAME,
   DEFAULT_RULESET_NAME,
   detectCiCheckContexts,
+  ensureGitHubEnvironments,
   ensureInitialBranches,
   FULL_ACCESS_SCOPES,
   getMissingScopes,
@@ -158,19 +163,40 @@ describe('template/scripts/setup-github.mjs', () => {
     assert.equal(warned.find((i) => i.area === 'account/owner match')?.status, 'warn')
   })
 
-  it('detectCiCheckContexts extracts job names under jobs: and ignores workflow/step names', () => {
+  it('detectCiCheckContexts extracts unconditional parallel jobs from ci.yml and skips conditional jobs', () => {
+    const templateCi = readFileSync(
+      join(ROOT, 'template', '.github', 'workflows', 'ci.yml'),
+      'utf8',
+    )
+    assert.deepEqual(detectCiCheckContexts(templateCi), [
+      'Static Checks',
+      'Integration & RLS Tests',
+      'Build',
+    ])
+
     const sampleCi = `name: CI
 
 on:
   pull_request:
 
 jobs:
+  branch-policy:
+    name: Branch Policy
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+  if-before-name:
+    if: github.event_name == 'push'
+    name: Push Only Job
+    runs-on: ubuntu-latest
   check:
     name: lint, typecheck, test, build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
 `
     assert.deepEqual(detectCiCheckContexts(sampleCi), ['lint, typecheck, test, build'])
     assert.deepEqual(detectCiCheckContexts(''), [])
@@ -435,9 +461,184 @@ print(json.dumps({"rc": rc, "out": out.decode("utf-8", "replace")}))
   })
 
   it('never calls gh auth switch and defaults the origin prompt to 1', async () => {
-    const { readFileSync } = await import('node:fs')
     const src = readFileSync(SCRIPT_PATH, 'utf8')
     assert.ok(!/'auth',\s*'switch'|auth switch['"]/.test(src.replace(/\/\/.*$/gm, '')))
     assert.match(src, /Skip\]',\s*'1',/)
+  })
+
+  it('buildEnvironmentPayloads builds staging and production environment and branch policy payloads', () => {
+    const payloads = buildEnvironmentPayloads()
+    assert.deepEqual(DEFAULT_ENVIRONMENTS, [
+      { name: 'staging', branch: 'staging' },
+      { name: 'production', branch: 'main' },
+    ])
+    assert.deepEqual(payloads, [
+      {
+        name: 'staging',
+        branch: 'staging',
+        environmentPayload: {
+          deployment_branch_policy: {
+            protected_branches: false,
+            custom_branch_policies: true,
+          },
+        },
+        branchPolicyPayload: {
+          name: 'staging',
+          type: 'branch',
+        },
+      },
+      {
+        name: 'production',
+        branch: 'main',
+        environmentPayload: {
+          deployment_branch_policy: {
+            protected_branches: false,
+            custom_branch_policies: true,
+          },
+        },
+        branchPolicyPayload: {
+          name: 'main',
+          type: 'branch',
+        },
+      },
+    ])
+  })
+
+  it('classifyEnvironmentApiError distinguishes plan-restricted 403/422 from hard API errors', () => {
+    assert.equal(
+      classifyEnvironmentApiError(
+        'gh: Upgrade to GitHub Pro or make this repository public to enable this feature (HTTP 403)',
+      ),
+      'plan_restricted',
+    )
+    assert.equal(
+      classifyEnvironmentApiError('gh: Deployment branch policy not available (HTTP 422)'),
+      'plan_restricted',
+    )
+    assert.equal(classifyEnvironmentApiError('gh: Not Found (HTTP 404)'), 'api_error')
+  })
+
+  it('ensureGitHubEnvironments idempotently provisions staging and production and reminds about Required Reviewers', () => {
+    const calls = []
+    const logs = []
+    const existingPoliciesByEnv = {
+      staging: [],
+      production: [{ id: 42, name: 'main', type: 'branch' }],
+    }
+
+    const run = (_cmd, args, opts) => {
+      const endpoint = args.find((a) => a.startsWith('/repos/'))
+      const methodIdx = args.indexOf('--method')
+      const method = methodIdx >= 0 ? args[methodIdx + 1] : 'GET'
+      calls.push({ method, endpoint, input: opts?.input ? JSON.parse(opts.input) : undefined })
+
+      if (method === 'GET' && endpoint.endsWith('/deployment-branch-policies')) {
+        const envName = endpoint.split('/environments/')[1].split('/')[0]
+        return {
+          status: 0,
+          stdout: JSON.stringify({ branch_policies: existingPoliciesByEnv[envName] || [] }),
+          stderr: '',
+        }
+      }
+      return { status: 0, stdout: '{}', stderr: '' }
+    }
+
+    const res = ensureGitHubEnvironments('/tmp/x', { owner: 'acme', repo: 'demo' }, run, (msg) =>
+      logs.push(msg),
+    )
+
+    assert.equal(res.status, 'configured')
+    assert.deepEqual(res.environments, [
+      { name: 'staging', branch: 'staging', status: 'configured' },
+      { name: 'production', branch: 'main', status: 'unchanged' },
+    ])
+
+    // staging: PUT env + GET policies + POST branch policy
+    assert.deepEqual(
+      calls.filter((c) => c.endpoint.includes('/environments/staging')),
+      [
+        {
+          method: 'PUT',
+          endpoint: '/repos/acme/demo/environments/staging',
+          input: {
+            deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+          },
+        },
+        {
+          method: 'GET',
+          endpoint: '/repos/acme/demo/environments/staging/deployment-branch-policies',
+          input: undefined,
+        },
+        {
+          method: 'POST',
+          endpoint: '/repos/acme/demo/environments/staging/deployment-branch-policies',
+          input: { name: 'staging', type: 'branch' },
+        },
+      ],
+    )
+
+    // production: PUT env + GET policies (POST skipped because 'main' policy already exists)
+    assert.deepEqual(
+      calls.filter((c) => c.endpoint.includes('/environments/production')),
+      [
+        {
+          method: 'PUT',
+          endpoint: '/repos/acme/demo/environments/production',
+          input: {
+            deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
+          },
+        },
+        {
+          method: 'GET',
+          endpoint: '/repos/acme/demo/environments/production/deployment-branch-policies',
+          input: undefined,
+        },
+      ],
+    )
+
+    assert.ok(logs.some((l) => /Required Reviewers/.test(l) && /production/.test(l)))
+  })
+
+  it('ensureGitHubEnvironments handles 403/422 plan restrictions gracefully without failing setup', () => {
+    for (const errMsg of [
+      'gh: Upgrade to GitHub Pro or make this repository public (HTTP 403)',
+      'gh: Deployment protection rules require GitHub Pro (HTTP 422)',
+    ]) {
+      const logs = []
+      const calls = []
+      const run = (_cmd, args, opts) => {
+        const endpoint = args.find((a) => a.startsWith('/repos/'))
+        const methodIdx = args.indexOf('--method')
+        const method = methodIdx >= 0 ? args[methodIdx + 1] : 'GET'
+        const input = opts?.input ? JSON.parse(opts.input) : undefined
+        calls.push({ method, endpoint, input })
+
+        // Simulate custom branch policy rejected on free private repo, bare env PUT succeeding
+        if (method === 'PUT' && input?.deployment_branch_policy) {
+          return { status: 1, stdout: '', stderr: errMsg }
+        }
+        return { status: 0, stdout: '{}', stderr: '' }
+      }
+
+      const res = ensureGitHubEnvironments(
+        '/tmp/x',
+        { owner: 'acme', repo: 'private-demo' },
+        run,
+        (msg) => logs.push(msg),
+      )
+
+      assert.equal(res.status, 'skipped_plan')
+      assert.equal(res.environments.length, 2)
+      assert.ok(res.environments.every((e) => e.status === 'skipped_plan' && e.environmentCreated))
+      assert.ok(calls.some((c) => c.method === 'PUT' && Object.keys(c.input || {}).length === 0))
+      assert.ok(logs.some((l) => /Required Reviewers/.test(l) && /production/.test(l)))
+    }
+  })
+
+  it('ensureGitHubEnvironments surfaces non-plan API errors', () => {
+    const run = () => ({ status: 1, stdout: '', stderr: 'gh: Internal Server Error (HTTP 500)' })
+    const res = ensureGitHubEnvironments('/tmp/x', { owner: 'acme', repo: 'demo' }, run, () => {})
+    assert.equal(res.status, 'error')
+    assert.match(res.message, /HTTP 500/)
   })
 })
