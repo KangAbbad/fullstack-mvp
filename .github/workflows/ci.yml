@@ -53,6 +53,8 @@ jobs:
           filters: |
             plugin:
               - 'plugin/**'
+              - 'evals/**'
+              - 'scripts/eval-skills.mjs'
             starter:
               - 'bin/**'
               - 'template/**'

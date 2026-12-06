@@ -11,3 +11,4 @@ template/apps/*/.env.local
 template/apps/*/.dev.vars
 template/.env
 template/.env.local
+.eval-results/

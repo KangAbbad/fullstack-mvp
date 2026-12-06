@@ -12,7 +12,7 @@ Or install via the `fullstack-mvp` CLI or from a local clone of [`fullstack-mvp`
 
 ```bash
 # Install Antigravity plugin via the CLI
-bunx github:KangAbbad/fullstack-mvp install-plugin --target antigravity
+bunx github:KangAbbad/fullstack-mvp install-plugin
 
 # Or install directly from ./plugin
 agy plugin install ./plugin
@@ -30,13 +30,13 @@ Because this plugin is distributed through GitHub rather than the Antigravity Ma
 
 ```bash
 # Check installed vs latest GitHub version
-bunx github:KangAbbad/fullstack-mvp update-plugin --check --target antigravity
+bunx github:KangAbbad/fullstack-mvp update-plugin --check
 
 # Update fullstack-mvp-kit from GitHub main
-bunx github:KangAbbad/fullstack-mvp update-plugin --target antigravity
+bunx github:KangAbbad/fullstack-mvp update-plugin
 
 # Update both fullstack-mvp-kit and companion antislop
-bunx github:KangAbbad/fullstack-mvp update-plugin --all --target antigravity
+bunx github:KangAbbad/fullstack-mvp update-plugin --all
 ```
 
 Or run `agy` directly if you prefer not to use the CLI wrapper:
@@ -48,7 +48,7 @@ agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/
 To pin a specific release tag instead of tracking `main`:
 
 ```bash
-bunx github:KangAbbad/fullstack-mvp update-plugin --target antigravity --ref v0.1.10-beta.2
+bunx github:KangAbbad/fullstack-mvp update-plugin --ref v0.1.10-beta.2
 # or:
 agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/v0.1.10-beta.2/plugin
 ```
@@ -81,3 +81,12 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
 - **Design & Code Craft:** `tactile-design` (MIT, `kosta4a/tactile-design`), `code-standard`
 - **Contextual Domain Standards (on-demand):** `backend-data-standards`, `rest-api-design`, `sql-migrations`, `ui-ux-standards`
 - **Docs & API Testing:** `api-test-collection`, `backend-feature-docs`, `frontend-feature-docs`
+
+### Skill Compliance Evals (`eval:skills`)
+
+Measure real model compliance against `rules/AGENTS.md` and `skills/*/SKILL.md` using deterministic code-based graders:
+
+- `bun run eval:skills --list` — List all evaluation scenarios without spending tokens.
+- `bun run eval:skills` — Run all 6 live scenarios via `agy --print` (`gemini-4-hydrogen-low` by default) and write detailed diagnostics to `.eval-results/latest.json`.
+- `bun run eval:skills --case <id> --model <model-id>` — Run a targeted scenario or compare another model.
+- `bun run test:plugin` — Run offline 0-token grader unit tests in `plugin/tests/eval-skills.test.mjs` against compliant and non-compliant fixtures.
