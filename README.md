@@ -83,7 +83,7 @@ bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app
 
 Downstream projects scaffolded from an older version of `fullstack-mvp` can refresh their setup/lint scripts, git hooks, and CI/CD workflows without touching domain code:
 
-- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.github/workflows/*.yml`
+- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.github/dependabot.yml`, `.github/actions/**`, `.github/workflows/*.yml`
 - **Preserved:** Project slug, package manager (`bun` / `pnpm` / `npm`), `apps/`, `packages/`, `supabase/`, `.env*`, and any infra file containing `fullstack-mvp:keep`
 - **Preview first:** Pass `--dry-run` to inspect diffs before writing changes
 
@@ -99,7 +99,7 @@ For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, 
 
 ### Step 4: Configure Environment & Run Locally
 
-Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)). Server-side BFF auth secrets (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_LOCALE`) live in `apps/web/.dev.vars` (never prefixed with `VITE_`) and are populated by `setup:staging`:
+Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)). Server-side Auth BFF and database secrets (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `APP_LOCALE`) live exclusively in `apps/api/.dev.vars` (never prefixed with `VITE_`; `apps/web` has no `.dev.vars` or Supabase keys) and are populated by `setup:staging`:
 
 ```bash
 cd my-app
@@ -126,9 +126,8 @@ For offline Docker development, run `supabase start && bun run db:migrate && bun
 
 ```mermaid
 flowchart LR
-  Browser["Browser (React 19)"] -->|"SSR + HttpOnly Cookie"| Web["TanStack Start SSR / Cookie Bridge"]
-  Browser -->|"Bearer JWT + API calls"| Api["Hono API Worker"]
-  Web -->|"Forwarded Cookie / Session"| Api
+  Browser["Browser (React 19)"] -->|"SSR + Same-Origin /api/* (HttpOnly Cookie)"| Web["TanStack Start SSR & Thin Proxy"]
+  Web -->|"Service Binding (Two-Way Cookie Forwarding)"| Api["Hono API Worker (Auth BFF)"]
   Api -->|"ES256 JWKS Verify"| Auth["Supabase Auth"]
   Api -->|"Pooled SQL (Drizzle)"| Hyperdrive["Cloudflare Hyperdrive"]
   Hyperdrive -->|"Session Pooler :5432"| Pg["Supabase Postgres (RLS)"]

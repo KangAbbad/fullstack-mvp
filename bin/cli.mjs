@@ -593,7 +593,6 @@ function configureStarterPreset(targetDir, locale, starterType) {
   applyEnvValues(join(targetDir, '.env.example'), [...vite, ...plain], values, header)
   applyEnvValues(join(targetDir, 'apps/web/.env.example'), vite, values, header)
   applyEnvValues(join(targetDir, 'apps/api/.env.example'), plain, values, header)
-  applyEnvValues(join(targetDir, 'apps/web/.dev.vars.example'), plain, values, header)
 
   const projectContextPath = join(targetDir, '.agents/rules/project-context.md')
   if (existsSync(projectContextPath)) {
