@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.24-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.23-beta.2...v0.1.24-beta.2) (2026-12-06)
+
+
+### Features
+
+* **ci:** Wave 1 CI/CD hardening (ADR 0010, Dependabot, composite toolchain, SCA/SAST) ([#219](https://github.com/KangAbbad/fullstack-mvp/issues/219)) ([840329e](https://github.com/KangAbbad/fullstack-mvp/commit/840329e575c4365f8d2fea01d132ad5d8a3e933d)), closes [#208](https://github.com/KangAbbad/fullstack-mvp/issues/208) [#209](https://github.com/KangAbbad/fullstack-mvp/issues/209) [#211](https://github.com/KangAbbad/fullstack-mvp/issues/211)
+* **ci:** Wave 2-3 CI/CD hardening (SHA pinning, parallel CI, Environments, rollback, E2E, CLI & setup-github) ([#220](https://github.com/KangAbbad/fullstack-mvp/issues/220)) ([4346290](https://github.com/KangAbbad/fullstack-mvp/commit/4346290fed5a714d3b7abd1d1856bf9f414feac0)), closes [#218](https://github.com/KangAbbad/fullstack-mvp/issues/218)
+
 ## [0.1.23-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.22-beta.2...v0.1.23-beta.2) (2026-12-06)
 
 
