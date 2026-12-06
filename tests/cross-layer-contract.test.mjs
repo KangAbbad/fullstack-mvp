@@ -555,4 +555,34 @@ describe('Cross-layer contract checks', () => {
       ])
     })
   })
+
+  describe('6. Removed --target CLI Flag Guard', () => {
+    const findStaleTargetFlags = (docs) => {
+      const hits = []
+      for (const { path, content } of docs) {
+        const lines = content.split(/\r?\n/)
+        for (let i = 0; i < lines.length; i += 1) {
+          if (/(?:install-plugin|update-plugin)[^\n]*--target\b/.test(lines[i])) {
+            hits.push({ path, line: i + 1, text: lines[i].trim() })
+          }
+        }
+      }
+      return hits
+    }
+
+    it('forbids removed --target flag on fullstack-mvp plugin commands in README.md and plugin/README.md', () => {
+      const docs = ['README.md', 'plugin/README.md'].map((rel) => ({
+        path: rel,
+        content: readFileSync(join(ROOT, rel), 'utf8'),
+      }))
+      assert.deepEqual(findStaleTargetFlags(docs), [])
+    })
+
+    it('flags simulated --target usage on install-plugin or update-plugin', () => {
+      const hits = findStaleTargetFlags([
+        { path: 'README.md', content: 'bunx github:KangAbbad/fullstack-mvp install-plugin --target antigravity\n' },
+      ])
+      assert.equal(hits.length, 1)
+    })
+  })
 })
