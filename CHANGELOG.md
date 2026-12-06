@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.26-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.25-beta.2...v0.1.26-beta.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **template:** allow downstream domain names in scaffolded lint-docs (Refs [#234](https://github.com/KangAbbad/fullstack-mvp/issues/234)) ([#235](https://github.com/KangAbbad/fullstack-mvp/issues/235)) ([0b17db5](https://github.com/KangAbbad/fullstack-mvp/commit/0b17db5a4244196157e430cfe349bbae03fc8a16))
+
 ## [0.1.25-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.24-beta.2...v0.1.25-beta.2) (2026-12-06)
 
 
