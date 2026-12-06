@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -25,6 +25,7 @@ const TEMPLATE_DIR = resolve(__dirname, '../template')
 const PLUGIN_DIR = resolve(__dirname, '../plugin')
 const SYNC_KEEP_MARKER = 'fullstack-mvp:keep'
 const DEFAULT_SHADCN_PRESET = 'b3Z4MR346a'
+const PNPM_ACTION_SETUP_REF = 'fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0'
 const REQUIRED_PLUGINS = [
   {
     name: 'fullstack-mvp-kit',
@@ -128,9 +129,10 @@ ${c.bold('Plugin Subcommands:')}
     --ref <tag|branch>            Install fullstack-mvp-kit from a specific GitHub tag or branch
 
 ${c.bold('Infra Sync Subcommand:')}
-  sync-infra [target-dir]         Refresh scripts/setup-*.mjs, scripts/lint-*.mjs, .githooks/pre-commit and
-                                  .github/workflows/*.yml in an existing project from the bundled template,
-                                  preserving slug and package manager (apps/ and packages/ are never touched).
+  sync-infra [target-dir]         Refresh scripts/setup-*.mjs, scripts/lint-*.mjs, .githooks/pre-commit,
+                                  .github/dependabot.yml, .github/actions/**, and .github/workflows/*.yml
+                                  in an existing project from the bundled template, preserving slug and
+                                  package manager (apps/ and packages/ are never touched).
     --dry-run                     Show a diff preview without writing files
     Files containing the marker "${SYNC_KEEP_MARKER}" are skipped.
 
@@ -474,12 +476,14 @@ function configurePackageManager(targetDir, slug, pm) {
 
   sweepPackageScripts(targetDir, pm)
 
-  const workflowsDir = join(targetDir, '.github/workflows')
-  if (existsSync(workflowsDir) && pm !== 'bun') {
-    for (const file of readdirSync(workflowsDir)) {
-      if (!file.endsWith('.yml')) continue
-      const wfPath = join(workflowsDir, file)
-      writeFileSync(wfPath, rewriteWorkflowForPm(readFileSync(wfPath, 'utf8'), pm), 'utf8')
+  if (pm !== 'bun') {
+    for (const subdir of ['.github/workflows', '.github/actions']) {
+      const dir = join(targetDir, subdir)
+      if (!existsSync(dir)) continue
+      for (const filePath of walkFiles(dir)) {
+        if (!filePath.endsWith('.yml') && !filePath.endsWith('.yaml')) continue
+        writeFileSync(filePath, rewriteWorkflowForPm(readFileSync(filePath, 'utf8'), pm), 'utf8')
+      }
     }
   }
 }
@@ -499,18 +503,28 @@ function rewriteBunCommands(text, pm) {
 function rewriteWorkflowForPm(wf, pm) {
   if (pm === 'bun') return wf
   const setupBun =
-    /^([ \t]*)- name: Setup Bun\r?\n\1  uses: oven-sh\/setup-bun@[^\r\n]+\r?\n(?:\1  with:\r?\n(?:\1    [^\r\n]*\r?\n)+)?(\r?\n)?/gm
+    /^([ \t]*)- name: Setup Bun\r?\n\1  uses: oven-sh\/setup-bun@[^\r\n]+\r?\n(?:\1  with:\r?\n(?:\1    [^\r\n]*\r?\n)+)?(?:\r?\n)?/gm
   const replacement =
     pm === 'pnpm'
       ? (_m, indent) =>
-          `${indent}- name: Setup pnpm\n${indent}  uses: pnpm/action-setup@v4\n${indent}  with:\n${indent}    version: 10\n\n`
+          `${indent}- name: Setup pnpm\n${indent}  uses: pnpm/action-setup@${PNPM_ACTION_SETUP_REF}\n${indent}  with:\n${indent}    version: 10\n\n`
       : () => ''
   let out = wf.replace(setupBun, replacement)
   out = out.replace(
-    /^([ \t]*)uses: actions\/setup-node@v\d+\r?\n\1with:\r?\n((?:\1  [^\r\n]*\r?\n)+)/gm,
+    /^([ \t]*)- name: Cache Bun dependencies\r?\n(?:\1  [^\r\n]*\r?\n)+(?:\r?\n)?/gm,
+    '',
+  )
+  out = out.replace(/^([ \t]*)bun-version:\r?\n(?:\1  [^\r\n]*\r?\n)+/gm, '')
+  out = out.replace(
+    /^(description:\s*)Setup Bun, Node\.js,/m,
+    pm === 'pnpm' ? '$1Setup pnpm, Node.js,' : '$1Setup Node.js,',
+  )
+  out = out.replace(
+    /^([ \t]*)uses: actions\/setup-node@[^\r\n]+\r?\n\1with:\r?\n((?:\1  [^\r\n]*\r?\n)+)/gm,
     (m, indent, body) => {
       if (/^\s*cache:/m.test(body)) return m
-      return `${m}${indent}  cache: ${pm}\n`
+      const prefix = m.endsWith('\n') ? m : `${m}\n`
+      return `${prefix}${indent}  cache: ${pm}\n`
     },
   )
   out = rewriteBunCommands(out, pm)
@@ -1068,6 +1082,18 @@ function collectInfraFiles() {
   if (existsSync(preCommit)) {
     relPaths.push(join('.githooks', 'pre-commit'))
   }
+  const dependabotYml = join(TEMPLATE_DIR, '.github', 'dependabot.yml')
+  if (existsSync(dependabotYml)) {
+    relPaths.push(join('.github', 'dependabot.yml'))
+  }
+  const actionsDir = join(TEMPLATE_DIR, '.github', 'actions')
+  if (existsSync(actionsDir)) {
+    for (const fullPath of walkFiles(actionsDir)) {
+      if (fullPath.endsWith('.yml') || fullPath.endsWith('.yaml')) {
+        relPaths.push(relative(TEMPLATE_DIR, fullPath))
+      }
+    }
+  }
   const workflowsDir = join(TEMPLATE_DIR, '.github', 'workflows')
   if (existsSync(workflowsDir)) {
     for (const file of readdirSync(workflowsDir)) {
@@ -1152,7 +1178,9 @@ function runSyncInfra({ dir, dryRun }) {
         nextContent = nextContent.split(needle).join(value)
       }
     }
-    if (rel.startsWith(join('.github', 'workflows')) && pm !== 'bun') {
+    const isGithubWorkflowOrAction =
+      rel.startsWith(join('.github', 'workflows')) || rel.startsWith(join('.github', 'actions'))
+    if (isGithubWorkflowOrAction && pm !== 'bun') {
       nextContent = rewriteWorkflowForPm(nextContent, pm)
     }
 

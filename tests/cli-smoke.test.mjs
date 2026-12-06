@@ -149,6 +149,8 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
       encoding: 'utf8',
     }).trim()
     assert.equal(branch, 'staging')
+
+    assertPinnedActionsInGithubDir(targetDir)
   })
 
   it('contains zero leftover reference-project brand identifiers in bin/ and template/', () => {
@@ -184,6 +186,43 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     )
   })
 
+  function assertPinnedActionsInGithubDir(targetDir) {
+    const githubYamlFiles = []
+    const workflowsDir = join(targetDir, '.github', 'workflows')
+    for (const file of readdirSync(workflowsDir).filter((f) => f.endsWith('.yml'))) {
+      githubYamlFiles.push({
+        label: `.github/workflows/${file}`,
+        path: join(workflowsDir, file),
+      })
+    }
+    const actionPath = join(targetDir, '.github', 'actions', 'setup-toolchain', 'action.yml')
+    assert.ok(existsSync(actionPath), 'Expected .github/actions/setup-toolchain/action.yml')
+    githubYamlFiles.push({
+      label: '.github/actions/setup-toolchain/action.yml',
+      path: actionPath,
+    })
+
+    for (const { label, path } of githubYamlFiles) {
+      const content = readFileSync(path, 'utf8')
+      for (const line of content.split(/\r?\n/)) {
+        const match = line.match(/^\s*(?:-\s+)?uses:\s*(\S+)/)
+        if (!match) continue
+        const ref = match[1]
+        if (ref.startsWith('./')) continue
+        assert.match(
+          ref,
+          /@[0-9a-f]{40}$/,
+          `Expected 40-char SHA-pinned action in ${label}, got: ${ref}`,
+        )
+        assert.doesNotMatch(
+          ref,
+          /@v\d+/,
+          `Found unpinned @vN tag in ${label}: ${ref}`,
+        )
+      }
+    }
+  }
+
   function assertZeroBunInWorkflowsAndPackages(targetDir, pm) {
     const workflowsDir = join(targetDir, '.github', 'workflows')
     const workflowFiles = readdirSync(workflowsDir).filter((file) => file.endsWith('.yml'))
@@ -196,6 +235,23 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
         `Found residual bun/bunx/setup-bun in .github/workflows/${file} under --pm ${pm}`,
       )
     }
+
+    const setupToolchainPath = join(
+      targetDir,
+      '.github',
+      'actions',
+      'setup-toolchain',
+      'action.yml',
+    )
+    assert.ok(existsSync(setupToolchainPath), 'Expected .github/actions/setup-toolchain/action.yml')
+    const setupToolchain = readFileSync(setupToolchainPath, 'utf8')
+    assert.doesNotMatch(
+      setupToolchain,
+      /\bbunx?\b|setup-bun/,
+      `Found residual bun/bunx/setup-bun in .github/actions/setup-toolchain/action.yml under --pm ${pm}`,
+    )
+
+    assertPinnedActionsInGithubDir(targetDir)
 
     for (const pkgRel of [
       'package.json',
@@ -212,7 +268,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     }
   }
 
-  it('rewrites CI workflow when --pm pnpm is selected', () => {
+  it('rewrites CI workflow and setup-toolchain action when --pm pnpm is selected', () => {
     const work = makeTempDir('fms-pnpm-')
     const targetDir = join(work, 'demo-pnpm')
 
@@ -227,10 +283,24 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     )
 
     assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    const actionYml = readFileSync(
+      join(targetDir, '.github/actions/setup-toolchain/action.yml'),
+      'utf8',
+    )
+    assert.match(actionYml, /uses:\s*pnpm\/action-setup@[0-9a-f]{40}\s+#\s*v4\.\d+\.\d+/)
+    assert.match(actionYml, /cache:\s*pnpm/)
+    assert.match(actionYml, /pnpm install --frozen-lockfile/)
+    assert.doesNotMatch(actionYml, /actions\/cache/)
+
     const ciYml = readFileSync(join(targetDir, '.github/workflows/ci.yml'), 'utf8')
-    assert.match(ciYml, /pnpm\/action-setup@v4/)
-    assert.match(ciYml, /cache:\s*pnpm/)
+    assert.match(ciYml, /uses:\s*\.\/\.github\/actions\/setup-toolchain/)
     assert.match(ciYml, /pnpm run lint/)
+    assert.match(ciYml, /pnpm exec drizzle-kit check/)
+
+    const e2eYml = readFileSync(join(targetDir, '.github/workflows/e2e.yml'), 'utf8')
+    assert.match(e2eYml, /pnpm exec playwright install/)
+    assert.match(e2eYml, /pnpm run test:e2e/)
+
     assertZeroBunInWorkflowsAndPackages(targetDir, 'pnpm')
 
     const pnpmPkg = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'))
@@ -238,7 +308,7 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     assert.ok(pnpmPkg.scripts?.['test:e2e'])
   })
 
-  it('rewrites CI workflow when --pm npm is selected', () => {
+  it('rewrites CI workflow and setup-toolchain action when --pm npm is selected', () => {
     const work = makeTempDir('fms-npm-')
     const targetDir = join(work, 'demo-npm')
 
@@ -253,10 +323,23 @@ describe('bin/cli.mjs syntax and scaffolding smoke tests', () => {
     )
 
     assert.equal(res.status, 0, `CLI exited ${res.status}:\n${res.stdout}\n${res.stderr}`)
+    const actionYml = readFileSync(
+      join(targetDir, '.github/actions/setup-toolchain/action.yml'),
+      'utf8',
+    )
+    assert.match(actionYml, /cache:\s*npm/)
+    assert.match(actionYml, /npm ci/)
+    assert.doesNotMatch(actionYml, /actions\/cache|pnpm\/action-setup/)
+
     const ciYml = readFileSync(join(targetDir, '.github/workflows/ci.yml'), 'utf8')
-    assert.match(ciYml, /cache:\s*npm/)
-    assert.match(ciYml, /npm ci/)
+    assert.match(ciYml, /uses:\s*\.\/\.github\/actions\/setup-toolchain/)
     assert.match(ciYml, /npm run lint/)
+    assert.match(ciYml, /npx drizzle-kit check/)
+
+    const e2eYml = readFileSync(join(targetDir, '.github/workflows/e2e.yml'), 'utf8')
+    assert.match(e2eYml, /npx playwright install/)
+    assert.match(e2eYml, /npm run test:e2e/)
+
     assertZeroBunInWorkflowsAndPackages(targetDir, 'npm')
 
     const npmPkg = JSON.parse(readFileSync(join(targetDir, 'package.json'), 'utf8'))

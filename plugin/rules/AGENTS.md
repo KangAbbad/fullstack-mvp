@@ -20,6 +20,7 @@
 - **Live staging development and test isolation:** Build and verify new CRUD features directly against the live staging environment rather than isolated mock APIs so production adaptation stays seamless, then clean up any test records created during verification. Keep automated unit and CI test suites isolated from remote databases.
 - **Multi-file coordination:** For large features or cross-cutting refactors, break the work into conflict-free parallel tasks with disjoint file ownership before executing.
 - **Mandatory quality gate (including Docs & Phrasing Verification Gate):** Before committing or opening a PR, ensure formatting, linting (including CSS/utility class checks and `lint:docs` when configured), typechecking, tests, and builds all pass cleanly. For documentation or skill changes, review prose against the Natural Writing Style rules and run `node scripts/lint-docs.mjs` when present.
+- **CI/CD workflow security and reliability:** Pin every third-party GitHub Action in `.github/workflows/` and `.github/actions/` to a full 40-character commit SHA with an inline version comment (for example, `uses: actions/checkout@<40-char-sha> # v4`) and keep Dependabot enabled for `github-actions` updates. Define explicit least-privilege `permissions`, `concurrency` groups, and `timeout-minutes` on every workflow and job. Protect staging and production deployments with GitHub Environments (such as `staging` and `production` with Required Reviewers) and verify post-deploy health checks with automated rollback on failure.
 
 ---
 
