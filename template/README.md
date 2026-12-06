@@ -65,6 +65,15 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 - **API Production Hardening:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health` + `/health/ready` readiness probe, provider-agnostic `Mailer`, and Cloudflare Cron `scheduled()` entry point.
 - **R2 Storage & WebP Compression:** Client-side and server-side (`@cf-wasm/photon`) lossy WebP compression.
 
+## CI/CD & Security
+
+GitHub Actions workflows in `.github/workflows/` share `.github/actions/setup-toolchain/action.yml` and pin all third-party actions to 40-character commit SHAs, with `.github/dependabot.yml` configured for weekly `npm` and `github-actions` updates:
+
+- **Parallel CI (`ci.yml`):** Runs lint, typecheck, unit/integration tests, and build in parallel, uploading JUnit test reports as workflow artifacts.
+- **Security Scanning (`security.yml`):** Runs `npm audit` (or `pnpm`/`yarn`/`bun` audit), Gitleaks secret scanning, GitHub Dependency Review on PRs, and CodeQL static analysis. Dependency Review and CodeQL are free on public repositories and require GitHub Advanced Security on private repositories.
+- **Deployments & Rollback (`deploy-staging.yml`, `deploy.yml`):** Target GitHub Environments (`staging` and `production`). Configure **Required Reviewers** under **Settings > Environments** to gate deployments with manual approvals. Set optional `STAGING_HEALTHCHECK_URL` and `PROD_HEALTHCHECK_URL` environment variables to enable post-deploy `/health/ready` verification with automatic Wrangler rollback on failure.
+- **Playwright E2E (`e2e.yml`):** Runs end-to-end tests against staging after `deploy-staging.yml` succeeds (or via `workflow_dispatch`) when `STAGING_WEB_URL` is configured.
+
 ## Editor Neutrality
 
 Agent rules in `.agents/` are plain Markdown/JSON and editor-agnostic: Antigravity, Cursor, Claude Code, or any editor can read them. Keep editor-specific internals out of app source. MCP server definitions are templated in `.agents/mcp_config.example.json`; copy it to your editor's MCP config and fill in your own project refs (never commit tokens).
