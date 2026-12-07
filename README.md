@@ -83,7 +83,7 @@ bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app
 
 Downstream projects scaffolded from an older version of `fullstack-mvp` can refresh their setup/lint scripts, git hooks, and CI/CD workflows without touching domain code:
 
-- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.github/dependabot.yml`, `.github/actions/**`, `.github/workflows/*.yml`
+- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.oxlintrc.json`, `.github/dependabot.yml`, `.github/actions/**`, `.github/workflows/*.yml`
 - **Preserved:** Project slug, package manager (`bun` / `pnpm` / `npm`), `apps/`, `packages/`, `supabase/`, `.env*`, and any infra file containing `fullstack-mvp:keep`
 - **Preview first:** Pass `--dry-run` to inspect diffs before writing changes
 

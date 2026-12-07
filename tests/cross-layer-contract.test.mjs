@@ -33,6 +33,7 @@ export const SYNC_INFRA_PATTERNS = [
   'scripts/setup-*.mjs',
   'scripts/lint-*.mjs',
   '.githooks/pre-commit',
+  '.oxlintrc.json',
   '.github/dependabot.yml',
   '.github/actions/**',
   '.github/workflows/*.yml',
@@ -526,7 +527,7 @@ describe('Cross-layer contract checks', () => {
   })
 
   describe('5. sync-infra Documentation Parity', () => {
-    it('verifies README.md documents all 6 sync-infra path patterns from collectInfraFiles()', () => {
+    it('verifies README.md documents all 7 sync-infra path patterns from collectInfraFiles()', () => {
       const readmeContent = readFileSync(join(ROOT, 'README.md'), 'utf8')
       const missing = checkSyncInfraDocs(readmeContent)
       assert.deepEqual(
@@ -550,6 +551,7 @@ describe('Cross-layer contract checks', () => {
       const missing = checkSyncInfraDocs(incompleteReadme)
       assert.deepEqual(missing, [
         'scripts/lint-*.mjs',
+        '.oxlintrc.json',
         '.github/dependabot.yml',
         '.github/actions/**',
       ])

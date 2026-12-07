@@ -334,6 +334,23 @@ describe('hooks/safety-guard.mjs', () => {
         'allow',
       )
     })
+
+    it('denies grouped PR Closes syntax and allows separate Closes lines', () => {
+      assert.equal(
+        runHook('gh pr create --base staging --body "Closes #1, #2"', { cwd: featureRepo }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('gh pr create --base staging --body "Closes #1\nCloses #2"', { cwd: featureRepo })
+          .decision,
+        'allow',
+      )
+    })
+
+    it('denies shell sleep polling loops', () => {
+      assert.equal(runHook('while true; do sleep 5; done').decision, 'deny')
+      assert.equal(runHook('echo "normal command" && git status').decision, 'allow')
+    })
   })
 
   describe('edge cases', () => {
