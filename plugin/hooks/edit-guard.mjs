@@ -51,6 +51,7 @@ function stripCommentLines(text) {
 
 // Built dynamically so plugin-integrity's literal scan of plugin/ never flags this hook.
 const CLIENT_SUPABASE_ENV_RE = new RegExp(['VITE', 'SUPABASE', ''].join('_'))
+const SUB_14PX_TEXT_RE = new RegExp(['\\b(?:text-xs|text-\\[1[0-3]', 'px\\])\\b'].join(''))
 
 const FORCE_ASK_PATTERNS = [
   /(?:^|\/)apps\/api\/drizzle\/.*\.sql$/i,
@@ -60,13 +61,25 @@ const FORCE_ASK_PATTERNS = [
 ]
 
 function checkContentDeny(path, segments) {
-  if (isExemptFromDeny(path) || segments.length === 0) return null
+  if (isExemptFromDeny(path)) return null
+
+  if (/(?:^|\/)apps\/api\/src\/repositories\/(?:.+\/)?index\.tsx?$/i.test(path)) {
+    return {
+      decision: 'deny',
+      reason:
+        'Blocked by edit-guard hook: never create barrel `index.ts` files inside `apps/api/src/repositories/`. Import repository modules directly.',
+    }
+  }
+
+  if (segments.length === 0) return null
 
   const isWebOrEnvPath =
     /(?:^|\/)apps\/web\//i.test(path) ||
     /\.env(?:\.|$)/i.test(path) ||
     /\.dev\.vars(?:\.|$)/i.test(path)
   const isSrcPath = /(?:^|\/)apps\/(?:api|web)\/src\//i.test(path)
+  const isApiOrSharedSrcPath = /(?:^|\/)(?:apps\/api|packages\/shared)\/src\//i.test(path)
+  const isWebSrcPath = /(?:^|\/)apps\/web\/src\/.*\.[cm]?[jt]sx?$/i.test(path)
   const isWebTsxPath = /(?:^|\/)apps\/web\/src\/.*\.tsx$/i.test(path)
   const isDrizzleSqlPath = /(?:^|\/)apps\/api\/drizzle\/.*\.sql$/i.test(path)
 
@@ -94,6 +107,49 @@ function checkContentDeny(path, segments) {
         decision: 'deny',
         reason:
           'Blocked by edit-guard hook: never attach `onClick` to `<div>` or `<span>` in `.tsx` files. Use a semantic `<button type="button">` or `<Link>` instead.',
+      }
+    }
+
+    if (
+      isWebSrcPath &&
+      /(?:\bTODO:|\bFIXME:|\bAgent is\b|\bmock data\b|\bdummy data\b)/i.test(codeText)
+    ) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by edit-guard hook: never put developer TODOs, agent worklogs (`Agent is`), or `mock data`/`dummy data` placeholders in `apps/web/src/`.',
+      }
+    }
+
+    if (isApiOrSharedSrcPath && /\bfrom\s+['"]zod['"]/.test(codeText)) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by edit-guard hook: import from `zod/v4-mini` instead of bare `zod` in `apps/api/src/` and `packages/shared/src/`.',
+      }
+    }
+
+    if (isWebSrcPath && /\bfrom\s+['"]antd['"]/.test(codeText)) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by edit-guard hook: never import `antd` in `apps/web/src/`. Use the project shadcn/ui primitives instead.',
+      }
+    }
+
+    if (isWebTsxPath && /\bsuppressHydrationWarning\b/.test(codeText)) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by edit-guard hook: never use `suppressHydrationWarning` in `apps/web/src/*.tsx`. Fix the underlying SSR/client mismatch instead.',
+      }
+    }
+
+    if (isWebTsxPath && SUB_14PX_TEXT_RE.test(codeText)) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by edit-guard hook: keep UI text at least 14px (`text-sm` or larger) in `apps/web/src/*.tsx`; avoid `text-xs` and sub-14px arbitrary sizes.',
       }
     }
 

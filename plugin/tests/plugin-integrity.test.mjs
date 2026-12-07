@@ -85,6 +85,7 @@ describe('hooks.json integrity', () => {
     for (const [guardName, expectedMatcher, expectedScript] of [
       ['safety-guard', 'run_command', './hooks/safety-guard.mjs'],
       ['edit-guard', 'edit_file|write_file', './hooks/edit-guard.mjs'],
+      ['swarm-guard', 'swarm_wait|swarm', './hooks/swarm-guard.mjs'],
     ]) {
       assert.ok(hooksConfig[guardName], `${guardName} entry must exist`)
       const preToolUse = hooksConfig[guardName].PreToolUse
@@ -110,6 +111,16 @@ describe('hooks.json integrity', () => {
         const scriptPath = resolve(ROOT, match[1])
         assert.ok(existsSync(scriptPath), `Hook script not found: ${match[1]}`)
       }
+    }
+
+    assert.ok(hooksConfig['stop-guard'], 'stop-guard entry must exist')
+    const stopHooks = hooksConfig['stop-guard'].Stop
+    assert.ok(Array.isArray(stopHooks) && stopHooks.length > 0, 'Stop must be non-empty')
+    for (const hook of stopHooks) {
+      assert.equal(hook.type, 'command')
+      const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
+      assert.ok(match, `Expected node script path in command: ${hook.command}`)
+      assert.ok(existsSync(resolve(ROOT, match[1])), `Hook script not found: ${match[1]}`)
     }
 
     assert.ok(hooksConfig['update-notifier'], 'update-notifier entry must exist')

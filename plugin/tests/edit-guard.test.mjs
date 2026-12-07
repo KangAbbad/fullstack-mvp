@@ -282,4 +282,88 @@ describe('hooks/edit-guard.mjs', () => {
       )
     })
   })
+
+  describe('extended domain & copy guards (rules 5-10)', () => {
+    it('denies developer/agent slop in apps/web/src/', () => {
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/routes/orders.tsx',
+          Content: 'export const Page = () => <p>Agent is wiring up the API</p>',
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/routes/orders.tsx',
+          Content: 'export const rows = [{ name: "mock data" }]',
+        }).decision,
+        'deny',
+      )
+    })
+
+    it('denies bare zod imports in apps/api/src and packages/shared/src', () => {
+      assert.equal(
+        runHook('write_file', {
+          Path: 'packages/shared/src/orders.ts',
+          Content: "import { z } from 'zod'\nexport const x = z.string()",
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'packages/shared/src/orders.ts',
+          Content: "import * as z from 'zod/v4-mini'\nexport const x = z.string()",
+        }).decision,
+        'allow',
+      )
+    })
+
+    it('denies antd, suppressHydrationWarning, and sub-14px text classes in apps/web/src', () => {
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/components/Table.tsx',
+          Content: "import { Table } from 'antd'",
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/components/DateLabel.tsx',
+          Content: '<span suppressHydrationWarning>{date}</span>',
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/components/Hint.tsx',
+          Content: '<p className="text-xs text-muted-foreground">Hint</p>',
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/web/src/components/Hint.tsx',
+          Content: '<p className="text-sm text-muted-foreground">Hint</p>',
+        }).decision,
+        'allow',
+      )
+    })
+
+    it('denies barrel index.ts inside apps/api/src/repositories/', () => {
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/api/src/repositories/orders/index.ts',
+          Content: "export * from './find-orders.js'",
+        }).decision,
+        'deny',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'apps/api/src/repositories/orders/find-orders.ts',
+          Content: 'export const findOrders = async () => []',
+        }).decision,
+        'allow',
+      )
+    })
+  })
 })

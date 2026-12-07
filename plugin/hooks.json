@@ -27,6 +27,29 @@
       }
     ]
   },
+  "swarm-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "swarm_wait|swarm",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/swarm-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "stop-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/stop-guard.mjs",
+        "timeout": 5
+      }
+    ]
+  },
   "update-notifier": {
     "SessionStart": [
       {
