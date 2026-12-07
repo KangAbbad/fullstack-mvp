@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.28-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.27-beta.2...v0.1.28-beta.2) (2026-12-07)
+
+
+### Features
+
+* **plugin:** add swarm-guard, stop-guard (UAT + ADR), and expanded edit/safety guards (Refs [#246](https://github.com/KangAbbad/fullstack-mvp/issues/246)) ([#247](https://github.com/KangAbbad/fullstack-mvp/issues/247)) ([30675ac](https://github.com/KangAbbad/fullstack-mvp/commit/30675acd60890132156129b3e3a42a94fe7a592f))
+
 ## [0.1.27-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.26-beta.2...v0.1.27-beta.2) (2026-12-07)
 
 
