@@ -90,9 +90,10 @@ export function AppLayout() {
 
   const { me, role } = profile
   const access = routeAccess(role, activePathname)
+  const isProfileRoute = activePathname === '/profile' || activePathname.startsWith('/profile/')
 
   let routeContent = <Outlet />
-  if (access === 'no-organization') {
+  if (access === 'no-organization' && !isProfileRoute) {
     routeContent = <NoOrganizationAccess />
   } else if (access === 'forbidden') {
     routeContent = <Forbidden />

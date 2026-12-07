@@ -55,6 +55,25 @@ const id = {
     users: 'Pengguna',
     auditLogs: 'Riwayat audit',
   },
+  onboarding: {
+    title: 'Siapkan organisasi Anda',
+    subtitle:
+      'Akun Anda belum terhubung ke organisasi mana pun. Buat organisasi baru sebagai owner atau tunggu undangan dari admin.',
+    ownerTitle: 'Buat organisasi baru',
+    ownerDescription: 'Anda akan menjadi owner dan dapat mengelola anggota serta pengaturan.',
+    orgNameLabel: 'Nama organisasi',
+    orgNamePlaceholder: 'Contoh: Studio Nusantara',
+    submitButton: 'Buat organisasi',
+    submittingButton: 'Membuat organisasi...',
+    successToast: 'Organisasi berhasil dibuat.',
+    errorFallback: 'Gagal membuat organisasi. Coba lagi.',
+    memberTitle: 'Bergabung lewat undangan',
+    memberDescription:
+      'Jika Anda diundang ke organisasi yang sudah ada, minta owner atau admin menambahkan email Anda, lalu muat ulang akses.',
+    reloadButton: 'Muat ulang akses',
+    reloadingButton: 'Memeriksa akses...',
+    signOutButton: 'Keluar',
+  },
 }
 
 type Dict = typeof id
@@ -101,6 +120,25 @@ const en: Dict = {
   shell: {
     users: 'Users',
     auditLogs: 'Audit log',
+  },
+  onboarding: {
+    title: 'Set up your organization',
+    subtitle:
+      'Your account is not linked to any organization yet. Create a new organization as owner or wait for an invitation from an admin.',
+    ownerTitle: 'Create a new organization',
+    ownerDescription: 'You will become the owner and can manage members and settings.',
+    orgNameLabel: 'Organization name',
+    orgNamePlaceholder: 'e.g. Acme Studio',
+    submitButton: 'Create organization',
+    submittingButton: 'Creating organization...',
+    successToast: 'Organization created successfully.',
+    errorFallback: 'Failed to create organization. Please try again.',
+    memberTitle: 'Join via invitation',
+    memberDescription:
+      'If you were invited to an existing organization, ask its owner or admin to add your email, then reload your access.',
+    reloadButton: 'Check access',
+    reloadingButton: 'Checking access...',
+    signOutButton: 'Sign out',
   },
 }
 
