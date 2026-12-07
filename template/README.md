@@ -8,13 +8,16 @@ Choose one of two local modes:
 
 ### Mode A: Local + Remote Staging (Recommended)
 
+> **New to this project?** Start with the 1-page jargon-free [Quickstart Guide](./docs/QUICKSTART.md).
+
 Connects your local web (`http://localhost:3760`) and API (`http://localhost:3761`) servers directly to Supabase Staging so auth, CRUD, and RLS behave like production:
 
 ```bash
-__PACKAGE_MANAGER__ run setup:staging
-__PACKAGE_MANAGER__ run setup:check
+__PACKAGE_MANAGER__ run setup:start
 __PACKAGE_MANAGER__ run dev
 ```
+
+For individual setup steps (`setup:staging`, `setup:prod`, `setup:check`, `setup:github`, `setup:cloudflare`), see the commands table below or [docs/ENVIRONMENT_SETUP.md](./docs/ENVIRONMENT_SETUP.md).
 
 ### Mode B: Local + Docker (Offline)
 
@@ -50,6 +53,7 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 | `__PACKAGE_MANAGER__ run db:generate`      | Generate Drizzle SQL migrations from schema changes                                |
 | `__PACKAGE_MANAGER__ run db:migrate`       | Apply pending Drizzle migrations to the configured database                        |
 | `__PACKAGE_MANAGER__ run db:seed`          | Run the database seed script                                                       |
+| `__PACKAGE_MANAGER__ run setup:start`      | Recommended guided setup wizard for GitHub, Cloudflare, and local/staging env      |
 | `__PACKAGE_MANAGER__ run setup:staging`    | Interactive setup for local env, Hyperdrive, R2, and optional staging secrets      |
 | `__PACKAGE_MANAGER__ run setup:prod`       | Configure Cloudflare Worker and GitHub Actions production secrets                  |
 | `__PACKAGE_MANAGER__ run setup:check`      | Read-only check of local environment readiness                                     |
@@ -80,6 +84,7 @@ Agent rules in `.agents/` are plain Markdown/JSON and editor-agnostic: Antigravi
 
 ## Documentation
 
+- [Quickstart Guide](./docs/QUICKSTART.md) — 1-page jargon-free guide for first-time setup
 - [Environment Setup SOP](./docs/ENVIRONMENT_SETUP.md) — Local, Staging, Cloudflare, GitHub, and Production configuration
 - [Architecture Overview](./docs/ARCHITECTURE.md) — Runtime boundaries, SSR cookie bridge, and shared contracts
 - [Troubleshooting Guide](./docs/TROUBLESHOOTING.md) — Common fixes for CORS, localhost cookies, Hyperdrive caching, and RLS
