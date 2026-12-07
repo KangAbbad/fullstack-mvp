@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.27-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.26-beta.2...v0.1.27-beta.2) (2026-12-07)
+
+
+### Features
+
+* **guardrails:** programmatic edit-guard, oxlint complexity rules, and 8-case skill evals ([#241](https://github.com/KangAbbad/fullstack-mvp/issues/241)) ([479c043](https://github.com/KangAbbad/fullstack-mvp/commit/479c043d3624f2453554675b828cf8734da05068))
+* **plugin:** check weekly and 5h swarm quota via agy usage --json (Refs [#242](https://github.com/KangAbbad/fullstack-mvp/issues/242)) ([#243](https://github.com/KangAbbad/fullstack-mvp/issues/243)) ([9bc442b](https://github.com/KangAbbad/fullstack-mvp/commit/9bc442b5f90451479bde1edbaa449f2f60a64e4e))
+
 ## [0.1.26-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.25-beta.2...v0.1.26-beta.2) (2026-12-06)
 
 
