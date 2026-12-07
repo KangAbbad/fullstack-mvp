@@ -376,12 +376,42 @@ function checkSegment({ cleaned, words }, cwd) {
     }
   }
 
+  // 9. Block grouped PR issue-closing syntax (`Closes #1, #2` instead of separate `Closes #N` lines)
+  if (/\bgh\s+pr\s+(?:create|edit)\b/.test(cleaned)) {
+    if (/\b(?:Closes|Fixes|Resolves)\s+#\d+\s*,\s*#\d+/i.test(words.join(' '))) {
+      return {
+        decision: 'deny',
+        reason:
+          'Blocked by safety-guard hook: use a separate `Closes #N` keyword for each issue instead of grouping numbers like `Closes #1, #2`.',
+      }
+    }
+  }
+
+  // 10. Block shell `sleep` polling loops inside a single segment
+  if (/\b(?:while|until)\b[\s\S]*\bsleep\b/.test(cleaned)) {
+    return {
+      decision: 'deny',
+      reason:
+        'Blocked by safety-guard hook: reactive delegation forbids polling with shell `sleep` loops. End your turn to wake reactively or use `schedule`.',
+    }
+  }
+
   return null
 }
 
 function checkCommand(commandLine, cwd) {
+  const segments = parseSegments(commandLine)
+  const combinedCleaned = segments.map((s) => s.cleaned).join(' ')
+  if (/\b(?:while|until)\b[\s\S]*?\bsleep\b/.test(combinedCleaned)) {
+    return {
+      decision: 'deny',
+      reason:
+        'Blocked by safety-guard hook: reactive delegation forbids polling with shell `sleep` loops. End your turn to wake reactively or use `schedule`.',
+    }
+  }
+
   let ask = null
-  for (const seg of parseSegments(commandLine)) {
+  for (const seg of segments) {
     const r = checkSegment(seg, cwd)
     if (r?.decision === 'deny') return r
     if (r && !ask) ask = r

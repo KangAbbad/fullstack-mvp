@@ -130,9 +130,9 @@ ${c.bold('Plugin Subcommands:')}
 
 ${c.bold('Infra Sync Subcommand:')}
   sync-infra [target-dir]         Refresh scripts/setup-*.mjs, scripts/lint-*.mjs, .githooks/pre-commit,
-                                  .github/dependabot.yml, .github/actions/**, and .github/workflows/*.yml
-                                  in an existing project from the bundled template, preserving slug and
-                                  package manager (apps/ and packages/ are never touched).
+                                  .oxlintrc.json, .github/dependabot.yml, .github/actions/**, and
+                                  .github/workflows/*.yml in an existing project from the bundled template,
+                                  preserving slug and package manager (apps/ and packages/ are never touched).
     --dry-run                     Show a diff preview without writing files
     Files containing the marker "${SYNC_KEEP_MARKER}" are skipped.
 
@@ -1080,6 +1080,10 @@ function collectInfraFiles() {
   const preCommit = join(TEMPLATE_DIR, '.githooks', 'pre-commit')
   if (existsSync(preCommit)) {
     relPaths.push(join('.githooks', 'pre-commit'))
+  }
+  const oxlintrc = join(TEMPLATE_DIR, '.oxlintrc.json')
+  if (existsSync(oxlintrc)) {
+    relPaths.push('.oxlintrc.json')
   }
   const dependabotYml = join(TEMPLATE_DIR, '.github', 'dependabot.yml')
   if (existsSync(dependabotYml)) {
