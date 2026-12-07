@@ -11,9 +11,18 @@ Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **
 
 ## 0. Jalur Cepat (Direkomendasikan): CLI Setup Mandiri
 
-Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, jalankan CLI interaktif bawaan langsung di terminal Anda sendiri (password & token di-_mask_ dan tidak pernah masuk ke chat AI):
+> **Baru pertama kali setup?** Lihat panduan 1 halaman bebas jargon di [QUICKSTART.md](./QUICKSTART.md).
 
-> **Catatan Password Database:** Saat diminta password oleh `setup:staging` atau `setup:prod`, masukkan **password mentah** (belum di-URL-encode). Anda bisa menempel URI Session Pooler dari Supabase apa adanya beserta `[YOUR-PASSWORD]` atau `[YOUR-DATABASE-PASSWORD]`. CLI akan men-URL-encode karakter khusus secara otomatis.
+Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, jalankan satu perintah wizard utama ini langsung di terminal Anda sendiri (password & token di-_mask_ dan tidak pernah masuk ke chat AI):
+
+```bash
+# Satu perintah utama untuk memandu setup GitHub, Cloudflare, dan Supabase Lokal + Staging sekaligus
+__PACKAGE_MANAGER__ run setup:start
+```
+
+> **Catatan Password Database:** Saat diminta password oleh `setup:start`, `setup:staging`, atau `setup:prod`, masukkan **password mentah** (belum di-URL-encode). Anda bisa menempel URI Session Pooler dari Supabase apa adanya beserta `[YOUR-PASSWORD]` atau `[YOUR-DATABASE-PASSWORD]`. CLI akan men-URL-encode karakter khusus secara otomatis.
+
+Jika Anda hanya ingin menjalankan langkah tertentu secara terpisah, gunakan perintah individual berikut:
 
 ```bash
 # Gate #1: Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc env.staging, R2 staging/prod, serta opsi push GitHub Actions & Worker staging secrets)

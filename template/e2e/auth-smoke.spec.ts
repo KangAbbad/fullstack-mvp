@@ -8,14 +8,16 @@ import { expect, test, type Page } from '@playwright/test'
  * - No browser traffic to `*.supabase.co` on public pages
  * - HTML/JS responses do not embed `VITE_SUPABASE_*` or `sb_publishable_`
  * - `GET /api/auth/session` is unauthenticated without cookies
- * - Optional password login when `E2E_AUTH_EMAIL` + `E2E_AUTH_PASSWORD` are set
+ * - Protected `/profile` route redirects unauthenticated users to `/login`
+ * - Optional password login & 2-path organization onboarding UI check when `E2E_AUTH_EMAIL` + `E2E_AUTH_PASSWORD` are set
  *
  * Manual staging checklist (do not run against prod):
  * 1. DevTools → Application → Cookies: access/refresh are HttpOnly (`starter_*` or `__Host-starter_*`)
  * 2. Network: login/signup/refresh never call `*.supabase.co` from the browser; only same-origin `/api/auth/*`
  * 3. After login, `GET /api/auth/session` returns `{ authenticated: true, ... }` without tokens
- * 4. Logout clears session cookies; protected routes redirect to `/login`
- * 5. OAuth Google (if enabled): start → provider → `/api/auth/callback` sets cookies server-side
+ * 4. For a newly signed-up account (`memberships: []`), `/` shows the 2-path onboarding screen (Create Organization form + Check access / Sign out), `/profile` remains accessible, and creating an organization transitions immediately to the owner dashboard
+ * 5. Logout clears session cookies; protected routes redirect to `/login`
+ * 6. OAuth Google (if enabled): start → provider → `/api/auth/callback` sets cookies server-side
  */
 
 const env =
@@ -70,6 +72,13 @@ async function assertNoClientSupabaseExposure(page: Page) {
 test.describe('Auth & routing smoke', () => {
   test('redirects unauthenticated root access to /login', async ({ page }) => {
     await page.goto('/')
+
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
+    await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
+  })
+
+  test('redirects unauthenticated /profile access to /login', async ({ page }) => {
+    await page.goto('/profile')
 
     await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
@@ -186,5 +195,46 @@ test.describe('Auth & routing smoke', () => {
     expect(session.authenticated).toBe(true)
     expect(session.access_token).toBeUndefined()
     expect(session.refresh_token).toBeUndefined()
+  })
+
+  test('renders 2-path organization onboarding when authenticated user has zero memberships', async ({
+    page,
+  }) => {
+    test.skip(
+      !hasE2eCredentials,
+      'Set E2E_AUTH_EMAIL and E2E_AUTH_PASSWORD to verify organization onboarding against a real Auth + API backend.',
+    )
+
+    await page.goto('/login')
+    await page.getByLabel(/^Email/).fill(e2eAuthEmail!)
+    await page.getByLabel(/^Kata sandi/).fill(e2eAuthPassword!)
+
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 }),
+      page.getByRole('button', { name: 'Masuk' }).click(),
+    ])
+
+    const meResponse = await page.request.get('/api/me')
+    expect(meResponse.ok()).toBeTruthy()
+    const me = (await meResponse.json()) as { memberships?: unknown[] }
+    test.skip(
+      (me.memberships?.length ?? 0) > 0,
+      'Authenticated E2E user already belongs to an organization; use a fresh account with memberships: [] to exercise onboarding.',
+    )
+
+    await expect(
+      page.getByRole('heading', { name: /Siapkan organisasi Anda|Set up your organization/ }),
+    ).toBeVisible()
+    await expect(page.getByLabel(/Nama organisasi|Organization name/)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Buat organisasi|Create organization/ }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: /Muat ulang akses|Check access/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Keluar|Sign out/ })).toBeVisible()
+
+    // Ensure /profile remains accessible without being blocked by onboarding.
+    await page.goto('/profile')
+    await expect(page).toHaveURL(/\/profile$/)
+    await expect(page.getByRole('heading', { name: /Profil|Profile/ })).toBeVisible()
   })
 })
