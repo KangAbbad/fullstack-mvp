@@ -76,6 +76,10 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
 - **Edit guard (`PreToolUse` on `edit_file|write_file`, `hooks/edit-guard.mjs`):** Blocks unsafe file edits (`VITE_`-prefixed Supabase keys in `apps/web/` or env files, `service_role` in `apps/api/src/` or `apps/web/src/`, `<div onClick>` / `<span onClick>` in `apps/web/src/*.tsx`, and `ALTER TYPE ... ADD VALUE` + `CREATE TABLE|POLICY` without `COMMIT;` in `apps/api/drizzle/*.sql`) and triggers `force_ask` confirmation on High Expected Pain paths (`apps/api/drizzle/*.sql`, `db/schema.ts`, `db/rls.ts`, `middleware/auth.ts`, `wrangler.jsonc`).
 - **Update notifier (`SessionStart`, `hooks/check-update.mjs`):** Checks `plugin.json` on `main` at most once every 24 hours (1.5s timeout, silent offline failure) and prints a one-time reminder when a newer version is published.
 
+### Scripts (`scripts/`)
+
+- **Swarm quota pre-flight (`scripts/check-swarm-quota.mjs`):** Queries `agy usage --json` to compute live Weekly and 5-Hour remaining quota, detect exhausted pools (`weekly === 0` or `disabled: true`), and output budget zones and concurrency caps for `/swarm` Pre-Flight and Inter-Wave gates.
+
 ### Bundled Skills (`skills/`)
 
 - **Workflow & Orchestration:** `mvp-bootstrap`, `mvp-migrate`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`
