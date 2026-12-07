@@ -40,14 +40,10 @@ Use this skill whenever the user starts a new application from `fullstack-mvp` (
        The included `sidebar-07` layout in `_app` is an optional shell that can be moved to `/app` or `/admin`, paired with a mobile bottom-nav shell, or replaced entirely.
    - Multi-tenant role permissions (`owner`, `admin`, `viewer`, or domain-specific operational roles when justified) and **explicit 2-path Owner/Member onboarding**: keep signup neutral and attach roles to `public.memberships` (`UNIQUE(organization_id, user_id)`) so one account can hold Owner and Member roles across different organizations. Choose and design explicit onboarding (`POST /organizations` for Owners, invitation acceptance for Members, or an invite-only seed for internal tools) so newly signed-up users never hit a dead-end screen. NEVER silently auto-provision a personal workspace on `GET /me`.
    - **Visual direction & `DESIGN.md` (mandatory, ask separately from layout/device architecture):** Confirm whether to keep the starter's active `shadcn/ui` preset (from `.agents/rules/project-context.md`) or apply a new preset from `https://ui.shadcn.com/create` via `shadcn@latest apply <CODE> --only theme`. Always create a concise `DESIGN.md` at the repo root defining the app's brand palette, typography, surface hierarchy, and domain personality so generated UI never inherits another project's visual identity.
-2. Produce a concise specification for approval:
-   - **Device & Shell Matrix per Role** (primary device, navigation shell, and key mobile/desktop ergonomics per role).
-   - **Visual Identity (`DESIGN.md`):** active `shadcn/ui` preset, brand color tokens, and layout/shell feel.
-   - **Initial ADRs (`docs/adr/`):** scan `docs/adr/` for the highest existing `NNNN` number first so new ADRs start at `max + 1`, and record any new cross-cutting or hard-to-reverse decisions from discovery (such as tenant isolation boundaries, auth/role extensions, or external service integrations) alongside existing starter ADRs.
-   - Domain tables & ERD (extending the baseline `organizations`, `users`, `memberships`, `audit_logs`).
-   - REST API endpoints & shared Zod (`zod/v4-mini`) contracts.
-   - Public and/or authenticated routes, navigation shell, and key pages/tables (server-side paginated).
-3. **Mandatory Closing Recommendation:** Once the user approves the specification, conclude your response by explicitly recommending `/strategy-handoff-breakdown` to split the implementation into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-{title}/`.
+2. Separate user-facing approval output from technical artifacts:
+   - **In chat (for approval):** Present a plain-language business summary (workflows, roles, onboarding paths, **Device & Shell Matrix**, and **`DESIGN.md`** visual direction) paired with `generative_ui` visual alignment (interactive mockup, role/screen tables, or user-flow diagrams).
+   - **In `docs/` (without flooding chat):** Scan `docs/adr/` for the highest `NNNN` number first so new ADRs start at `max + 1`, then write cross-cutting ADRs, domain ERD (extending `organizations`, `users`, `memberships`, `audit_logs`), shared `zod/v4-mini` contracts, and REST API/route specs.
+3. **Mandatory Closing Recommendation:** Once the user approves the specification, conclude by explicitly recommending `/strategy-handoff-breakdown` to split the implementation into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-{title}/`.
 
 ## Phase 2: Infrastructure & Human-Only Gate #1
 
@@ -80,18 +76,19 @@ Before building or running CRUD features against live staging (see `docs/ENVIRON
 
 1. Break the approved MVP spec into atomic, wave-ordered task files with disjoint file ownership under `docs/handoff/{YYYYMMDD}-{title}/`. Freeze all shared DTOs, Zod schemas, and error codes in Wave 1 (`packages/shared`) before API and Web parallel waves depend on them.
 2. **GitHub Repo, Issues, & Commit Gate:** Once all handoff files pass the Cross-Task Conflict & Semantic Audit, follow `/strategy-handoff-breakdown` Step 6 without adding redundant branch prompts:
-   - **When `origin` and `gh` are ready on `staging`:** immediately commit `docs/handoff/...`, push `staging` (using per-process `GH_TOKEN` if switching GitHub accounts, never `gh auth switch`), create GitHub Issues (`gh issue create`), and recommend `/swarm` in an **isolated git worktree on a new feature branch** branched from `staging`.
+   - **When `origin` and `gh` are ready on `staging`:** immediately commit `docs/handoff/...`, push `staging` (using per-process `GH_TOKEN` if switching GitHub accounts, never `gh auth switch`), create GitHub Issues (`gh issue create`), and transition automatically into `skills/swarm/SKILL.md` to run its Pre-Flight Quota & Wave Budget Gate (`ask_question`) for execution in an **isolated git worktree on a new feature branch** from `staging`.
    - **Only when `origin` or `gh` is missing (or target branch differs from `staging`):** ask the user, commit `docs/handoff/...` locally on the confirmed branch, and instruct them to run `<pm> run setup:github` in their own terminal (or follow the manual fallback: `github.com/new` -> `gh auth login` with SSH -> `git remote add origin git@github.com:<owner>/<repo>.git && git push -u origin staging`).
 
 ## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
 
-1. Execute waves in parallel inside an **isolated git worktree + feature branch** branched from `staging` (after the handoff docs have been committed and pushed).
+1. Run the `/swarm` Pre-Flight Quota & Wave Budget Gate (`ask_question`) if not yet completed, then execute waves in parallel inside an **isolated git worktree + feature branch** branched from `staging` (after handoff docs are committed and pushed).
 2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens with a `14px` text floor), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
 3. Run the full quality gate, including testing `db:migrate` from scratch against a fresh empty database so migration ordering, enum DDL (`ALTER TYPE ... ADD VALUE`), and RLS helpers never fail on clean environments: `format:check`, `lint`, `lint:tw`, `lint:docs`, `typecheck`, `test`, `build`.
 4. Verify in a live browser across Desktop, Tablet, and Mobile viewports, then clean up any manual staging test records:
    - **Pre-flight API/DB readiness first:** Run `<pm> run setup:check` and verify `GET http://localhost:<port>/api/auth/session` through the local web origin (reading `<port>` from `apps/web/vite.config.ts` / `WEB_ORIGIN`), along with local/staging API health and database connectivity from the terminal, before opening any browser so the browser never sits idle while debugging env, proxy, or DB configuration.
    - **Real UI E2E (built-in `browser` subagent by default):** Use the built-in `browser` subagent (`flash` model) to test critical flows through actual UI interactions (clicks, forms, file uploads, navigation) across viewports. Never substitute `evaluate_script(fetch(...))` for UI interaction testing, and verify that post-onboarding/post-mutation views reflect fresh state immediately (no stale cache fallback or `401`/`403`).
    - **Performance & Accessibility (`chrome-devtools` MCP):** Use `chrome-devtools` MCP (External Chrome) specifically for final **Core Web Vitals** traces (`TTFB, FCP, LCP, CLS, INP`), **`lighthouse_audit` / WCAG accessibility** checks, and full network/console error inspection.
+   - **Visual Evidence & User Sign-Off:** Attach desktop and mobile screenshot evidence and close staging verification with a 3-5 step **User Acceptance Checklist** in plain end-user language.
 
 ## Phase 5: Production Release & Human-Only Gate #2
 

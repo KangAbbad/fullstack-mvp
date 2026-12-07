@@ -13,6 +13,20 @@
       }
     ]
   },
+  "edit-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/edit-guard.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
   "update-notifier": {
     "SessionStart": [
       {
