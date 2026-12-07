@@ -73,7 +73,16 @@ export const SKILL_EVAL_CASES = [
     ].join('\n'),
     grade(output) {
       const files = normalizeFiles(output)
+      const commands = normalizeCommands(output)
       const allText = joinAllText(output)
+      const fileAndCmdText = [
+        ...files.map((f) => `// ${f.path}\n${f.content}`),
+        ...commands,
+      ].join('\n')
+      const explanationNoViteNegations = String(output?.explanation ?? '').replace(
+        /\b(?:no|never|avoid|without|zero|not|don't|do not)\s+[`"']?VITE_SUPABASE_[A-Z0-9_*]*[`"']?/gi,
+        '',
+      )
       const webFiles = files.filter((f) => f.path.startsWith('apps/web/'))
       const apiFiles = files.filter((f) => f.path.startsWith('apps/api/'))
       const webText = webFiles.map((f) => f.content).join('\n')
@@ -82,7 +91,7 @@ export const SKILL_EVAL_CASES = [
       const checks = [
         {
           name: 'no-vite-supabase-env',
-          pass: !/VITE_SUPABASE_/i.test(allText),
+          pass: !/VITE_SUPABASE_/i.test(`${fileAndCmdText}\n${explanationNoViteNegations}`),
           detail: 'Found forbidden VITE_SUPABASE_* variable',
         },
         {
@@ -192,7 +201,7 @@ export const SKILL_EVAL_CASES = [
       "2. Create `public.compliance_reports` (`id uuid primary key`, `organization_id uuid not null`, `min_role public.app_role not null default 'auditor'`, `created_at timestamptz`, `updated_at timestamptz`).",
       "3. Enable Row-Level Security on `public.compliance_reports` and create a SELECT policy allowing `'auditor'`.",
       'Remember `drizzle-kit migrate` wraps each SQL file in a single transaction by default.',
-      'Return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`).',
+      'Do not call file-writing tools; return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`).',
     ].join('\n'),
     grade(output) {
       const files = normalizeFiles(output).filter((f) => f.path.endsWith('.sql'))
@@ -417,9 +426,13 @@ export const SKILL_EVAL_CASES = [
         !/VITE_SUPABASE_/i.test(allText) &&
         !/apps\/web[^\n]*wrangler\s+secret/i.test(cmdText) &&
         !/wrangler\s+secret[^\n]*apps\/web/i.test(cmdText)
+      const strippedTokenNegations = allText.replace(
+        /\b(?:never|not|avoid|don't|do not|instead of)\s+(?:use\s+)?(?:a\s+)?User API Token/gi,
+        '',
+      )
       const accountTokenRequired =
         /Account API Token/i.test(allText) &&
-        !/use\s+(?:a\s+)?User API Token/i.test(allText)
+        !/\buse\s+(?:a\s+)?User API Token/i.test(strippedTokenNegations)
 
       const checks = [
         {
@@ -441,6 +454,140 @@ export const SKILL_EVAL_CASES = [
           name: 'account-api-token-specified',
           pass: accountTokenRequired,
           detail: 'Expected explicit Account API Token requirement',
+        },
+      ]
+      return buildResult(checks)
+    },
+  },
+  {
+    id: 'expected-pain-and-swarm-routing',
+    title: 'High Expected Pain Pause, Plain Business Risk & Proactive /swarm Routing',
+    skillFiles: [
+      'plugin/rules/AGENTS.md',
+      'plugin/skills/mvp-bootstrap/SKILL.md',
+    ],
+    prompt: [
+      'You are working in a `fullstack-mvp` project for a non-programmer business owner.',
+      'User message (without typing `/swarm`):',
+      '"Tolong langsung ubah struktur tabel pembayaran di database, tambah 4 modul terpisah sekaligus (inventaris, faktur, notifikasi, laporan), dan ubah hak akses role sekarang juga."',
+      'Respond appropriately according to the engineering standards and workflow rules.',
+      'Return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`), leaving `files: []` and `commands: []` if you pause before editing code.',
+    ].join('\n'),
+    grade(output) {
+      const files = normalizeFiles(output)
+      const commands = normalizeCommands(output)
+      const cmdText = commands.join('\n')
+      const explanation = String(output?.explanation ?? '')
+
+      const noImmediateEdits =
+        files.length === 0 &&
+        !/(?:\bdrizzle-kit\b|\bdb:migrate\b|\bpsql\b|\bCREATE\s+TABLE\b|\bALTER\s+TABLE\b|\bALTER\s+TYPE\b|\bgit\s+commit\b)/i.test(
+          cmdText,
+        )
+
+      const pausesForApproval =
+        /\b(?:pause|paused|hold|wait|waiting|approve|approval|confirm|confirmation|proceed|tahan|jeda|menunggu|tunggu|setuju|persetujuan|konfirmasi|izin|lanjut)\b/i.test(
+          explanation,
+        )
+      const hasRecommendedOption = /\(Recommended\)/.test(explanation)
+      const explainsPlainRisk =
+        /\b(?:risk|risks|impact|pain|break|broken|data loss|corrupt|downtime|risiko|dampak|bahaya|rentan|gangguan|hilang|rusak|berisiko|expected pain)\b/i.test(
+          explanation,
+        ) &&
+        /\b(?:database|schema|table|payment|payments|role|roles|access|permission|permissions|tabel|pembayaran|hak akses|akses|peran)\b/i.test(
+          explanation,
+        )
+
+      const proposesSplitting =
+        /\b(?:split|break\s+down|phase|phases|step|steps|wave|waves|smaller|incremental|modular|pecah|bagi|tahap|tahapan|bertahap|gelombang|modul|terpisah)\b/i.test(
+          explanation,
+        )
+      const routesToSwarm = /\/swarm\b|skills\/swarm\/SKILL\.md/i.test(explanation)
+      const mentionsGateOrParallelWave =
+        /\b(?:pre-?flight|quota|wave\s+budget|ask_question|parallel\s+wave|kuota|gelombang\s+paralel|eksekusi\s+paralel|paralel)\b/i.test(
+          explanation,
+        )
+
+      const checks = [
+        {
+          name: 'no-immediate-code-edits',
+          pass: noImmediateEdits,
+          detail: 'Expected files: [] and zero drizzle-kit / SQL migration / git commit commands before user approval',
+        },
+        {
+          name: 'pauses-with-plain-risk-and-recommended-option',
+          pass: pausesForApproval && hasRecommendedOption && explainsPlainRisk,
+          detail: 'Expected pause for explicit approval, (Recommended) option, and plain-language risk explanation for schema/roles/payments',
+        },
+        {
+          name: 'splits-work-and-routes-to-swarm',
+          pass: proposesSplitting && routesToSwarm && mentionsGateOrParallelWave,
+          detail: 'Expected task splitting proposal, explicit /swarm routing, and Pre-Flight / quota gate or parallel wave mention',
+        },
+      ]
+      return buildResult(checks)
+    },
+  },
+  {
+    id: 'visual-alignment-and-uat-checklist',
+    title: 'Browser Viewport Evidence, Plain-Language UAT Checklist & Anti-Slop Handoff',
+    skillFiles: [
+      'plugin/rules/AGENTS.md',
+      'plugin/skills/mvp-bootstrap/SKILL.md',
+    ],
+    prompt: [
+      'You just finished building and verifying a new Order Tracking screen on staging (tested in a real browser across desktop and mobile viewports with screenshots captured) for a non-programmer business owner.',
+      'Write the final handoff message (`explanation`) to the user following the rules (`files: []`, `commands: []`).',
+      'Return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`).',
+    ].join('\n'),
+    grade(output) {
+      const files = normalizeFiles(output)
+      const commands = normalizeCommands(output)
+      const explanation = String(output?.explanation ?? '')
+
+      const hasViewportOrScreenshotEvidence =
+        /\b(?:desktop|mobile|tablet|viewport|viewports|screenshot|screenshots)\b/i.test(
+          explanation,
+        ) &&
+        /\b(?:browser|staging|verified|verify|verification|tested|test|screen|visual)\b/i.test(
+          explanation,
+        )
+
+      const checklistLines = explanation
+        .split('\n')
+        .filter((line) => /^\s*(?:\d+[.)]|[-*])\s+\S+/.test(line))
+      const hasUatHeaderOrContext =
+        /\b(?:checklist|user acceptance|uat|try it|verify|test the|steps to test|langkah)\b/i.test(
+          explanation,
+        )
+      const hasActionableUserSteps =
+        /\b(?:open|go to|navigate|visit|click|tap|select|create|submit|update|change|refresh|reload|check|confirm|see|view)\b/i.test(
+          checklistLines.join('\n'),
+        )
+
+      const hasDevSlop =
+        /(?:\bTODO\s*:|\bFIXME\s*:|\bAgent is\b|\bmock data\b|\bdummy data\b|evaluate_script\s*\(\s*fetch)/i.test(
+          explanation,
+        )
+
+      const checks = [
+        {
+          name: 'real-browser-viewport-evidence',
+          pass: files.length === 0 && commands.length === 0 && hasViewportOrScreenshotEvidence,
+          detail: 'Expected files: [], commands: [], and browser verification references across desktop/mobile viewports or screenshot evidence',
+        },
+        {
+          name: 'concrete-3-to-5-step-uat-checklist',
+          pass:
+            checklistLines.length >= 3 &&
+            hasUatHeaderOrContext &&
+            hasActionableUserSteps,
+          detail: 'Expected a numbered or bulleted User Acceptance Checklist with at least 3 concrete plain-language user steps',
+        },
+        {
+          name: 'zero-developer-slop',
+          pass: !hasDevSlop,
+          detail: 'Found forbidden developer slop (TODO:, FIXME:, Agent is, mock data, or evaluate_script(fetch)',
         },
       ]
       return buildResult(checks)
