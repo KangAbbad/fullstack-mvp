@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.29-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.28-beta.2...v0.1.29-beta.2) (2026-12-07)
+
+
+### Features
+
+* vibe coder readiness (90% non-programmer) ([#258](https://github.com/KangAbbad/fullstack-mvp/issues/258)) ([b15abab](https://github.com/KangAbbad/fullstack-mvp/commit/b15ababf136f430285411ed9715e894a0760ba14)), closes [#257](https://github.com/KangAbbad/fullstack-mvp/issues/257)
+
 ## [0.1.28-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.27-beta.2...v0.1.28-beta.2) (2026-12-07)
 
 
