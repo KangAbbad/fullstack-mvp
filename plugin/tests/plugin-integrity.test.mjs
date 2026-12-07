@@ -82,21 +82,34 @@ describe('hooks.json integrity', () => {
     assert.ok(existsSync(hooksPath), 'hooks.json must exist')
     const hooksConfig = JSON.parse(readFileSync(hooksPath, 'utf8'))
 
-    assert.ok(hooksConfig['safety-guard'], 'safety-guard entry must exist')
-    const preToolUse = hooksConfig['safety-guard'].PreToolUse
-    assert.ok(Array.isArray(preToolUse) && preToolUse.length > 0, 'PreToolUse must be non-empty')
+    for (const [guardName, expectedMatcher, expectedScript] of [
+      ['safety-guard', 'run_command', './hooks/safety-guard.mjs'],
+      ['edit-guard', 'edit_file|write_file', './hooks/edit-guard.mjs'],
+    ]) {
+      assert.ok(hooksConfig[guardName], `${guardName} entry must exist`)
+      const preToolUse = hooksConfig[guardName].PreToolUse
+      assert.ok(
+        Array.isArray(preToolUse) && preToolUse.length > 0,
+        `${guardName}.PreToolUse must be non-empty`,
+      )
 
-    const runCommandMatcher = preToolUse.find((entry) => entry.matcher === 'run_command')
-    assert.ok(runCommandMatcher, 'PreToolUse must contain a run_command matcher')
-    assert.ok(Array.isArray(runCommandMatcher.hooks) && runCommandMatcher.hooks.length > 0)
+      const matcherEntry = preToolUse.find((entry) => entry.matcher === expectedMatcher)
+      assert.ok(matcherEntry, `${guardName}.PreToolUse must contain a ${expectedMatcher} matcher`)
+      assert.ok(Array.isArray(matcherEntry.hooks) && matcherEntry.hooks.length > 0)
 
-    for (const hook of runCommandMatcher.hooks) {
-      assert.equal(hook.type, 'command')
-      assert.equal(typeof hook.command, 'string')
-      const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
-      assert.ok(match, `Expected node script path in command: ${hook.command}`)
-      const scriptPath = resolve(ROOT, match[1])
-      assert.ok(existsSync(scriptPath), `Hook script not found: ${match[1]}`)
+      for (const hook of matcherEntry.hooks) {
+        assert.equal(hook.type, 'command')
+        assert.equal(typeof hook.command, 'string')
+        const match = hook.command.match(/\bnode\s+(\.\/[^\s]+)/)
+        assert.ok(match, `Expected node script path in command: ${hook.command}`)
+        assert.equal(
+          match[1],
+          expectedScript,
+          `Expected ${guardName} hook script to be ${expectedScript}`,
+        )
+        const scriptPath = resolve(ROOT, match[1])
+        assert.ok(existsSync(scriptPath), `Hook script not found: ${match[1]}`)
+      }
     }
 
     assert.ok(hooksConfig['update-notifier'], 'update-notifier entry must exist')
