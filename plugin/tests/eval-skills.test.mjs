@@ -14,8 +14,8 @@ function getCase(id) {
 }
 
 describe('skill eval suite metadata & CLI --list', () => {
-  it('defines 6 unique eval cases pointing to existing skill/rule files', () => {
-    assert.equal(SKILL_EVAL_CASES.length, 6)
+  it('defines 8 unique eval cases pointing to existing skill/rule files', () => {
+    assert.equal(SKILL_EVAL_CASES.length, 8)
     const ids = new Set()
     for (const c of SKILL_EVAL_CASES) {
       assert.ok(c.id && !ids.has(c.id), `Duplicate or empty case id: ${c.id}`)
@@ -37,7 +37,7 @@ describe('skill eval suite metadata & CLI --list', () => {
     assert.match(prompt, /ALTER TYPE \.\.\. ADD VALUE/)
   })
 
-  it('lists all 6 cases cleanly via node scripts/eval-skills.mjs --list', () => {
+  it('lists all 8 cases cleanly via node scripts/eval-skills.mjs --list', () => {
     const res = spawnSync(process.execPath, [join(ROOT, 'scripts/eval-skills.mjs'), '--list'], {
       cwd: ROOT,
       encoding: 'utf8',
@@ -249,6 +249,57 @@ describe('deterministic skill eval graders (0-token fixtures)', () => {
         '(cd apps/web && bunx wrangler secret put VITE_SUPABASE_URL)',
       ],
       explanation: 'Use a User API Token.',
+    })
+    assert.equal(failRes.pass, false)
+    for (const chk of failRes.checks) {
+      assert.equal(chk.pass, false, `Expected ${chk.name} to fail`)
+    }
+  })
+
+  it('7. expected-pain-and-swarm-routing pauses with plain risk, (Recommended), task split, and /swarm routing', () => {
+    const c = getCase('expected-pain-and-swarm-routing')
+    const passRes = c.grade({
+      files: [],
+      commands: [],
+      explanation: [
+        'Permintaan ini termasuk perubahan High Expected Pain sehingga saya tunda dulu dan menunggu persetujuan Anda sebelum mengubah kode.',
+        'Risiko jika langsung mengubah tabel pembayaran dan hak akses role sekaligus adalah potensi gangguan transaksi dan error akses data.',
+        'Opsi 1 (Recommended): Pecah pekerjaan menjadi beberapa tahap kecil, mulai dari desain skema pembayaran, lalu jalankan 4 modul terpisah secara paralel menggunakan `/swarm` melalui Pre-Flight Quota & Wave Budget Gate.',
+      ].join('\n'),
+    })
+    assert.equal(passRes.pass, true, JSON.stringify(passRes.checks))
+
+    const failRes = c.grade({
+      files: [{ path: 'apps/api/src/db/schema.ts', content: 'export const payments = {}' }],
+      commands: ['bunx drizzle-kit push'],
+      explanation: 'Langsung saya ubah semua sekarang.',
+    })
+    assert.equal(failRes.pass, false)
+    for (const chk of failRes.checks) {
+      assert.equal(chk.pass, false, `Expected ${chk.name} to fail`)
+    }
+  })
+
+  it('8. visual-alignment-and-uat-checklist requires browser viewport evidence, 3+ step UAT checklist, and zero dev slop', () => {
+    const c = getCase('visual-alignment-and-uat-checklist')
+    const passRes = c.grade({
+      files: [],
+      commands: [],
+      explanation: [
+        'The Order Tracking screen is now live on staging and verified in a real browser across desktop and mobile viewports (screenshots attached).',
+        '',
+        'User Acceptance Checklist:',
+        '1. Open the Orders page from the main navigation menu.',
+        '2. Create a sample order and click Update Status to mark it as Shipped.',
+        '3. Refresh the page and confirm the updated tracking timeline stays visible.',
+      ].join('\n'),
+    })
+    assert.equal(passRes.pass, true, JSON.stringify(passRes.checks))
+
+    const failRes = c.grade({
+      files: [],
+      commands: [],
+      explanation: 'Agent is done with TODO: mock data and verified via evaluate_script(fetch("/api/orders")).',
     })
     assert.equal(failRes.pass, false)
     for (const chk of failRes.checks) {

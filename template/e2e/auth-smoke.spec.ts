@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * Auth smoke (BFF / ADR 0006).
+ * Auth smoke (BFF / ADR 0008).
  *
  * Automated coverage (local `bun run test:e2e`):
  * - Public nav: login / signup / forgot-password / 404 / unauth redirect

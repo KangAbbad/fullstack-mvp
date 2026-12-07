@@ -73,6 +73,7 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
   - `gh pr merge ... --delete-branch` on `staging` (targeting `main` or merging `staging` into `main`)
   - `gh auth switch` (use per-process `GH_TOKEN` instead)
   - Unprofiled mutating `wrangler` commands (allows `--profile <name>` and `--dry-run`)
+- **Edit guard (`PreToolUse` on `edit_file|write_file`, `hooks/edit-guard.mjs`):** Blocks unsafe file edits (`VITE_`-prefixed Supabase keys in `apps/web/` or env files, `service_role` in `apps/api/src/` or `apps/web/src/`, `<div onClick>` / `<span onClick>` in `apps/web/src/*.tsx`, and `ALTER TYPE ... ADD VALUE` + `CREATE TABLE|POLICY` without `COMMIT;` in `apps/api/drizzle/*.sql`) and triggers `force_ask` confirmation on High Expected Pain paths (`apps/api/drizzle/*.sql`, `db/schema.ts`, `db/rls.ts`, `middleware/auth.ts`, `wrangler.jsonc`).
 - **Update notifier (`SessionStart`, `hooks/check-update.mjs`):** Checks `plugin.json` on `main` at most once every 24 hours (1.5s timeout, silent offline failure) and prints a one-time reminder when a newer version is published.
 
 ### Bundled Skills (`skills/`)
@@ -87,6 +88,6 @@ A passive `SessionStart` hook (`hooks/check-update.mjs`) checks GitHub once ever
 Measure real model compliance against `rules/AGENTS.md` and `skills/*/SKILL.md` using deterministic code-based graders:
 
 - `bun run eval:skills --list` — List all evaluation scenarios without spending tokens.
-- `bun run eval:skills` — Run all 6 live scenarios via `agy --print` (`gemini-4-hydrogen-low` by default) and write detailed diagnostics to `.eval-results/latest.json`.
+- `bun run eval:skills` — Run all 8 live scenarios via `agy --print` (`gemini-4-hydrogen-low` by default) and write detailed diagnostics to `.eval-results/latest.json`.
 - `bun run eval:skills --case <id> --model <model-id>` — Run a targeted scenario or compare another model.
 - `bun run test:plugin` — Run offline 0-token grader unit tests in `plugin/tests/eval-skills.test.mjs` against compliant and non-compliant fixtures.
