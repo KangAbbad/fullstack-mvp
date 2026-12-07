@@ -48,7 +48,21 @@ npx github:KangAbbad/fullstack-mvp my-app
 
 _(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)_
 
-The CLI automatically detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`) and guides you through optional customization (`shadcn/ui` preset, Supabase Staging/Production `project_ref`, and global Antigravity MCP registration).
+The CLI detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`) and walks you through optional setup (`shadcn/ui` theme preset, Supabase Staging/Production project IDs, and global Antigravity MCP registration). Run `doctor` first if you want to verify local tools before creating a project:
+
+```bash
+bunx github:KangAbbad/fullstack-mvp doctor
+```
+
+#### CLI Subcommands
+
+| Subcommand                         | Purpose                                                                                              |
+| :--------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| `<project-dir>` (default)          | Scaffold a new project, install required Antigravity plugins, and configure MCP                      |
+| `doctor`                           | Check local tools (`node >= 22`, package manager, `git`, `gh`, `wrangler`, `agy`) with install hints |
+| `sync-mcp [target-dir]`            | Register or update project MCP servers in `~/.gemini/config/mcp_config.json` without editing JSON    |
+| `install-plugin` / `update-plugin` | Install or update `fullstack-mvp-kit` and `antislop` in `~/.gemini/config/plugins/`                  |
+| `sync-infra [target-dir]`          | Refresh CI/CD, lint, and setup scripts in an existing project                                        |
 
 #### CLI Options & Flags
 
@@ -64,6 +78,12 @@ The CLI automatically detects your package manager from the invoking command (`b
 Examples:
 
 ```bash
+# Check local prerequisites (Node >= 22, package manager, git, gh, wrangler, agy)
+bunx github:KangAbbad/fullstack-mvp doctor
+
+# Register or update Supabase/Cloudflare MCP servers in ~/.gemini/config/mcp_config.json
+bunx github:KangAbbad/fullstack-mvp sync-mcp . --stg-ref <STAGING_PROJECT_ID>
+
 # Non-interactive English SaaS scaffold without modifying global MCP config
 bunx github:KangAbbad/fullstack-mvp my-saas --locale en --type saas --yes --no-global-mcp
 
@@ -91,7 +111,7 @@ For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, 
 
 ### Step 3: Connect MCP & Start Building in Antigravity
 
-1. Open the generated folder in **Antigravity**.
+1. Open the generated folder in **Antigravity**. (If you skipped Supabase IDs during scaffolding, run `bunx github:KangAbbad/fullstack-mvp sync-mcp` inside the project once your Supabase project is ready.)
 2. Authenticate the project's MCP servers once (`cloudflare-<app>` and `supabase-<app>-*`):
    - **Antigravity App:** Open **Customizations → Installed → MCP Servers** and click **Authenticate**.
    - **Antigravity IDE:** Open **Additional Options (`...`) → MCP Servers → Manage MCP Servers**.

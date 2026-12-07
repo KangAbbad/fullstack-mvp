@@ -51,4 +51,35 @@ describe('i18n', () => {
       expect(getMessages('id').auth).toHaveProperty(k)
     }
   })
+
+  it('covers onboarding copy for id and en with matching non-empty keys', () => {
+    const idOnboarding = getMessages('id').onboarding
+    const enOnboarding = getMessages('en').onboarding
+    const requiredKeys = [
+      'title',
+      'subtitle',
+      'ownerTitle',
+      'ownerDescription',
+      'orgNameLabel',
+      'orgNamePlaceholder',
+      'submitButton',
+      'submittingButton',
+      'successToast',
+      'errorFallback',
+      'memberTitle',
+      'memberDescription',
+      'reloadButton',
+      'reloadingButton',
+      'signOutButton',
+    ] as const
+
+    expect(Object.keys(enOnboarding).sort()).toEqual(Object.keys(idOnboarding).sort())
+    for (const k of requiredKeys) {
+      expect(idOnboarding).toHaveProperty(k)
+      expect(enOnboarding).toHaveProperty(k)
+      expect(idOnboarding[k].trim().length).toBeGreaterThan(0)
+      expect(enOnboarding[k].trim().length).toBeGreaterThan(0)
+      expect(enOnboarding[k]).not.toBe(idOnboarding[k])
+    }
+  })
 })
