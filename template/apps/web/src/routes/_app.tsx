@@ -7,6 +7,7 @@ import { restoreSession, signOut } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions, writeCachedMeSnapshot } from '@/lib/me'
 import { currentInternalPath, sessionGate } from '@/lib/session'
 import { getSsrBootstrap, getSsrSidebarOpen } from '@/lib/ssr-data'
+import { STARTER_TYPE } from '@/lib/starter-type'
 import { profileStore } from '@/stores/profile'
 
 export const Route = createFileRoute('/_app')({
@@ -23,7 +24,10 @@ export const Route = createFileRoute('/_app')({
         return {
           me: null as MeResponseDTO | null,
           role: null,
-          access: null,
+          access:
+            STARTER_TYPE === 'saas' && location.pathname === '/'
+              ? ('public-landing' as const)
+              : null,
           ssrAuthenticated: false,
           ssrSidebarOpen,
         }
@@ -40,6 +44,14 @@ export const Route = createFileRoute('/_app')({
     const gate = sessionGate(restored)
     const redirectTo = currentInternalPath(location.pathname) ?? undefined
     if (gate.action === 'redirect-login') {
+      if (STARTER_TYPE === 'saas' && location.pathname === '/') {
+        return {
+          me: null as MeResponseDTO | null,
+          role: null,
+          access: 'public-landing' as const,
+          ssrAuthenticated: false,
+        }
+      }
       const reason =
         'reason' in gate
           ? (gate as { reason?: 'session-expired' }).reason

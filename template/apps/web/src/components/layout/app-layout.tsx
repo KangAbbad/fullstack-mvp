@@ -5,10 +5,12 @@ import { Forbidden, NoOrganizationAccess } from '@/components/auth/access'
 import { SessionWatch } from '@/components/auth/session-watch'
 import { AppShell } from '@/components/layout/app-shell'
 import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton'
+import { SaasLanding } from '@/components/layout/saas-landing'
 import { activeRole, routeAccess } from '@/lib/access'
 import { isLogoutInProgress, restoreSession, signOut } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions } from '@/lib/me'
 import { currentInternalPath } from '@/lib/session'
+import { STARTER_TYPE } from '@/lib/starter-type'
 import { useOptionalAppProfile } from '@/lib/use-app-profile'
 import { profileStore } from '@/stores/profile'
 
@@ -69,6 +71,10 @@ export function AppLayout() {
         return
       }
 
+      if (STARTER_TYPE === 'saas' && activePathname === '/') {
+        return
+      }
+
       await navigate({
         to: '/login',
         search: {
@@ -85,6 +91,9 @@ export function AppLayout() {
   }, [activePathname, navigate, profile, queryClient])
 
   if (!profile) {
+    if (STARTER_TYPE === 'saas' && activePathname === '/') {
+      return <SaasLanding />
+    }
     return <AppShellSkeleton />
   }
 
