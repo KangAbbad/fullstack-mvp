@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.30-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.29-beta.2...v0.1.30-beta.2) (2026-12-08)
+
+
+### Features
+
+* **web,cli:** render distinct UI shells and landing page for starter archetypes ([#264](https://github.com/KangAbbad/fullstack-mvp/issues/264)) ([5adee1b](https://github.com/KangAbbad/fullstack-mvp/commit/5adee1b1a58ab9c26151e84702faa8dba30e80e0)), closes [#263](https://github.com/KangAbbad/fullstack-mvp/issues/263)
+
+
+### Bug Fixes
+
+* **plugin,evals:** fix wrangler-staging grader filter and clarify (Recommended) rule ([#262](https://github.com/KangAbbad/fullstack-mvp/issues/262)) ([01eaeb7](https://github.com/KangAbbad/fullstack-mvp/commit/01eaeb71cdb18eb47ab518f88e1e7c00c1b25777)), closes [#261](https://github.com/KangAbbad/fullstack-mvp/issues/261)
+
 ## [0.1.29-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.28-beta.2...v0.1.29-beta.2) (2026-12-07)
 
 
