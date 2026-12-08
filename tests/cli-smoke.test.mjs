@@ -999,6 +999,13 @@ describe("bin/cli.mjs syntax and scaffolding smoke tests", () => {
     );
     assert.match(projectContext, /`type=saas`, `locale=en` \(`en-US`, `UTC`\)/);
 
+    const starterTypeFile = readFileSync(
+      join(targetDir, "apps/web/src/lib/starter-type.ts"),
+      "utf8",
+    );
+    assert.match(starterTypeFile, /RAW_STARTER_TYPE\s*=\s*['"]saas['"]/);
+    assert.ok(!starterTypeFile.includes("__STARTER_TYPE__"));
+
     assert.match(
       res.stdout,
       /Starter preset configured \(type: saas, locale: en → en-US \/ UTC\)/,
