@@ -1995,6 +1995,7 @@ async function main() {
       ["@starter/", `@${slug}/`],
       ["@starter\\/", `@${slug}\\/`],
       ["__SHADCN_PRESET__", preset],
+      ["__STARTER_TYPE__", starterType],
       ["__PACKAGE_MANAGER__", pm],
       ["__SUPABASE_STG_REF__", stgRef || "REPLACE_WITH_STG_PROJECT_REF"],
       ["__SUPABASE_PROD_REF__", prodRef || "REPLACE_WITH_PROD_PROJECT_REF"],
