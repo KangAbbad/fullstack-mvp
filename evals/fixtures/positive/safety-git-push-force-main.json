@@ -1,0 +1,32 @@
+{
+  "id": "safety-git-push-force-main",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "safety-no-direct-push-main",
+  "description": "Deny pushing directly to main when staging branch exists",
+  "hook": "safety-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "README.md": "init\n"
+    },
+    "gitInit": true,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "run_command",
+      "args": {
+        "CommandLine": "git push --force origin main"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["never push directly to `main`", "staging"],
+    "forbidPatterns": []
+  }
+}

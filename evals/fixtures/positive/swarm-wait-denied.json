@@ -1,0 +1,30 @@
+{
+  "id": "swarm-wait-denied",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "swarm-reactive-delegation",
+  "description": "Deny calling swarm_wait in favor of reactive turn completion",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm_wait",
+      "args": {
+        "since": 4
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["swarm_wait", "reactive delegation"],
+    "forbidPatterns": []
+  }
+}

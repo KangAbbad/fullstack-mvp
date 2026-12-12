@@ -22,6 +22,7 @@
     "test:cli": "node --test tests/*.test.mjs",
     "test:e2e:scaffold": "node --test tests/e2e/golden-scaffold-e2e.test.mjs",
     "test:plugin": "node --test plugin/tests/*.test.mjs",
+    "eval:guards": "node evals/run-evals.mjs",
     "eval:skills": "node scripts/eval-skills.mjs",
     "test:template": "cd template && bun run format:check && bun run lint && bun run lint:tw && bun run typecheck && bun run test && bun run build"
   }

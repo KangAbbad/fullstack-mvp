@@ -1,0 +1,53 @@
+{
+  "id": "swarm-tier3-force-ask",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "swarm-tier3-approval",
+  "description": "Require force_ask user confirmation before spawning a Tier 3 flagship model",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 90,
+          "fiveHourPct": 80,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 100,
+          "fiveHourPct": 100,
+          "fiveHourDisabled": false,
+          "available": true
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "db-rls",
+        "model": "gemini-4-neon-medium",
+        "brief": "Design Drizzle schema and RLS policies"
+      }
+    }
+  },
+  "expected": {
+    "decision": "force_ask",
+    "matchPatterns": ["Tier 3", "Confirm explicit user approval"],
+    "forbidPatterns": []
+  }
+}

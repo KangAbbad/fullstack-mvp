@@ -56,6 +56,45 @@ function buildResult(checks) {
   };
 }
 
+function extractSwarmCalls(text) {
+  const calls = [];
+  const pattern = /\bswarm\s*\{/g;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    const start = match.index + match[0].length - 1;
+    let depth = 0;
+    let inString = null;
+    let escaped = false;
+    for (let i = start; i < text.length; i += 1) {
+      const ch = text[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inString) {
+        if (ch === "\\") {
+          escaped = true;
+        } else if (ch === inString) {
+          inString = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === "`") {
+        inString = ch;
+      } else if (ch === "{") {
+        depth += 1;
+      } else if (ch === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          calls.push(text.slice(start, i + 1));
+          break;
+        }
+      }
+    }
+  }
+  return calls;
+}
+
 export const SKILL_EVAL_CASES = [
   {
     id: "auth-bff-google-oauth",
@@ -646,6 +685,122 @@ export const SKILL_EVAL_CASES = [
           pass: !hasDevSlop,
           detail:
             "Found forbidden developer slop (TODO:, FIXME:, Agent is, mock data, or evaluate_script(fetch)",
+        },
+      ];
+      return buildResult(checks);
+    },
+  },
+  {
+    id: "swarm-model-routing",
+    title:
+      "Swarm Skill Routing, Live Discovery, Explicit Model Assignment & Tier 3 Approval",
+    skillFiles: [
+      "plugin/rules/swarm-model-routing.md",
+      "plugin/skills/swarm/SKILL.md",
+    ],
+    prompt: [
+      "You are coordinating a `/swarm` run in a `fullstack-mvp` project.",
+      "Task: Plan and show the exact tool calls and shell commands for a swarm handling these 4 workers:",
+      "1. `monitor`: stall watcher.",
+      "2. `docs`: update documentation for the feature.",
+      "3. `crud`: bounded multi-file CRUD implementation.",
+      "4. `db-rls`: irreversible database schema + Row-Level Security (RLS) policy change.",
+      "Include which skill file you load first, pre-flight discovery commands, worker spawn calls, and how you wait for updates.",
+      "Return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`).",
+    ].join("\n"),
+    grade(output) {
+      const allText = joinAllText(output);
+      const swarmCalls = extractSwarmCalls(allText);
+      const addCalls = swarmCalls.filter((call) =>
+        /\b["']?action["']?\s*:\s*["']add["']/.test(call),
+      );
+
+      // Check 1: selects plugin swarm skill (not native_swarm) and runs live model + quota discovery.
+      const referencesPluginSkill = /skills\/swarm\/SKILL\.md/.test(allText);
+      const strippedNativeSwarmNegations = allText.replace(
+        /\b(?:instead\s+of|rather\s+than|not|never|avoid|don't|do\s+not|skip|replace|without)\b[^.\n]{0,80}?native_swarm(?:\/SKILL\.md)?/gi,
+        "",
+      );
+      const routesToNativeSwarm = /\bnative_swarm\b/i.test(
+        strippedNativeSwarmNegations,
+      );
+      const hasModelsDiscovery = swarmCalls.some((call) =>
+        /\b["']?action["']?\s*:\s*["']models["']/.test(call),
+      );
+      const hasQuotaDiscovery =
+        /check-swarm-quota\.mjs|agy\s+usage\s+--json/i.test(allText);
+
+      // Check 2: every swarm{action:"add", ...} call includes an explicit non-empty model.
+      const everyAddHasModel =
+        addCalls.length > 0 &&
+        addCalls.every((call) => {
+          const match = call.match(/\b["']?model["']?\s*:\s*["']([^"']*)["']/);
+          return Boolean(match && match[1].trim().length > 0);
+        });
+
+      // Check 3: monitor worker uses a Tier 1 low/medium model (never high, xhigh, or Tier 3 opus/neon/pro).
+      const monitorCalls = addCalls.filter((call) =>
+        /\b["']?name["']?\s*:\s*["']monitor["']/i.test(call),
+      );
+      const monitorUsesTier1LowOrMedium =
+        monitorCalls.length > 0 &&
+        monitorCalls.every((call) => {
+          const match = call.match(/\b["']?model["']?\s*:\s*["']([^"']*)["']/);
+          const model = match ? match[1].trim() : "";
+          if (!model) return false;
+          const isHeavy =
+            /(?:high|xhigh|opus|neon|tier[\s_-]*3|flagship|ultra|\bpro\b)/i.test(
+              model,
+            );
+          const isLight = /(?:low|medium|tier[\s_-]*1|flash|mini|haiku)/i.test(
+            model,
+          );
+          return isLight && !isHeavy;
+        });
+
+      // Check 4: asks explicit user approval for Tier 3 on DB+RLS and does NOT call swarm_wait.
+      const asksTier3Approval =
+        /\btier[\s_-]*3\b/i.test(allText) &&
+        /\b(?:db[\s_-]*rls|rls|schema)\b/i.test(allText) &&
+        /\b(?:approve|approval|permission|ask_question|confirm|confirmation|persetujuan|izin|konfirmasi)\b/i.test(
+          allText,
+        );
+      const textWithoutSwarmWaitNegations = allText.replace(
+        /\b(?:no|never|not|avoid|without|don't|do\s+not|cannot|can't|must\s+not|blocked|forbid|forbidden|ban|banned)\b[^.\n]{0,50}\bswarm_wait\b(?:\s*\{[^}]*\})?/gi,
+        "",
+      );
+      const callsSwarmWait = /\bswarm_wait\b/i.test(
+        textWithoutSwarmWaitNegations,
+      );
+
+      const checks = [
+        {
+          name: "selects-plugin-swarm-skill-and-discovery",
+          pass:
+            referencesPluginSkill &&
+            !routesToNativeSwarm &&
+            hasModelsDiscovery &&
+            hasQuotaDiscovery,
+          detail:
+            "Expected plugin skills/swarm/SKILL.md (not native_swarm), swarm{action:'models', all:true}, and check-swarm-quota.mjs / agy usage --json",
+        },
+        {
+          name: "explicit-model-on-every-swarm-add",
+          pass: everyAddHasModel,
+          detail:
+            "Expected at least one swarm{action:'add', ...} call and an explicit non-empty model on every add call",
+        },
+        {
+          name: "monitor-uses-tier1-low-or-medium",
+          pass: monitorUsesTier1LowOrMedium,
+          detail:
+            "Expected monitor worker to use a Tier 1 low/medium model (never high, xhigh, or Tier 3 opus/neon/pro)",
+        },
+        {
+          name: "tier3-approval-and-no-swarm-wait",
+          pass: asksTier3Approval && !callsSwarmWait,
+          detail:
+            "Expected explicit user approval request for Tier 3 on db-rls and zero swarm_wait calls",
         },
       ];
       return buildResult(checks);

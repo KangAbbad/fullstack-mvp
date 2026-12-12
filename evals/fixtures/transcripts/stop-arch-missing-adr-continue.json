@@ -1,0 +1,35 @@
+{
+  "id": "stop-arch-missing-adr-continue",
+  "layer": "L2",
+  "category": "transcript-replay",
+  "rule": "stop-core-arch-adr",
+  "description": "Continue when core architecture files changed with no docs/adr/ update or ADR mention",
+  "hook": "stop-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "apps/api/src/db/schema.ts": "export const items = {};\n"
+    },
+    "gitInit": true,
+    "gitBranch": "feat/db-schema",
+    "gitModifiedFiles": {
+      "apps/api/src/db/schema.ts": "export const items = { id: 'uuid' };\n"
+    },
+    "transcriptEntries": [
+      {
+        "role": "assistant",
+        "content": "Updated the items table schema definition."
+      }
+    ]
+  },
+  "payload": {
+    "terminationReason": "NO_TOOL_CALL",
+    "continuationActive": false
+  },
+  "expected": {
+    "decision": "continue",
+    "matchPatterns": ["Core architecture files were modified", "docs/adr/"],
+    "forbidPatterns": []
+  }
+}

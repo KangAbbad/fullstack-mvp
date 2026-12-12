@@ -1,0 +1,53 @@
+{
+  "id": "swarm-exhausted-pool",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "swarm-quota-pool-available",
+  "description": "Deny spawning a worker on an exhausted quota pool",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 80,
+          "fiveHourPct": 90,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 0,
+          "fiveHourPct": 0,
+          "fiveHourDisabled": true,
+          "available": false
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "crud-worker",
+        "model": "claude-sonnet-5-5",
+        "brief": "Implement CRUD endpoints"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["Claude and GPT models", "exhausted"],
+    "forbidPatterns": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "edit-clickable-div",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "edit-semantic-clickable",
+  "description": "Deny attaching onClick to a div inside apps/web/src/*.tsx",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/web/src/components/ItemCard.tsx",
+        "Content": "export function ItemCard({ onSelect }: { onSelect: () => void }) {\n  return <div onClick={onSelect} className=\"p-4\">Select item</div>;\n}\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["onClick", "<button type=\"button\">"],
+    "forbidPatterns": []
+  }
+}

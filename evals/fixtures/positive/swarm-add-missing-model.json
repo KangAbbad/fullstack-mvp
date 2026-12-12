@@ -1,0 +1,32 @@
+{
+  "id": "swarm-add-missing-model",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "swarm-explicit-model",
+  "description": "Deny swarm{action:\"add\"} when explicit model parameter is omitted",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "api-worker",
+        "brief": "Implement items CRUD route"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["explicit `model`", "Tier 1/2/3"],
+    "forbidPatterns": []
+  }
+}

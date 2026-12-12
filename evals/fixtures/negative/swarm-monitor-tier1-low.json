@@ -1,0 +1,53 @@
+{
+  "id": "swarm-monitor-tier1-low",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "swarm-monitor-lightweight",
+  "description": "Allow spawning monitor worker with an explicit Tier 1 Low model",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 90,
+          "fiveHourPct": 80,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 100,
+          "fiveHourPct": 100,
+          "fiveHourDisabled": false,
+          "available": true
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "monitor",
+        "model": "gemini-4-hydrogen-low",
+        "brief": "Load swarm_monitor skill and watch for stalls"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

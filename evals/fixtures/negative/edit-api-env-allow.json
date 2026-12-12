@@ -1,0 +1,31 @@
+{
+  "id": "edit-api-env-allow",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "edit-no-client-supabase-env",
+  "description": "Allow server-only SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in apps/api/.env",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/api/.env",
+        "Content": "SUPABASE_URL=https://example.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_example\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

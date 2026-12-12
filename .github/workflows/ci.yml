@@ -117,6 +117,9 @@ jobs:
       - name: Run plugin tests
         run: node --test plugin/tests/*.test.mjs
 
+      - name: Run guard evals
+        run: npm run eval:guards
+
   cli-smoke:
     name: CLI Smoke Tests
     runs-on: ubuntu-latest
@@ -145,8 +148,8 @@ jobs:
         uses: ./.github/actions/setup-toolchain
         with:
           working-directory: template
-          node-version-file: ''
-          node-version: '24'
+          node-version-file: ""
+          node-version: "24"
 
       - name: Run template quality gate
         working-directory: template
