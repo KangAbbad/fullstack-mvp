@@ -84,7 +84,7 @@ bruno-collections/
 
 ### Organization-Scoped Identifier Convention
 
-Align collection request, query, and path variables with the active API contract (`organizationId` / `organizationIds`): in the `fullstack-mvp` starter API, `organizationId` is a UUID (`z.uuid()`), while domain endpoints that deliberately key by a natural public identifier use that contract's documented field (`slug`, `code`, or UUID). Keep test flow variables strictly aligned with the API schema.
+Align collection request, query, and path variables with the active API contract (`organizationId` / `organizationIds`): for example, illustrative only, adapt to the active project: if the contract declares `organizationId` as a UUID, send UUIDs, while domain endpoints that deliberately key by a natural public identifier use that contract's documented field (`slug`, `code`, or UUID). Keep test flow variables strictly aligned with the API schema.
 
 ---
 
