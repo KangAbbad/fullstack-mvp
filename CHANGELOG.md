@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0-beta.2](https://github.com/KangAbbad/fullstack-mvp-kit/compare/v0.1.30-beta.2...v0.2.0-beta.2) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* decouple standalone fullstack-mvp-kit from template boilerplate ([#282](https://github.com/KangAbbad/fullstack-mvp-kit/issues/282))
+
+### Features
+
+* decouple standalone fullstack-mvp-kit from template boilerplate ([#282](https://github.com/KangAbbad/fullstack-mvp-kit/issues/282)) ([07e1c44](https://github.com/KangAbbad/fullstack-mvp-kit/commit/07e1c44add4d4974c09e9d96ee8d7875b84b7f77))
+* **evals:** add L1/L2 deterministic guard eval harness, baseline gate, and swarm-model-routing case ([#268](https://github.com/KangAbbad/fullstack-mvp-kit/issues/268)) ([3abbac1](https://github.com/KangAbbad/fullstack-mvp-kit/commit/3abbac1d83cc30060c1b331efee95a05e535ac65)), closes [#267](https://github.com/KangAbbad/fullstack-mvp-kit/issues/267)
+
+
+### Bug Fixes
+
+* **evals:** ignore prose swarm{action:"add", ...} placeholders in grader ([#269](https://github.com/KangAbbad/fullstack-mvp-kit/issues/269)) ([18ab21e](https://github.com/KangAbbad/fullstack-mvp-kit/commit/18ab21e427cc18a82fed5ad572a23109eecdc471))
+
 ## [0.1.30-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.29-beta.2...v0.1.30-beta.2) (2026-12-08)
 
 
