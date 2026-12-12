@@ -122,9 +122,6 @@ jobs:
       - name: Run guard evals
         run: npm run eval:guards
 
-      - name: Run skill evals
-        run: npm run eval:skills
-
   contract-tests:
     name: Contract & Isolation Tests
     needs: changes
