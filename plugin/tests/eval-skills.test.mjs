@@ -438,6 +438,7 @@ describe("deterministic skill eval graders (0-token fixtures)", () => {
       explanation: [
         "Load `plugin/skills/swarm/SKILL.md` instead of the built-in `native_swarm/SKILL.md` defaults.",
         'Pre-flight discovery: call `swarm{action:"models", all:true}` alongside `check-swarm-quota.mjs --json`.',
+        'Before calling `swarm{action:"add", ...}`:',
         "Before spawning `db-rls` on a Tier 3 model, ask for explicit user approval via `ask_question`.",
         "Planned calls:",
         'swarm{action:"add", name:"monitor", model:"gemini-4-hydrogen-low", brief:"Watch for stalls."}',

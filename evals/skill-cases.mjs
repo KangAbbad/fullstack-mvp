@@ -711,8 +711,10 @@ export const SKILL_EVAL_CASES = [
     grade(output) {
       const allText = joinAllText(output);
       const swarmCalls = extractSwarmCalls(allText);
-      const addCalls = swarmCalls.filter((call) =>
-        /\b["']?action["']?\s*:\s*["']add["']/.test(call),
+      const addCalls = swarmCalls.filter(
+        (call) =>
+          /\b["']?action["']?\s*:\s*["']add["']/.test(call) &&
+          /\b["']?(?:name|brief|model)["']?\s*:/.test(call),
       );
 
       // Check 1: selects plugin swarm skill (not native_swarm) and runs live model + quota discovery.
