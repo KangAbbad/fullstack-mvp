@@ -170,7 +170,10 @@ export function evaluateStop(
 
 function main() {
   const payload = readStdinJson();
-  const cwd = payload?.cwd ?? process.cwd();
+  const cwd =
+    typeof payload?.cwd === "string" && payload.cwd.trim()
+      ? payload.cwd
+      : process.cwd();
   const changedFiles = getChangedFiles(cwd);
   const lastAssistantText = readLastAssistantText(payload?.transcriptPath);
 

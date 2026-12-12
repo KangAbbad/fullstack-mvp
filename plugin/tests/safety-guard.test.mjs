@@ -363,5 +363,19 @@ describe('hooks/safety-guard.mjs', () => {
       assert.equal(res.status, 0)
       assert.equal(JSON.parse(res.stdout.trim()).decision, 'allow')
     })
+
+    it('degrades safely in non-git or nonexistent directories without crashing', () => {
+      const nonGitDir = mkdtempSync(join(tmpdir(), 'fmk-non-git-'))
+      try {
+        assert.equal(runHook('npm test', { cwd: nonGitDir }).decision, 'allow')
+        assert.equal(runHook('git push origin main', { cwd: nonGitDir }).decision, 'force_ask')
+        assert.equal(
+          runHook('git status', { cwd: join(nonGitDir, 'missing-subdir') }).decision,
+          'allow',
+        )
+      } finally {
+        rmSync(nonGitDir, { recursive: true, force: true })
+      }
+    })
   })
 })

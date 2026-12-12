@@ -90,6 +90,18 @@ describe("plugin.json integrity", () => {
       "https://antigravity.google/schemas/v1/plugin.json",
     );
   });
+
+  it("points repository and homepage to KangAbbad/fullstack-mvp-kit", () => {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    assert.equal(
+      manifest.repository,
+      "https://github.com/KangAbbad/fullstack-mvp-kit",
+    );
+    assert.equal(
+      manifest.homepage,
+      "https://github.com/KangAbbad/fullstack-mvp-kit",
+    );
+  });
 });
 
 describe("hooks.json integrity", () => {
@@ -243,10 +255,14 @@ describe("skills/ frontmatter integrity", () => {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-  it("contains bundled skills", () => {
+  it("contains bundled skills without deprecated mvp-migrate", () => {
     assert.ok(
       skillDirs.length >= 13,
       `Expected at least 13 skills, found ${skillDirs.length}`,
+    );
+    assert.ok(
+      !skillDirs.includes("mvp-migrate"),
+      "Deprecated mvp-migrate skill must not exist in plugin/skills/",
     );
   });
 
@@ -391,5 +407,24 @@ describe("plugin content & link integrity", () => {
       [],
       `Found broken links in plugin/: ${broken.join("; ")}`,
     );
+  });
+
+  it("keeps hooks free of template/, mvp-migrate, and old fullstack-mvp repo URLs", () => {
+    const hookFiles = walkFiles(join(ROOT, "hooks"));
+    for (const file of hookFiles) {
+      const content = readFileSync(file, "utf8");
+      const rel = file.slice(ROOT.length + 1);
+      assert.doesNotMatch(content, /template\//, `${rel} references template/`);
+      assert.doesNotMatch(
+        content,
+        /mvp-migrate/,
+        `${rel} references mvp-migrate`,
+      );
+      assert.doesNotMatch(
+        content,
+        /KangAbbad\/fullstack-mvp(?:\/|["'\s`]|$)/,
+        `${rel} references legacy KangAbbad/fullstack-mvp URL`,
+      );
+    }
   });
 });

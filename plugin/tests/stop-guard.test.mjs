@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, it } from 'node:test'
-import { evaluateStop } from '../hooks/stop-guard.mjs'
+import { evaluateStop, getChangedFiles } from '../hooks/stop-guard.mjs'
 
 describe('hooks/stop-guard.mjs', () => {
   it('forces continuation when apps/web/src/ changed without a 3-step UAT checklist', () => {
@@ -83,5 +86,25 @@ describe('hooks/stop-guard.mjs', () => {
       },
     )
     assert.deepEqual(errored, {})
+  })
+
+  it('degrades safely in non-git, missing, or non-template greenfield projects', () => {
+    const nonGitDir = mkdtempSync(join(tmpdir(), 'fmk-stop-nongit-'))
+    try {
+      assert.deepEqual(getChangedFiles(nonGitDir), [])
+      assert.deepEqual(getChangedFiles(join(nonGitDir, 'missing')), [])
+      assert.deepEqual(getChangedFiles(''), [])
+    } finally {
+      rmSync(nonGitDir, { recursive: true, force: true })
+    }
+
+    const greenfieldRes = evaluateStop(
+      { terminationReason: 'NO_TOOL_CALL', continuationActive: false },
+      {
+        changedFiles: ['src/index.ts', 'backend/app.py', 'README.md'],
+        lastAssistantText: 'Updated server entrypoint and README.',
+      },
+    )
+    assert.deepEqual(greenfieldRes, {})
   })
 })
