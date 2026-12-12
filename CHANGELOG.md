@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.31-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.30-beta.2...v0.1.31-beta.2) (2026-12-12)
+
+
+### Features
+
+* **evals:** add L1/L2 deterministic guard eval harness, baseline gate, and swarm-model-routing case ([#268](https://github.com/KangAbbad/fullstack-mvp/issues/268)) ([3abbac1](https://github.com/KangAbbad/fullstack-mvp/commit/3abbac1d83cc30060c1b331efee95a05e535ac65)), closes [#267](https://github.com/KangAbbad/fullstack-mvp/issues/267)
+
+
+### Bug Fixes
+
+* **evals:** ignore prose swarm{action:"add", ...} placeholders in grader ([#269](https://github.com/KangAbbad/fullstack-mvp/issues/269)) ([18ab21e](https://github.com/KangAbbad/fullstack-mvp/commit/18ab21e427cc18a82fed5ad572a23109eecdc471))
+
 ## [0.1.30-beta.2](https://github.com/KangAbbad/fullstack-mvp/compare/v0.1.29-beta.2...v0.1.30-beta.2) (2026-12-08)
 
 
