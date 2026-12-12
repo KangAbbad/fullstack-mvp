@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const DEFAULT_MANIFEST_URL =
-  'https://raw.githubusercontent.com/KangAbbad/fullstack-mvp/main/plugin/plugin.json'
+  'https://raw.githubusercontent.com/KangAbbad/fullstack-mvp-kit/main/plugin/plugin.json'
 const DEFAULT_SUCCESS_TTL_MS = 86_400_000
 const MAX_FAILURE_TTL_MS = 3_600_000
 const DEFAULT_TIMEOUT_MS = 1500
@@ -221,7 +221,7 @@ async function main() {
       injectSteps: [
         {
           systemMessage: {
-            systemMessage: `Plugin update available: fullstack-mvp-kit v${installedVersion} -> v${latestVersion}. Mention this briefly once at the start of your reply with the update command \`bunx github:KangAbbad/fullstack-mvp update-plugin\` (or \`agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin\`). Do not run the update automatically unless the user asks.`,
+            systemMessage: `Plugin update available: fullstack-mvp-kit v${installedVersion} -> v${latestVersion}. Mention this briefly once at the start of your reply with the update command \`agy plugin uninstall fullstack-mvp-kit && agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit/tree/main/plugin\`. Do not run the update automatically unless the user asks.`,
             metadata: { source: 'fullstack-mvp-kit-update-notifier' },
           },
         },

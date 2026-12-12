@@ -1,100 +1,85 @@
 ---
 name: mvp-bootstrap
-description: End-to-end orchestrator for bootstrapping any fullstack web MVP (SaaS, marketplace, portal, internal tool, or dashboard) from fullstack-mvp. Guides discovery, app shell & layout adaptation, ERD/API/RBAC spec, shadcn preset & DESIGN.md, Cloudflare & Supabase infra setup, human-only manual checklists, /strategy-handoff-breakdown, /swarm parallel execution, and production release.
+description: End-to-end orchestrator for bootstrapping a greenfield fullstack web MVP (SaaS, marketplace, portal, internal tool, or dashboard) inside the Antigravity harness. Inspects the active workspace to discover its stack and scripts, then guides discovery, app shell and layout choices, ERD/API/RBAC spec, visual direction and DESIGN.md, infrastructure setup, human-only checklists, /strategy-handoff-breakdown, /swarm parallel execution, and production release.
 ---
 
 # MVP Bootstrap Workflow
 
-Use this skill whenever the user starts a new application from `fullstack-mvp` (for example, illustrative: a message like `"Ide aplikasi: ..."`). Follow the phases strictly in order.
+Use this skill when the user starts a new application and wants it built from idea to release (for example, illustrative only, adapt to the active project: a message like `"Ide aplikasi: ..."`). Follow the phases in order. This skill assumes no fixed stack. Discover the stack first, then apply the invariants to whatever the workspace uses.
 
 ## Explicit Invariants
 
 - NEVER edit code in Phase 1, and NEVER move past a phase gate without explicit user approval (`discuss-before-edit`).
-- NEVER ask for, print, or store secrets (DB passwords, tokens, API keys) in chat. Secrets go through the user's own terminal (`setup:*` scripts) or `stdin`.
-- NEVER use legacy `anon` JWT keys. Use the Supabase Publishable Key (`sb_publishable_...`).
-- NEVER put `VITE_`-prefixed Supabase keys (URL, publishable, or anon) in `apps/web/.env.local` or any Vite client env. Auth is an **API-owned BFF**: `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` live only in `apps/api/.dev.vars` (local) and API Worker secrets (staging/prod), never in `apps/web`. Browser auth uses same-origin `/api/auth/*` (`HttpOnly` cookies), which `apps/web` only forwards (`Cookie` / `Set-Cookie`) through the `/api/*` Service Binding; never bake Supabase keys into the client bundle or import `@supabase/supabase-js` on client paths.
-- NEVER use a Cloudflare User API Token for CI/CD. `CLOUDFLARE_API_TOKEN` is an Account API Token.
-- NEVER run `gh auth switch` (it mutates `~/.config/gh/hosts.yml` globally across workspaces). Pass a per-process token instead: `GH_TOKEN="$(gh auth token -h github.com -u <owner>)" gh ...`.
-- ALWAYS scan `docs/adr/` for the current highest `NNNN` number before assigning any new ADR numbers.
-- ALWAYS declare new env keys in `.env.example`, `apps/api/src/env.ts`, and `docs/ENVIRONMENT_SETUP.md` before presenting a Human-Only Checklist.
+- NEVER ask for, print, or store secrets (database passwords, tokens, API keys) in chat. Secrets go through the user's own terminal or `stdin`.
+- NEVER place server-side credentials in client-exposed environment files or client bundles. Browser code only receives public, non-secret configuration.
+- NEVER use long-lived or over-scoped credentials for CI/CD when the provider offers scoped account or project tokens.
+- NEVER mutate global tool state to switch identities (for example, a global CLI account switch). Pass a per-process credential instead.
+- ALWAYS scan the project's ADR directory for the current highest `NNNN` number before assigning new ADR numbers.
+- ALWAYS declare new environment keys in the project's env example file, its typed env loader (if any), and its environment setup doc before presenting a Human-Only Checklist.
 - ALWAYS format each Human-Only Checklist item with: status label, exact target file or CLI command, exact official dashboard path and docs link, truthful verification, and one closing completion signal for the whole checklist.
 - ALWAYS end Phase 1 by recommending `/strategy-handoff-breakdown` once the specification is approved.
-- NEVER replace real UI interaction in browser verification with `evaluate_script(fetch(...))`.
+- NEVER replace real UI interaction in browser verification with direct network calls from a script.
 
 ## Adaptive Principles
 
-- Choose the app shell, navigation, and device ergonomics from each role's real primary device and the domain, never from the starter's default layout.
-- Prefer self-service CLI steps (`setup:*`) over dashboard instructions when the repo provides them. Fall back to `docs/ENVIRONMENT_SETUP.md` otherwise.
+- **Discover before assuming.** Read `package.json` (scripts, workspaces, package manager field), lockfiles, `.env.example` files, project docs (`README`, `docs/`, ADRs, `.agents/rules/`), and framework config files. Build a short stack summary (runtime, web framework, API framework, database and ORM, auth approach, hosting, test and lint scripts) and confirm it with the user before relying on it.
+- Choose the app shell, navigation, and device ergonomics from each role's real primary device and the domain, never from a template's default layout.
+- Prefer scripts the repo already provides (setup, check, migrate, seed) over dashboard instructions. When no script exists, write explicit manual steps in the project's environment doc.
 - Verify third-party and vendor behavior against official documentation before writing code or setup steps.
-- App types, role names, preset codes, ports, viewports, and quoted user replies in this skill are illustrative only. Adapt them to the active project.
+- Keep the active project's conventions: its lint, format, type, test, and build commands come from `package.json`, not from this skill.
+- App types, role names, preset codes, ports, viewports, vendors, and quoted user replies in this skill are illustrative only. Adapt them to the active project.
 
-## Phase 1: Discovery & Specification (Discuss Only: No Code Edits)
+## Phase 1: Discovery and Specification (Discuss Only: No Code Edits)
 
-1. Clarify the user's app idea and architectural boundaries (inspect `docs/adr/` first so discovery respects existing starter invariants):
+1. Inspect the workspace as described above, including existing ADRs, so discovery respects existing decisions.
+2. Clarify the idea and boundaries:
    - Core problem, target users, and primary workflows (MVP scope only).
-   - **Primary device & ergonomics per role (evaluate independently from visual theme):** Infer and verify which device each role primarily uses in real life (**mobile-first**, **tablet-first**, or **desktop-first**). Never default blindly to the starter's desktop `sidebar-07` shell for frontline, on-the-go, or public self-service roles. When key roles are mobile-first (such as handheld capture, scanning, or quick-action workflows), propose mobile-first ergonomics (bottom navigation bar, thumb-zone primary CTAs, bottom sheets on phone, 44px+ touch targets, one-handed flows) and reserve sidebar layouts for desktop/back-office roles or wide viewports.
-   - **Application type & layout architecture:** Read the starter's selected archetype (`dashboard`, `saas`, or `minimal` from CLI `--type`) in `.agents/rules/project-context.md` as the initial baseline, then confirm the routing and shell structure that fits the domain:
-     - `dashboard`: authenticated workspace with sidebar/bottom-nav shell under `_app`.
-     - `saas`: public landing `/` + authenticated workspace `/app` + organization onboarding.
-     - `minimal`: clean single-column or minimal header shell without a sidebar.
-       The included `sidebar-07` layout in `_app` is an optional shell that can be moved to `/app` or `/admin`, paired with a mobile bottom-nav shell, or replaced entirely.
-   - Multi-tenant role permissions (`owner`, `admin`, `viewer`, or domain-specific operational roles when justified) and **explicit 2-path Owner/Member onboarding**: keep signup neutral and attach roles to `public.memberships` (`UNIQUE(organization_id, user_id)`) so one account can hold Owner and Member roles across different organizations. Choose and design explicit onboarding (`POST /organizations` for Owners, invitation acceptance for Members, or an invite-only seed for internal tools) so newly signed-up users never hit a dead-end screen. NEVER silently auto-provision a personal workspace on `GET /me`.
-   - **Visual direction & `DESIGN.md` (mandatory, ask separately from layout/device architecture):** Confirm whether to keep the starter's active `shadcn/ui` preset (from `.agents/rules/project-context.md`) or apply a new preset from `https://ui.shadcn.com/create` via `shadcn@latest apply <CODE> --only theme`. Always create a concise `DESIGN.md` at the repo root defining the app's brand palette, typography, surface hierarchy, and domain personality so generated UI never inherits another project's visual identity.
-2. Separate user-facing approval output from technical artifacts:
-   - **In chat (for approval):** Present a plain-language business summary (workflows, roles, onboarding paths, **Device & Shell Matrix**, and **`DESIGN.md`** visual direction) paired with `generative_ui` visual alignment (interactive mockup, role/screen tables, or user-flow diagrams).
-   - **In `docs/` (without flooding chat):** Scan `docs/adr/` for the highest `NNNN` number first so new ADRs start at `max + 1`, then write cross-cutting ADRs, domain ERD (extending `organizations`, `users`, `memberships`, `audit_logs`), shared `zod/v4-mini` contracts, and REST API/route specs.
-3. **Mandatory Closing Recommendation:** Once the user approves the specification, conclude by explicitly recommending `/strategy-handoff-breakdown` to split the implementation into conflict-free parallel task files under `docs/handoff/{YYYYMMDD}-{title}/`.
+   - **Primary device and ergonomics per role**, evaluated independently from visual theme. Infer and verify whether each role is mobile-first, tablet-first, or desktop-first. Do not default to a desktop sidebar shell for frontline, on-the-go, or public self-service roles. For mobile-first roles, propose thumb-zone navigation, bottom sheets, large touch targets, and one-handed flows. Reserve sidebar layouts for desktop or back-office roles.
+   - **Application type and layout.** Read any archetype recorded in project docs as a baseline, then confirm the routing and shell that fit the domain (for example, illustrative only, adapt to the active project: an authenticated workspace shell, a public landing plus authenticated app, or a minimal single-column shell).
+   - **Roles and tenancy.** Define role permissions and explicit onboarding paths so a newly signed-up user never lands on a dead-end screen (for example, illustrative only: owner creates an organization, member accepts an invitation, or an invite-only seed for internal tools). Account creation alone must not silently create tenants or roles. See `/backend-data-standards`.
+   - **Visual direction and `DESIGN.md` (ask separately from layout).** Confirm whether to keep the project's active design system or tokens or choose new ones. Create a concise `DESIGN.md` at the repo root with palette, typography, surface hierarchy, and domain personality so generated UI never inherits another project's identity.
+3. Separate user-facing approval output from technical artifacts:
+   - **In chat:** a plain-language business summary (workflows, roles, onboarding paths, device and shell matrix, visual direction) with a `generative_ui` visual (mockup, role and screen table, or flow diagram).
+   - **In `docs/`:** cross-cutting ADRs (numbered from `max + 1`), the domain ERD, shared contracts, and API and route specs. Use the validation library and contract layout the project already uses.
+4. Once the user approves, recommend `/strategy-handoff-breakdown` to split the work into conflict-free task files under `docs/handoff/{YYYYMMDD}-{title}/`.
 
-## Phase 2: Infrastructure & Human-Only Gate #1
+## Phase 2: Infrastructure and Human-Only Gate #1
 
-Before building or running CRUD features against live staging (see `docs/ENVIRONMENT_SETUP.md` for the full SOP):
+Before building features against a live environment:
 
-1. Verify MCP connectivity (`cloudflare-<slug>`, `supabase-<slug>-stg`).
-2. **Pre-fill non-secret local env files via MCP:** Use `supabase-<slug>-stg` (`get_project_url` + `get_publishable_keys`) to scaffold `apps/api/.dev.vars` + `apps/api/.env.local` from `apps/api/.env.example` with `SUPABASE_URL` and the **Publishable Key** (`SUPABASE_PUBLISHABLE_KEY=sb_publishable_...`, never legacy `anon` JWT keys, and never `VITE_`-prefixed) filled in for the API (JWKS + auth BFF). Keep `apps/web` free of Supabase keys, including `apps/web/.env.local` (`setup:staging` strips legacy `VITE_`-prefixed Supabase vars automatically).
-3. **Env placement matrix (`.dev.vars` vs `.env.local`):**
-   - `apps/web`: holds no Supabase secrets; it only forwards `Cookie` / `Set-Cookie` through the `/api/*` Service Binding.
-   - `apps/web/.env.local`: Vite client build non-secret vars (`VITE_APP_LOCALE`, optional `VITE_API_URL` fallback). Never place Supabase keys here.
-   - `apps/api/.dev.vars`: API Worker runtime and auth BFF (`ENVIRONMENT`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, optional `OAUTH_GOOGLE_ENABLED`, `DATABASE_URL`, `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`, `WEB_ORIGIN`, `APP_LOCALE`, and third-party API secrets).
-   - `apps/api/.env.local`: Drizzle CLI (`drizzle-kit`, `db:migrate`, `db:seed`) and E2E runner (`DATABASE_URL`, `SUPABASE_URL`).
-4. **Prefer self-service local CLI (`setup:start` / `setup:staging`) for Human-Only Gate #1:** If `scripts/setup-infra.mjs` exists in the repo, instruct non-programmer users to run `<pm> run setup:start` directly in their own terminal as the single guided wizard (or `<pm> run setup:staging` if Cloudflare and GitHub are already configured, running `<pm> run setup:cloudflare` first if Wrangler auth / multi-account profile is not yet configured). If the user adds or updates a Supabase `project_ref` later, instruct them to run `fullstack-mvp sync-mcp` instead of manually editing `~/.gemini/config/mcp_config.json`. Running the CLI locally keeps DB passwords and tokens masked outside agent chat. It automatically URL-encodes the DB password, writes `apps/web/.env.local`, `apps/api/.dev.vars`, and `apps/api/.env.local`, creates/reuses Cloudflare Hyperdrive and patches `apps/api/wrangler.jsonc`, optionally creates R2 buckets, and runs a non-secret readiness check. When `gh` is authenticated it can also push the staging Worker runtime secrets (to the `env.staging` Workers) and the GitHub Actions staging secrets and variables (`STAGING_SUPABASE_URL`, `STAGING_SUPABASE_PUBLISHABLE_KEY`, `STAGING_MIGRATE_DATABASE_URL`) as an opt-in step. For CI/CD, use an **Account API Token** (`Manage Account -> Account API Tokens -> Create Token`, template _Edit Cloudflare Workers_) for `CLOUDFLARE_API_TOKEN`, never a User API Token. When building `apps/web` (`@cloudflare/vite-plugin`) for staging, set `CLOUDFLARE_ENV=staging` during build alongside `wrangler deploy --env staging` (runtime Supabase secrets are injected into `apps/api` only, never `apps/web`). After the user replies `"done"`, run `<pm> run setup:check` (read-only, never prints secrets) to verify readiness.
-5. For any remaining dashboard-only steps (or repos without `scripts/setup-infra.mjs`), stop and present a concise yet **explicit Human-Only Checklist** referencing `docs/ENVIRONMENT_SETUP.md`. **Mandatory format for every checklist item** (including third-party messaging, payment, or webhook integrations):
-   - **Status label:** explicitly mark each item as **Required now** or **Optional (fallback active)** when local dry-run/console or sandbox mode allows deferring setup.
-   - **Sequencing & exact target:** state the exact **target file & placeholder/variable** (or self-service CLI command). Explicitly clarify that `setup:staging` only manages Supabase, Hyperdrive, and R2; third-party secrets must be added manually to `apps/api/.dev.vars` **after** `setup:staging` generates those files, while Supabase keys stay in `apps/api/.dev.vars` / API Worker secrets (never in `apps/web`) and `apps/api/.env.local` is only for Drizzle CLI.
-   - **Exact dashboard path & official docs:** state the exact **official dashboard click path** (and official CLI command if available), common gotchas (such as full Session Pooler host region, URL-encoded DB passwords, sandbox vs live keys, device pairing, or domain/webhook verification), and the **official documentation link**.
-   - **Accurate per-item verification & single closing signal:** provide a truthful per-item verification check (only cite `<pm> run setup:check` for custom keys if those keys are already declared in `.env.example`), and end the entire checklist with **one** closing instruction (for example, illustrative: _"After completing all required items, reply 'done' so I can run `<pm> run setup:check` and proceed to..."_).
-   - Core items to cover:
-     - Supabase Staging/Production projects + MCP OAuth (`Customizations -> Installed -> MCP Servers -> Authenticate`).
-     - Supabase Auth settings (`Authentication -> Sign In / Providers` to verify `Email` is enabled, and `Authentication -> URL Configuration`): always read the actual local web port from `apps/web/vite.config.ts` / `WEB_ORIGIN` (starter default `http://localhost:3760`, never guess generic Vite `:5173`) and list exact **Site URL** (`http://localhost:<port>` for staging/local, production URL for prod) and **Redirect URLs** (must include same-origin BFF callback `{WEB_ORIGIN}/api/auth/callback`, e.g., `http://localhost:<port>/api/auth/callback`, plus `http://localhost:<port>/**` and staging/production callback URLs) with the official docs link (`https://supabase.com/docs/guides/auth/redirect-urls`). For staging UAT, note that Supabase's built-in mailer is capped at 2 emails/hour (`429 over_email_send_rate_limit`): disable **Confirm email** in staging (`Authentication -> Sign In / Providers -> Email`) and test with valid DNS email domains to avoid `email_address_invalid`.
-     - Staging **Session Pooler (`:5432`)** URI + DB password and Cloudflare **Hyperdrive Configuration ID** (automated together via `<pm> run setup:staging`, or manually in `apps/api/.dev.vars`, `apps/api/.env.local`, and `apps/api/wrangler.jsonc`).
-     - **Docs-First Third-Party Integration Protocol** (for any project-specific messaging, payment, email, or webhook provider):
-       1. Read the provider's current official documentation first (via web search or Context7) before writing integration code or checklist steps: verify auth scheme/headers, sandbox vs production credentials, dashboard prerequisites (device pairing, domain verification, webhook URL & signature verification), and Cloudflare Workers (`workerd`) compatibility (prefer `fetch()` REST APIs or verified edge-compatible SDKs).
-       2. Wrap every external provider behind a clean service interface with a safe local/staging fallback (console/dry-run logger or sandbox mode) when credentials are empty.
-       3. Declare all new env keys in `apps/api/.env.example` (and `apps/web/.env.example` only for non-secret client build vars), `apps/api/src/env.ts`, and `docs/ENVIRONMENT_SETUP.md` **before** presenting the Human-Only Checklist (uncommented `KEY=` for required keys, commented `# KEY=` for optional keys with fallback).
-6. Apply `apps/api/drizzle/0000_baseline.sql` to Staging via `supabase-<slug>-stg` MCP and ensure Cloudflare R2 private upload buckets exist (via `cloudflare-<slug>` MCP or `setup:staging`).
+1. List the setup and environment scripts that actually exist (from `package.json`, a `scripts/` directory, or project docs). Prefer them. Tell non-programmer users to run credential-bearing scripts in their own terminal so secrets stay out of chat. For example, illustrative only, adapt to the active project: a guided `<pm> run <setup-script>` wizard, a `<pm> run <check-script>` verifier, or a CLI sync command for tool connections.
+2. Verify connectivity to the project's tools (hosting, database, and so on) through whichever MCP servers or CLIs the workspace configures.
+3. **Env placement.** Map each variable to the file the project's tooling reads (server runtime vars, client build vars, migration tool vars) by reading `.env.example` files and docs. Keep server-side secrets out of anything the client build reads. Pre-fill only non-secret values.
+4. For dashboard-only steps, present a **Human-Only Checklist** following the invariants. Typical items (illustrative only, adapt to the active project): create staging and production projects for the chosen database and hosting vendors, authorize their MCP or CLI access, configure auth redirect URLs using the real local origin read from the project's dev server config (never a guessed default port), configure a real mail provider before production because built-in mailers are usually rate limited, and supply the database connection string.
+5. **Docs-first third-party integration protocol** (messaging, payments, email, webhooks):
+   1. Read the provider's current official documentation before writing code or checklist steps: auth scheme, sandbox versus production credentials, dashboard prerequisites, webhook signature verification, and compatibility with the project's runtime.
+   2. Wrap each provider behind a service interface with a safe local fallback (console or dry-run) when credentials are empty.
+   3. Declare every new env key before presenting the checklist (required keys uncommented, optional keys commented with their fallback).
+6. Apply the project's baseline migration to staging using its migration script or MCP tool, and confirm any storage buckets the spec needs exist.
 
 ## Phase 3: Task Breakdown (`/strategy-handoff-breakdown`)
 
-1. Break the approved MVP spec into atomic, wave-ordered task files with disjoint file ownership under `docs/handoff/{YYYYMMDD}-{title}/`. Freeze all shared DTOs, Zod schemas, and error codes in Wave 1 (`packages/shared`) before API and Web parallel waves depend on them.
-2. **GitHub Repo, Issues, & Commit Gate:** Once all handoff files pass the Cross-Task Conflict & Semantic Audit, follow `/strategy-handoff-breakdown` Step 6 without adding redundant branch prompts:
-   - **When `origin` and `gh` are ready on `staging`:** immediately commit `docs/handoff/...`, push `staging` (using per-process `GH_TOKEN` if switching GitHub accounts, never `gh auth switch`), create GitHub Issues (`gh issue create`), and transition automatically into `skills/swarm/SKILL.md` to run its Pre-Flight Quota & Wave Budget Gate (`ask_question`) for execution in an **isolated git worktree on a new feature branch** from `staging`.
-   - **Only when `origin` or `gh` is missing (or target branch differs from `staging`):** ask the user, commit `docs/handoff/...` locally on the confirmed branch, and instruct them to run `<pm> run setup:github` in their own terminal (or follow the manual fallback: `github.com/new` -> `gh auth login` with SSH -> `git remote add origin git@github.com:<owner>/<repo>.git && git push -u origin staging`).
+1. Break the approved spec into atomic, wave-ordered task files with disjoint file ownership. Freeze shared contracts, DTOs, and error codes in the first wave before parallel API and web waves depend on them.
+2. **Repository, issues, and commit gate.** After the handoff files pass the conflict and semantic audit, follow `/strategy-handoff-breakdown` Step 6 without adding redundant branch prompts:
+   - When a remote and the `gh` CLI are ready on the integration branch, commit `docs/handoff/...`, push, create issues, and continue into `/swarm` for its pre-flight quota and wave budget gate. Execute in an isolated git worktree on a new feature branch.
+   - When the remote or `gh` is missing, or the target branch differs, ask the user, commit locally on the confirmed branch, and give them the setup steps (an existing repo script if present, otherwise the manual remote and auth flow) to run in their own terminal.
 
-## Phase 4: Parallel Implementation & Live Staging Verification (`/swarm`)
+## Phase 4: Parallel Implementation and Live Verification (`/swarm`)
 
-1. Run the `/swarm` Pre-Flight Quota & Wave Budget Gate (`ask_question`) if not yet completed, then execute waves in parallel inside an **isolated git worktree + feature branch** branched from `staging` (after handoff docs are committed and pushed).
-2. Enforce all workspace rules: `/code-standard` (`zod/v4-mini`, modular Drizzle repositories with `db.query.*`), `antislop` in `during` mode, `tactile-design` (remapped to the active `shadcn/ui` preset tokens with a `14px` text floor), server-side pagination + `/summary` + tab-scoped fetching, Cloudflare R2 + lossy WebP compression, Zero CLS skeletons, sticky portal dialogs, bottom-center toasts, and dynamic-island page loader.
-3. Run the full quality gate, including testing `db:migrate` from scratch against a fresh empty database so migration ordering, enum DDL (`ALTER TYPE ... ADD VALUE`), and RLS helpers never fail on clean environments: `format:check`, `lint`, `lint:tw`, `lint:docs`, `typecheck`, `test`, `build`.
-4. Verify in a live browser across Desktop, Tablet, and Mobile viewports, then clean up any manual staging test records:
-   - **Pre-flight API/DB readiness first:** Run `<pm> run setup:check` and verify `GET http://localhost:<port>/api/auth/session` through the local web origin (reading `<port>` from `apps/web/vite.config.ts` / `WEB_ORIGIN`), along with local/staging API health and database connectivity from the terminal, before opening any browser so the browser never sits idle while debugging env, proxy, or DB configuration.
-   - **Real UI E2E (built-in `browser` subagent by default):** Use the built-in `browser` subagent (`flash` model) to test critical flows through actual UI interactions (clicks, forms, file uploads, navigation) across viewports. Never substitute `evaluate_script(fetch(...))` for UI interaction testing, and verify that post-onboarding/post-mutation views reflect fresh state immediately (no stale cache fallback or `401`/`403`).
-   - **Performance & Accessibility (`chrome-devtools` MCP):** Use `chrome-devtools` MCP (External Chrome) specifically for final **Core Web Vitals** traces (`TTFB, FCP, LCP, CLS, INP`), **`lighthouse_audit` / WCAG accessibility** checks, and full network/console error inspection.
-   - **Visual Evidence & User Sign-Off:** Attach desktop and mobile screenshot evidence and close staging verification with a 3-5 step **User Acceptance Checklist** in plain end-user language.
+1. Run the `/swarm` pre-flight gate if not yet done, then execute waves in parallel in an isolated worktree branched from the integration branch.
+2. Enforce workspace rules: `/code-standard`, `/backend-data-standards`, `antislop` in `during` mode, and any design skill the project uses. Server-side pagination, summary endpoints, tab-scoped fetching, layout-stable loading states, and real data only apply to every project.
+3. Run the project's full quality gate using the scripts it defines (format, lint, docs lint, typecheck, test, build). Also run migrations from scratch against a fresh empty database so ordering and DDL never fail on clean environments.
+4. Verify in a live browser across desktop, tablet, and mobile viewports, then clean up manual test records:
+   - **Readiness first.** Run the project's check script if one exists, and confirm API health, auth session, and database connectivity from the terminal before opening a browser, using the real origin from the project's config.
+   - **Real UI end to end.** Test critical flows through actual clicks, forms, uploads, and navigation. Confirm that views after onboarding or mutation show fresh state with no stale cache or `401`/`403`.
+   - **Performance and accessibility.** Collect Core Web Vitals traces, an accessibility audit, and network and console error inspection with whichever browser tooling is available.
+   - **Evidence and sign-off.** Attach desktop and mobile screenshots and close with a 3 to 5 step User Acceptance Checklist in plain end-user language.
 
-## Phase 5: Production Release & Human-Only Gate #2
+## Phase 5: Production Release and Human-Only Gate #2
 
-1. Merge feature branch -> `staging`, open Pull Request `staging` -> `main`, wait for all CI checks to pass, and merge to `main`.
-2. Present the final **Human-Only Production Checklist** (full guide in `docs/ENVIRONMENT_SETUP.md`):
-   - **Recommended fast path:** Run `<pm> run setup:prod` in your own terminal to push production Cloudflare Worker runtime secrets (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL` on the API Worker only; none on web) and GitHub Actions Repository Secrets (`CLOUDFLARE_API_TOKEN` as an **Account API Token** from `Manage Account -> Account API Tokens`, `CLOUDFLARE_ACCOUNT_ID`, `PROD_SUPABASE_URL`, `PROD_SUPABASE_PUBLISHABLE_KEY`, `PROD_MIGRATE_DATABASE_URL`) via `stdin` without exposing secrets in chat or bundling Supabase keys into Vite client builds.
-   - For any third-party integration secrets, push production keys via `wrangler --profile <profile> secret put <KEY> --cwd apps/api` and include provider-specific production cutover steps (live keys, domain/DNS verification, production webhook URLs) verified against official documentation.
-   - Configure **Custom SMTP** and re-enable **Confirm email** in Supabase Auth (`Authentication -> Sign In / Providers -> Email` and `Project Settings -> Authentication -> SMTP Settings`) before production cutover so production signups and password resets are not capped at the 2 emails/hour built-in mailer limit.
-   - Attach custom domains/DNS if not managed via MCP, create the initial production `owner` account in Supabase Auth Dashboard, and verify production login.
+1. Merge the feature branch to the integration branch, open a pull request to the production branch, wait for CI, and merge.
+2. Present the final **Human-Only Production Checklist** (full guide in the project's environment doc):
+   - Prefer the project's own production setup script if one exists, run by the user in their own terminal so secrets travel via `stdin` and never appear in chat or client bundles.
+   - Otherwise list each runtime secret and CI secret with its destination, scoped to the narrowest credential type the vendor offers.
+   - Include provider-specific cutover steps (live keys, domain and DNS verification, production webhook URLs, production mail provider) verified against official docs.
+   - Attach custom domains, create the initial production admin account, and verify production login.

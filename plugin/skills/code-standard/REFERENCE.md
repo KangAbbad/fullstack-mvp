@@ -1,5 +1,13 @@
 # Code Standard Reference
 
+## How to Read This Reference
+
+**Explicit invariants** (apply to any TypeScript project): no `any`, no enums, schema-first types validated at boundaries, backend contract field names preserved, service and hook layers separated, repositories receive their database handle, multi-table writes in transactions, semantic interactive controls, no hydration-warning suppression.
+
+**Adaptive principles:** names of tools, libraries, and frameworks are not requirements. First read the active project (`package.json`, existing code, ADRs) and follow the validation library, ORM or query builder, HTTP framework, and UI framework it already uses. Translate each pattern to that stack.
+
+**Illustrative examples:** every code block below uses a sample stack (a mini-variant schema library, a relational ORM, a lightweight HTTP framework, React with utility CSS). Treat them as for example, illustrative only, adapt to the active project.
+
 ## TypeScript Patterns
 
 ### 1. Enums → Literal Unions
@@ -146,7 +154,9 @@ import { useState } from 'react'
 useState(0)
 ```
 
-### 6. Use Zod/v4-mini
+### 6. Use the Project's Validation Library Consistently
+
+Use one schema library and one import path across the codebase, matching the active project (prefer a lightweight build when the project already uses one). The example below is illustrative only.
 
 **Forbidden:**
 
@@ -401,7 +411,9 @@ Before implementing:
 
 ---
 
-## Drizzle Patterns
+## ORM and Query Patterns
+
+The examples use a relational ORM and a lightweight HTTP framework for illustration only. Apply the same ideas (relation-aware queries, repository functions, injected database handle, tenant-scoped execution) to the project's own ORM or query builder.
 
 ### 1. Relational Queries Over Manual JOINs
 
@@ -523,9 +535,9 @@ const memberList = await db.query.outletMembers.findMany({
 })
 ```
 
-### 7. RLS-Aware Queries
+### 7. Tenant-Scoped Queries
 
-When using Row Level Security, pass the RLS executor to repository functions.
+When the database enforces tenant isolation (for example, row-level security), pass the scoped executor to repository functions.
 
 ```typescript
 // Route handler
@@ -533,7 +545,7 @@ outletRoute.get('/:id', async (c) => {
   const { id } = c.req.valid('param')
   const runWithRLS = c.get('runWithRLS')
 
-  // RLS is applied automatically via the executor
+  // Tenant scoping is applied automatically via the executor
   const outlet = await runWithRLS((db) => findOutletByIdWithOwner(db, id))
 
   if (!outlet) {
@@ -712,15 +724,15 @@ className={clsx(
 
 **Schema Ownership:**
 
-- **Drizzle** → TypeScript types only (table definitions)
-- **Supabase SQL** → All DDL: tables, columns, RLS, indexes, constraints
+- **ORM schema files** → TypeScript types only (table definitions), when the project keeps DDL elsewhere
+- **SQL migrations** → All DDL: tables, columns, isolation policies, indexes, constraints
 
 **Workflow:**
 
-1. Create SQL migration: `supabase/migrations/{sequence}_{description}.sql`
-2. Run SQL in Supabase SQL Editor
-3. Update `src/routes/*/schemas.ts` to match
-4. Update Hoppscotch collection for API changes
+1. Create a SQL migration in the project's migrations directory (for example, `{sequence}_{description}.sql`)
+2. Apply it with the project's migration script, never by hand-editing a live database
+3. Update the route schemas to match
+4. Update the API test collection for API changes
 
 **Timestamp rule:** Always use `withTimezone: true` for timestamps.
 
@@ -743,7 +755,7 @@ className={clsx(
 - [ ] No `suppressHydrationWarning`
 - [ ] No barrel files (index.ts)
 - [ ] No namespace imports (`import * as React`)
-- [ ] Use `zod/v4-mini`
+- [ ] Use the project's single validation library and import path
 - [ ] Schema-first types with `z.infer`
 - [ ] Prefer `type` over `interface`
 
@@ -757,7 +769,7 @@ className={clsx(
 - [ ] Argument pattern: 1 arg=direct, 2+=object destructuring
 - [ ] Service + Hook layer separation
 
-### Drizzle ORM
+### ORM and Query Layer
 
 - [ ] Relations defined for all foreign keys
 - [ ] Using `db.query.*` with `with` instead of manual JOINs
@@ -765,7 +777,7 @@ className={clsx(
 - [ ] Types defined for entities with relations
 - [ ] Multi-table operations in transactions
 - [ ] Database instance passed as parameter
-- [ ] RLS executor used for user-scoped queries
+- [ ] Tenant-scoped executor used for user-scoped queries
 
 ### React Components
 

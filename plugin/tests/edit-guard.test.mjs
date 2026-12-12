@@ -366,4 +366,37 @@ describe('hooks/edit-guard.mjs', () => {
       )
     })
   })
+
+  describe('greenfield stack-agnostic degradation', () => {
+    it('allows arbitrary greenfield project paths without false positives', () => {
+      assert.equal(
+        runHook('write_file', {
+          Path: 'src/server.ts',
+          Content: "import { z } from 'zod'\nexport const ok = z.string()\n",
+        }).decision,
+        'allow',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'frontend/src/App.tsx',
+          Content: 'export function App() { return <div className="text-xs">Hi</div> }\n',
+        }).decision,
+        'allow',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'prisma/schema.prisma',
+          Content: 'model User { id String @id }\n',
+        }).decision,
+        'allow',
+      )
+      assert.equal(
+        runHook('write_file', {
+          Path: 'backend/main.py',
+          Content: 'print("hello")\n',
+        }).decision,
+        'allow',
+      )
+    })
+  })
 })

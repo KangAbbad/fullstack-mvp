@@ -423,7 +423,7 @@ const payload = readStdinJson()
 const toolName = payload?.toolCall?.name ?? ''
 const commandLine =
   payload?.toolCall?.args?.CommandLine ?? payload?.toolCall?.args?.commandLine ?? ''
-const cwd = payload?.cwd ?? process.cwd()
+const cwd = typeof payload?.cwd === 'string' && payload.cwd.trim() ? payload.cwd : process.cwd()
 
 if (toolName && toolName !== 'run_command') {
   console.log(JSON.stringify({ decision: 'allow' }))

@@ -94,7 +94,12 @@ describe('hooks/check-update.mjs', () => {
       msg,
       new RegExp(`v${INSTALLED_VERSION.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} -> v9\\.9\\.9`),
     )
-    assert.match(msg, /update-plugin/)
+    assert.match(
+      msg,
+      /agy plugin uninstall fullstack-mvp-kit && agy plugin install https:\/\/github\.com\/KangAbbad\/fullstack-mvp-kit\/tree\/main\/plugin/,
+    )
+    assert.doesNotMatch(msg, /update-plugin/)
+    assert.doesNotMatch(msg, /KangAbbad\/fullstack-mvp(?:\/|["'\s`]|$)/)
     assert.ok(existsSync(sharedCache), 'cache file should be written')
 
     // Second run within TTL should use cache with 0 network requests
@@ -194,5 +199,15 @@ describe('hooks/check-update.mjs', () => {
     })
     assert.equal(unreachableRes.status, 0)
     assert.equal(unreachableRes.stdout.trim(), '')
+  })
+
+  it('points DEFAULT_MANIFEST_URL to KangAbbad/fullstack-mvp-kit', () => {
+    const source = readFileSync(CHECK_SCRIPT, 'utf8')
+    assert.match(
+      source,
+      /DEFAULT_MANIFEST_URL\s*=\s*['"]https:\/\/raw\.githubusercontent\.com\/KangAbbad\/fullstack-mvp-kit\/main\/plugin\/plugin\.json['"]/,
+    )
+    assert.doesNotMatch(source, /KangAbbad\/fullstack-mvp(?:\/|["'\s`]|$)/)
+    assert.doesNotMatch(source, /update-plugin/)
   })
 })
