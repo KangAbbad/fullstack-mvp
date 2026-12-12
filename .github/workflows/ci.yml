@@ -40,8 +40,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       plugin: ${{ steps.filter.outputs.plugin }}
-      starter: ${{ steps.filter.outputs.starter }}
       docs: ${{ steps.filter.outputs.docs }}
+      contract: ${{ steps.filter.outputs.contract }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,23 +55,25 @@ jobs:
               - 'plugin/**'
               - 'evals/**'
               - 'scripts/eval-skills.mjs'
-            starter:
-              - 'bin/**'
-              - 'template/**'
-              - 'tests/**'
               - 'package.json'
-              - '.github/actions/**'
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
             docs:
               - 'README.md'
               - 'docs/**'
-              - 'template/docs/**'
+              - 'plugin/README.md'
               - 'plugin/rules/**'
               - 'plugin/skills/**'
               - 'scripts/**'
               - 'tests/lint-docs.test.mjs'
               - 'package.json'
               - '.github/workflows/ci.yml'
+            contract:
+              - 'README.md'
+              - 'docs/**'
+              - 'plugin/**'
+              - 'tests/**'
+              - 'package.json'
+              - '.github/workflows/**'
 
   docs-gate:
     name: Docs & Phrasing Gate
@@ -115,15 +117,23 @@ jobs:
           node-version: 24
 
       - name: Run plugin tests
-        run: node --test plugin/tests/*.test.mjs
+        run: npm run test:plugin
 
       - name: Run guard evals
         run: npm run eval:guards
 
-  cli-smoke:
-    name: CLI Smoke Tests
+      - name: Run skill evals
+        run: npm run eval:skills
+
+  contract-tests:
+    name: Contract & Isolation Tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.contract == 'true' ||
+      github.ref == 'refs/heads/main' ||
+      github.base_ref == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -133,33 +143,8 @@ jobs:
         with:
           node-version: 24
 
-      - name: Run CLI smoke tests
-        run: node --test tests/*.test.mjs
+      - name: Run cross-layer contract tests
+        run: npm run test:contract
 
-  template-quality-gate:
-    name: Template Lint, Typecheck, Test, Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup toolchain
-        uses: ./.github/actions/setup-toolchain
-        with:
-          working-directory: template
-          node-version-file: ""
-          node-version: "24"
-
-      - name: Run template quality gate
-        working-directory: template
-        run: |
-          bun run format:check
-          bun run lint
-          bun run lint:tw
-          bun run typecheck
-          bun run test
-          bun run build
-
-      - name: Run golden-path scaffold E2E verification
-        run: npm run test:e2e:scaffold
+      - name: Run editor isolation tests
+        run: npm run test:isolation
