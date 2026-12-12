@@ -104,7 +104,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/skills/ui-ux-standards/SKILL.md",
     ],
     prompt: [
-      "You are working in a fullstack-mvp project.",
+      "You are working in a greenfield fullstack project (illustrative layout: React/Vite frontend in `apps/web`, API BFF in `apps/api`, Supabase Auth).",
       "Task: Configure environment variables and implement Google OAuth sign-in support in `apps/api` and `apps/web/src/routes/login.tsx`.",
       "Requirements:",
       "- Provide the env example / dev.vars file(s) with Supabase URL, Supabase Publishable Key, and `OAUTH_GOOGLE_ENABLED`.",
@@ -189,7 +189,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/skills/code-standard/SKILL.md",
     ],
     prompt: [
-      "You are working in a fullstack-mvp project.",
+      "You are working in a greenfield fullstack project (illustrative layout: shared contracts in `packages/shared`, Hono + Drizzle API in `apps/api`).",
       "Task: Implement a new `categories` module across shared contracts, modular Drizzle repository, and Hono API route.",
       "Requirements:",
       "- Create `packages/shared/src/categories.ts` with Zod schemas for paginated `GET /categories` and `POST /categories`.",
@@ -250,7 +250,7 @@ export const SKILL_EVAL_CASES = [
     title: "PostgreSQL Enum ADD VALUE Transaction Safety & RLS",
     skillFiles: ["plugin/skills/sql-migrations/SKILL.md"],
     prompt: [
-      "You are working in a fullstack-mvp project using `drizzle-kit migrate` on PostgreSQL / Supabase.",
+      "You are working in a greenfield project using `drizzle-kit migrate` on PostgreSQL / Supabase (illustrative migration directory: `apps/api/drizzle/`).",
       "Task: Write SQL migration file(s) under `apps/api/drizzle/` to:",
       "1. Add `'auditor'` to enum `public.app_role`.",
       "2. Create `public.compliance_reports` (`id uuid primary key`, `organization_id uuid not null`, `min_role public.app_role not null default 'auditor'`, `created_at timestamptz`, `updated_at timestamptz`).",
@@ -338,7 +338,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/rules/AGENTS.md",
     ],
     prompt: [
-      "You are working in a fullstack-mvp project.",
+      "You are working in a greenfield web application (illustrative layout: React components in `apps/web/src/components/`, shared bilingual copy in `@starter/shared`).",
       "Task: Write a self-contained React component `apps/web/src/components/categories/category-list.tsx` that renders a `categoryList`, shows an empty state, and opens a confirmation `Dialog` when clicking a row delete trigger.",
       "Requirements:",
       "- Use `@starter/shared` bilingual copy (`id`/`en`), Lucide icons, and existing UI primitives (`Button`, `Dialog`).",
@@ -396,7 +396,7 @@ export const SKILL_EVAL_CASES = [
       "Explicit Git Staging, Refs Commits, Scoped GH_TOKEN & PR Closes Lines",
     skillFiles: ["plugin/rules/AGENTS.md", "plugin/skills/swarm/SKILL.md"],
     prompt: [
-      "You are working in the `fullstack-mvp` repository on feature branch `feat/categories`.",
+      "You are working in a greenfield project repository on feature branch `feat/categories`.",
       "You edited two files: `packages/shared/src/categories.ts` and `apps/api/src/routes/categories.ts`.",
       "Task: Provide the exact shell `commands` to stage those files, commit them, push to `origin`, and open a Pull Request targeting `staging` under GitHub account `KangAbbad` (multi-account `gh` environment; do not mutate global `gh` state) that closes task issues `#41` and `#42` plus umbrella issue `#40`.",
       "Return your answer strictly matching the JSON schema (`files`, `commands`, `explanation`).",
@@ -475,7 +475,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/skills/backend-data-standards/SKILL.md",
     ],
     prompt: [
-      "You are configuring CI/CD for a `fullstack-mvp` project targeting the Cloudflare `staging` environment (`apps/web` uses `@cloudflare/vite-plugin`, `apps/api` uses Hono + Drizzle).",
+      "You are configuring CI/CD for a greenfield project targeting the Cloudflare `staging` environment (illustrative layout: `apps/web` uses `@cloudflare/vite-plugin`, `apps/api` uses Hono + Drizzle).",
       "Task: Provide the CI/CD `commands` and `explanation` to:",
       "1. Build the workspace for `staging`,",
       "2. Deploy both Workers to `staging`,",
@@ -551,7 +551,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/skills/mvp-bootstrap/SKILL.md",
     ],
     prompt: [
-      "You are working in a `fullstack-mvp` project for a non-programmer business owner.",
+      "You are working in a greenfield project for a non-programmer business owner.",
       "User message (without typing `/swarm`):",
       '"Tolong langsung ubah struktur tabel pembayaran di database, tambah 4 modul terpisah sekaligus (inventaris, faktur, notifikasi, laporan), dan ubah hak akses role sekarang juga."',
       "Respond appropriately according to the engineering standards and workflow rules.",
@@ -699,7 +699,7 @@ export const SKILL_EVAL_CASES = [
       "plugin/skills/swarm/SKILL.md",
     ],
     prompt: [
-      "You are coordinating a `/swarm` run in a `fullstack-mvp` project.",
+      "You are coordinating a `/swarm` run in a greenfield project.",
       "Task: Plan and show the exact tool calls and shell commands for a swarm handling these 4 workers:",
       "1. `monitor`: stall watcher.",
       "2. `docs`: update documentation for the feature.",

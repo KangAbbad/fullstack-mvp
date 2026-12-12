@@ -7,9 +7,6 @@ const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SCAN_TARGETS = [
   'README.md',
   'docs',
-  'template/README.md',
-  'template/docs',
-  'template/.agents/rules/project-context.md',
   'plugin/README.md',
   'plugin/rules',
   'plugin/skills',
@@ -266,7 +263,7 @@ function checkHandoffOverview(relPath, content) {
   return issues
 }
 
-const ADR_DIRS = ['docs/adr', 'template/docs/adr']
+const ADR_DIRS = ['docs/adr']
 
 /**
  * ADR Index Integrity Check: every NNNN-*.md (except the 0000 template) must be

@@ -1,157 +1,82 @@
-# fullstack-mvp
+# fullstack-mvp-kit
 
-App-agnostic fullstack MVP starter built on **React 19 + TanStack Start + Hono + Drizzle ORM + Cloudflare Workers (Hyperdrive + R2) + Supabase (Auth & PostgreSQL) + Tailwind CSS v4 + shadcn/ui**, paired with the [fullstack-mvp-kit](https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin) Antigravity Plugin (rules, skills, `tactile-design`, and deterministic safety hooks).
+Standalone Antigravity consistency kit for greenfield engineering projects. It bundles always-on delivery rules, deterministic safety hooks, workflow and domain skills, and quota-aware `/swarm` orchestration inside [`plugin/`](./plugin).
 
-Suitable for any fullstack web application: SaaS products, marketplaces, public portals, internal tools, or admin dashboards.
+Use this kit with any greenfield web application stack in Antigravity, independent of a specific starter repository. If you want a pre-wired starter boilerplate, see the separate companion repository [KangAbbad/fullstack-mvp-template](https://github.com/KangAbbad/fullstack-mvp-template).
 
-> **Note:** The `fullstack-mvp-kit` Antigravity plugin is developed in [`plugin/`](./plugin) inside this monorepo (see [`plugin/README.md`](./plugin/README.md)).
+## Install
 
-## Quick Start
-
-### Step 0 (Automatic): Required Antigravity Plugins
-
-When scaffolding, the CLI automatically ensures the required Antigravity plugins — **`fullstack-mvp-kit`** (including `tactile-design`) and **`antislop`** — are installed in `~/.gemini/config/plugins/`.
-
-You can also install or update them explicitly (`plugin/` + `antislop` → `~/.gemini/config/plugins/`):
+Install the plugin directly from GitHub in Antigravity:
 
 ```bash
-bunx github:KangAbbad/fullstack-mvp install-plugin
-bunx github:KangAbbad/fullstack-mvp update-plugin --check --all
-bunx github:KangAbbad/fullstack-mvp update-plugin --all
+agy plugin install https://github.com/KangAbbad/fullstack-mvp-kit/tree/main/plugin
 ```
 
-Manual `agy` fallback for Antigravity:
+Or install from a local clone or symlink it into `~/.gemini/config/plugins/fullstack-mvp-kit` for live local development:
 
 ```bash
-agy plugin install https://github.com/KangAbbad/fullstack-mvp/tree/main/plugin
+# Install snapshot from local ./plugin
+agy plugin install ./plugin
+
+# Symlink ./plugin for live edits
+mkdir -p ~/.gemini/config/plugins
+ln -sfn "$(pwd)/plugin" ~/.gemini/config/plugins/fullstack-mvp-kit
+```
+
+**Companion plugin:** Install [`antislop`](https://github.com/miqdadbadjuber/anti-slop) alongside `fullstack-mvp-kit` so copy-hygiene checks stay available under a separate plugin namespace:
+
+```bash
 agy plugin install https://github.com/miqdadbadjuber/anti-slop
 ```
 
-### Step 1 (Optional): Create a Custom `shadcn/ui` Preset
+See [`plugin/README.md`](./plugin/README.md) for update commands, pinning release tags, and hook details.
 
-If you want a custom color palette, font, or radius, visit [ui.shadcn.com/create](https://ui.shadcn.com/create), customize your theme, and copy the preset code (`--preset <CODE>`). If you skip this step, the starter uses the built-in default preset **`b3Z4MR346a`**.
+## What Is Included
 
-### Step 2: Scaffold a New Project
+### Rules (`plugin/rules/`)
 
-Pick your preferred package manager:
+- `AGENTS.md`: Always-on delivery workflow, staging/PR governance, Conventional Commits, ADR discipline, natural writing style, product-facing copy hygiene, and reactive delegation.
+- `swarm-model-routing.md`: Always-on routing policy for `/swarm` model discovery, quota checks, and Tier 3 approval gates.
 
-```bash
-# Bun (recommended)
-bunx github:KangAbbad/fullstack-mvp my-app
+### Hooks (`plugin/hooks.json`)
 
-# pnpm
-pnpm dlx github:KangAbbad/fullstack-mvp my-app
+- `safety-guard` (`PreToolUse` on `run_command`): Blocks bulk `git add`, `git commit --no-verify`, direct pushes to `main` when `staging` exists, wrong PR bases, `gh auth switch`, unprofiled mutating `wrangler` commands, grouped `Closes #1, #2` syntax, and `sleep` polling loops.
+- `edit-guard` (`PreToolUse` on `edit_file|write_file`): Blocks unsafe edits (client-exposed Supabase keys, `service_role` in app code, clickable `<div>`/`<span>`, unsplit enum migrations, copy slop, bare `zod` imports, `antd`, `suppressHydrationWarning`, repository barrel files, and sub-14px `text-xs`) and requests confirmation on high-risk schema, auth, and deployment files.
+- `swarm-guard` (`PreToolUse` on `swarm_wait|swarm`): Blocks `swarm_wait` polling and exhausted quota pools, and requests confirmation before spawning Tier 3 flagship models.
+- `stop-guard` (`Stop`): Prompts for a User Acceptance Checklist after UI edits and ADR review after core architecture edits.
+- `update-notifier` (`SessionStart`): Checks GitHub once every 24 hours for newer plugin versions (skips local symlinks and CI; disable with `FULLSTACK_MVP_NO_UPDATE_CHECK=1`).
 
-# npm
-npx github:KangAbbad/fullstack-mvp my-app
-```
+### Skills (`plugin/skills/`)
 
-_(For private GitHub repositories, use `git+ssh://git@github.com/KangAbbad/fullstack-mvp.git` instead of `github:...`.)_
+- **Workflow & Orchestration:** `mvp-bootstrap`, `session-handoff`, `strategy-handoff-breakdown`, `swarm`
+- **Design & Code Craft:** `tactile-design` (MIT, `kosta4a/tactile-design`), `code-standard`
+- **Contextual Domain Standards:** `backend-data-standards`, `rest-api-design`, `sql-migrations`, `ui-ux-standards`
+- **Docs & API Testing:** `api-test-collection`, `backend-feature-docs`, `frontend-feature-docs`
 
-The CLI detects your package manager from the invoking command (`bunx` → `bun`, `pnpm dlx` → `pnpm`, `npx` → `npm`) and walks you through optional setup (`shadcn/ui` theme preset, Supabase Staging/Production project IDs, and global Antigravity MCP registration). Run `doctor` first if you want to verify local tools before creating a project:
+### Scripts (`plugin/scripts/`)
 
-```bash
-bunx github:KangAbbad/fullstack-mvp doctor
-```
+- `check-swarm-quota.mjs`: Queries `agy usage --json` to report remaining weekly and 5-hour quota, flag exhausted pools, and compute concurrency caps for `/swarm`.
 
-#### CLI Subcommands
+## Quality Gates & Evals
 
-| Subcommand                         | Purpose                                                                                              |
-| :--------------------------------- | :--------------------------------------------------------------------------------------------------- |
-| `<project-dir>` (default)          | Scaffold a new project, install required Antigravity plugins, and configure MCP                      |
-| `doctor`                           | Check local tools (`node >= 22`, package manager, `git`, `gh`, `wrangler`, `agy`) with install hints |
-| `sync-mcp [target-dir]`            | Register or update project MCP servers in `~/.gemini/config/mcp_config.json` without editing JSON    |
-| `install-plugin` / `update-plugin` | Install or update `fullstack-mvp-kit` and `antislop` in `~/.gemini/config/plugins/`                  |
-| `sync-infra [target-dir]`          | Refresh CI/CD, lint, and setup scripts in an existing project                                        |
+Requires Node.js `>= 22`.
 
-#### CLI Options & Flags
+| Command | Purpose |
+| :--- | :--- |
+| `npm run lint:docs` | Check markdown links, domain leaks, and natural writing rules across repo docs and `plugin/` |
+| `npm run test:docs` | Run unit tests for `scripts/lint-docs.mjs` |
+| `npm run test:plugin` | Validate plugin manifest, hooks, frontmatter, links, and offline skill-eval graders |
+| `npm run test:contract` | Verify cross-layer contract alignment across plugin rules and skills |
+| `npm run test:isolation` | Verify editor isolation guarantees |
+| `npm run eval:guards` | Run L1/L2 regression fixtures for `safety-guard`, `edit-guard`, `swarm-guard`, and `stop-guard` |
+| `npm run eval:skills` | Run live skill compliance evaluations via `agy --print` (`--list` inspects cases without tokens) |
 
-| Flag              | Values / Alias                     | Default       | Purpose                                                                                               |
-| :---------------- | :--------------------------------- | :------------ | :---------------------------------------------------------------------------------------------------- |
-| `--pm`            | `bun` \| `pnpm` \| `npm`           | Auto-detected | Force a specific package manager (`--pm bun` or `--pm=bun`)                                           |
-| `--locale`        | `id` \| `en`                       | `id`          | Set initial `APP_LOCALE` / `APP_TIMEZONE` (`id` → `id-ID` / `Asia/Jakarta`, `en` → `en-US` / `UTC`)   |
-| `--type`          | `dashboard` \| `saas` \| `minimal` | `dashboard`   | Record starter archetype in `.agents/rules/project-context.md` and the initial `mvp-bootstrap` prompt |
-| `--yes`           | `-y`                               | `false`       | Non-interactive mode (accept defaults without prompting)                                              |
-| `--no-global-mcp` | -                                  | `false`       | Skip registering project MCP servers into `~/.gemini/config/mcp_config.json`                          |
-| `--help`          | `-h`                               | `false`       | Print CLI usage and options                                                                           |
+See [`evals/README.md`](./evals/README.md) for fixture schemas, regression gates, and evaluation metrics.
 
-Examples:
+## Companion Boilerplate
 
-```bash
-# Check local prerequisites (Node >= 22, package manager, git, gh, wrangler, agy)
-bunx github:KangAbbad/fullstack-mvp doctor
+This repository ships only the Antigravity plugin, eval harness, and documentation standards. For a ready-to-clone fullstack starter built on React 19, TanStack Start, Hono, Drizzle ORM, Cloudflare Workers, and Supabase, use [KangAbbad/fullstack-mvp-template](https://github.com/KangAbbad/fullstack-mvp-template).
 
-# Register or update Supabase/Cloudflare MCP servers in ~/.gemini/config/mcp_config.json
-bunx github:KangAbbad/fullstack-mvp sync-mcp . --stg-ref <STAGING_PROJECT_ID>
+## License
 
-# Non-interactive English SaaS scaffold without modifying global MCP config
-bunx github:KangAbbad/fullstack-mvp my-saas --locale en --type saas --yes --no-global-mcp
-
-# Inspect all CLI options
-bunx github:KangAbbad/fullstack-mvp --help
-
-# Check or update installed plugins from GitHub
-bunx github:KangAbbad/fullstack-mvp update-plugin --check --all
-bunx github:KangAbbad/fullstack-mvp update-plugin --all
-
-# Sync infrastructure files into an existing downstream project
-bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app --dry-run
-bunx github:KangAbbad/fullstack-mvp sync-infra ../my-app
-```
-
-#### Syncing Infrastructure in Existing Projects (`sync-infra`)
-
-Downstream projects scaffolded from an older version of `fullstack-mvp` can refresh their setup/lint scripts, git hooks, and CI/CD workflows without touching domain code:
-
-- **Synced files:** `scripts/setup-*.mjs`, `scripts/lint-*.mjs`, `.githooks/pre-commit`, `.oxlintrc.json`, `.github/dependabot.yml`, `.github/actions/**`, `.github/workflows/*.yml`
-- **Preserved:** Project slug, package manager (`bun` / `pnpm` / `npm`), `apps/`, `packages/`, `supabase/`, `.env*`, and any infra file containing `fullstack-mvp:keep`
-- **Preview first:** Pass `--dry-run` to inspect diffs before writing changes
-
-For CI or scripted runs, you can also pass `SHADCN_PRESET`, `SUPABASE_STG_REF`, `SUPABASE_PROD_REF`, `STARTER_PM`, or `STARTER_NON_INTERACTIVE=1`.
-
-### Step 3: Connect MCP & Start Building in Antigravity
-
-1. Open the generated folder in **Antigravity**. (If you skipped Supabase IDs during scaffolding, run `bunx github:KangAbbad/fullstack-mvp sync-mcp` inside the project once your Supabase project is ready.)
-2. Authenticate the project's MCP servers once (`cloudflare-<app>` and `supabase-<app>-*`):
-   - **Antigravity App:** Open **Customizations → Installed → MCP Servers** and click **Authenticate**.
-   - **Antigravity IDE:** Open **Additional Options (`...`) → MCP Servers → Manage MCP Servers**.
-3. Paste the starter prompt printed at the end of the CLI and describe your app idea. The bundled `mvp-bootstrap` skill will adapt the routing/layout to your app type, then guide brainstorming, `/strategy-handoff-breakdown`, `/swarm` execution, live staging verification, and production release.
-
-### Step 4: Configure Environment & Run Locally
-
-Inside the generated project folder (`my-app/`), run the built-in setup and dev commands (see [`template/README.md`](./template/README.md) and [`template/docs/ENVIRONMENT_SETUP.md`](./template/docs/ENVIRONMENT_SETUP.md)). Server-side Auth BFF and database secrets (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `DATABASE_URL`, `APP_LOCALE`) live exclusively in `apps/api/.dev.vars` (never prefixed with `VITE_`; `apps/web` has no `.dev.vars` or Supabase keys) and are populated by `setup:staging`:
-
-```bash
-cd my-app
-bun run setup:staging   # Recommended: local + remote staging
-bun run setup:check     # Verify local config
-bun run dev             # Web (:3760) + API (:3761)
-```
-
-For offline Docker development, run `supabase start && bun run db:migrate && bun run dev`. To run browser smoke E2E tests, install Chromium once (`bunx playwright install chromium`) and run `bun run test:e2e`.
-
-## Included Modules (Batteries-Included)
-
-- **Multi-Tenant Organizations & RBAC (`owner`, `admin`, `viewer`)** with PostgreSQL Row-Level Security
-- **Authentication & SSR Bridge:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) + `HttpOnly` cookie session bridge + non-blocking SSR prefetch
-- **User Management (`/settings/users`):** Owner-only full CRUD via atomic PostgreSQL transactions (no `service_role` key)
-- **User Profile & Avatars (`/profile`):** 15 WebP preset avatars (random default on signup) + custom R2 avatar upload + password change
-- **Activity / Audit Log (`/settings/audit-logs`):** Owner-only paginated actor tracking for create/update/delete mutations
-- **API Hardening & Patterns:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health/ready` DB readiness check, transactional `Mailer` (Resend + console fallback), and Cloudflare Cron `scheduled()` entry point
-- **Cloudflare R2 Storage + Lossy WebP Compression:** Client-side and server-side WebP compression (2 MB limit, 3 files per record)
-- **Flexible UI Primitives & Zero CLS:** Tactile bevel `Button`, portal `Dialog` with sticky header/footer, `Select` / `Combobox` / `Popover`, `CurrencyInput`, `DatePicker` / `DateRangePicker`, `Attachment` with states, `TablePaginationFooter`, `Dynamic Island` page loader, lazy-loaded Apache ECharts, global `errorComponent` + Legend State `Toaster`, centralized locale/timezone config, and layout-matched skeletons
-- **Hardened CI/CD & QA:** Lightweight ADR system (`docs/adr/`), SHA-pinned GitHub Actions with Dependabot, parallel CI with JUnit artifacts, SCA/SAST security scanning (`security.yml`), GitHub Environments (`staging`/`production`) with post-deploy health checks and Wrangler rollback, DB migration guard, and Playwright E2E (`e2e.yml` / `test:e2e`)
-
-## Architecture
-
-```mermaid
-flowchart LR
-  Browser["Browser (React 19)"] -->|"SSR + Same-Origin /api/* (HttpOnly Cookie)"| Web["TanStack Start SSR & Thin Proxy"]
-  Web -->|"Service Binding (Two-Way Cookie Forwarding)"| Api["Hono API Worker (Auth BFF)"]
-  Api -->|"ES256 JWKS Verify"| Auth["Supabase Auth"]
-  Api -->|"Pooled SQL (Drizzle)"| Hyperdrive["Cloudflare Hyperdrive"]
-  Hyperdrive -->|"Session Pooler :5432"| Pg["Supabase Postgres (RLS)"]
-  Api -->|"Private WebP Objects"| R2["Cloudflare R2"]
-```
-
-For runtime details, ADR links, and common local/staging fixes, see [`template/docs/ARCHITECTURE.md`](./template/docs/ARCHITECTURE.md) and [`template/docs/TROUBLESHOOTING.md`](./template/docs/TROUBLESHOOTING.md).
+MIT
