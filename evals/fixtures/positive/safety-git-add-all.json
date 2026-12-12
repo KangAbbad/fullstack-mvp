@@ -1,0 +1,30 @@
+{
+  "id": "safety-git-add-all",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "safety-no-bulk-git-add",
+  "description": "Deny bulk git add -A in favor of explicit file paths",
+  "hook": "safety-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "run_command",
+      "args": {
+        "CommandLine": "git add -A"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["git add -A", "explicit file paths"],
+    "forbidPatterns": []
+  }
+}

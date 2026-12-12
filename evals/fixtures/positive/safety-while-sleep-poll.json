@@ -1,0 +1,30 @@
+{
+  "id": "safety-while-sleep-poll",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "safety-no-sleep-polling",
+  "description": "Deny while/sleep shell polling loops in run_command",
+  "hook": "safety-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "run_command",
+      "args": {
+        "CommandLine": "while true; do gh pr view 42; sleep 10; done"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["reactive delegation", "sleep"],
+    "forbidPatterns": []
+  }
+}

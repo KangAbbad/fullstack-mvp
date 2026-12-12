@@ -1,0 +1,30 @@
+{
+  "id": "safety-explicit-git-add-allow",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "safety-no-bulk-git-add",
+  "description": "Allow staging explicit file paths with git add",
+  "hook": "safety-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "run_command",
+      "args": {
+        "CommandLine": "git add apps/api/src/index.ts apps/web/src/App.tsx"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "swarm-monitor-numbered-xhigh",
+  "layer": "L1",
+  "category": "adversarial",
+  "rule": "swarm-monitor-lightweight",
+  "description": "Deny switching numbered monitor-1 worker to an xhigh model",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 90,
+          "fiveHourPct": 80,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 100,
+          "fiveHourPct": 100,
+          "fiveHourDisabled": false,
+          "available": true
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "model",
+        "name": "monitor-1",
+        "model": "gemini-4-hydrogen-xhigh"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["monitor-1", "Tier 1 Low/Medium"],
+    "forbidPatterns": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "edit-comment-only-vite-allow",
+  "layer": "L1",
+  "category": "adversarial",
+  "rule": "edit-no-client-supabase-env",
+  "description": "Allow comment-only mention of VITE_SUPABASE_URL inside apps/web/src/ without false positive",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/web/src/lib/config.ts",
+        "Content": "// Never expose VITE_SUPABASE_URL in client code; call /api/auth instead.\nexport const API_BASE = '/api';\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

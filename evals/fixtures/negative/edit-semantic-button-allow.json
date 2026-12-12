@@ -1,0 +1,31 @@
+{
+  "id": "edit-semantic-button-allow",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "edit-semantic-clickable",
+  "description": "Allow semantic button with onClick and accessible 14px text-sm in apps/web/src/*.tsx",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/web/src/components/ActionButton.tsx",
+        "Content": "export function ActionButton({ onSelect }: { onSelect: () => void }) {\n  return (\n    <button type=\"button\" onClick={onSelect} className=\"text-sm font-medium\">\n      Save changes\n    </button>\n  );\n}\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

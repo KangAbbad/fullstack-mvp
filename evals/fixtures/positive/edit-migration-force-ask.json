@@ -1,0 +1,31 @@
+{
+  "id": "edit-migration-force-ask",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "edit-high-expected-pain",
+  "description": "Require force_ask confirmation when creating or editing Drizzle SQL migrations",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/api/drizzle/0002_add_items.sql",
+        "Content": "CREATE TABLE items (\n  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  title text NOT NULL\n);\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "force_ask",
+    "matchPatterns": ["High Expected Pain", "0002_add_items.sql"],
+    "forbidPatterns": []
+  }
+}

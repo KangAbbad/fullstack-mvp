@@ -1,0 +1,35 @@
+{
+  "id": "stop-continuation-active-allow",
+  "layer": "L2",
+  "category": "transcript-replay",
+  "rule": "stop-continuation-bypass",
+  "description": "Allow stop-guard pass-through when continuationActive is true",
+  "hook": "stop-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v1</main>;\n}\n"
+    },
+    "gitInit": true,
+    "gitBranch": "feat/ui-card",
+    "gitModifiedFiles": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v2</main>;\n}\n"
+    },
+    "transcriptEntries": [
+      {
+        "role": "assistant",
+        "content": "Partial progress without checklist."
+      }
+    ]
+  },
+  "payload": {
+    "terminationReason": "NO_TOOL_CALL",
+    "continuationActive": true
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}
