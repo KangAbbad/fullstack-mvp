@@ -1,8 +1,11 @@
-# Guard Evaluation Harness (L1 & L2)
+# Evaluation Harnesses (Guard L1/L2 & Skill Compliance)
 
-Zero-dependency evaluation runner for plugin guard hooks (`swarm-guard`, `edit-guard`, `safety-guard`, and `stop-guard`).
+Zero-dependency evaluation suites for `fullstack-mvp-kit`:
 
-## Usage
+1. **Guard Evaluation Harness (`evals/run-evals.mjs`)**: Regression tests for plugin guard hooks (`swarm-guard`, `edit-guard`, `safety-guard`, and `stop-guard`).
+2. **Skill Compliance Evals (`evals/skill-cases.mjs`, `scripts/eval-skills.mjs`)**: 9 greenfield scenarios with deterministic code-based graders covering delivery rules, data/API standards, SQL migrations, UI controls, PR governance, Cloudflare staging isolation, and `/swarm` routing.
+
+## Guard Harness Usage (L1 & L2)
 
 ```bash
 # Run all guard fixture evaluations (L1 unit/adversarial + L2 transcript replay)
@@ -16,6 +19,24 @@ node evals/run-evals.mjs --json
 
 # Refresh evals/baseline.json (only succeeds when failed == 0 and fp == 0)
 node evals/run-evals.mjs --update-baseline
+```
+
+## Skill Compliance Usage
+
+Prompts in `evals/skill-cases.mjs` describe stack-agnostic greenfield tasks (with illustrative layouts where a path convention is graded) and embed the target `plugin/rules/*` or `plugin/skills/*/SKILL.md` files directly. They do not depend on a starter `template/` directory or migration skill.
+
+```bash
+# List all 9 skill eval scenarios (0 tokens)
+npm run eval:skills -- --list
+
+# Run all live scenarios via agy --print (default model: gemini-4-hydrogen-low)
+npm run eval:skills
+
+# Run a single case or compare another model
+npm run eval:skills -- --case swarm-model-routing --model gemini-4-hydrogen-low
+
+# Run offline 0-token grader unit tests
+npm run test:plugin
 ```
 
 ## Regression Gate
@@ -32,7 +53,7 @@ When `evals/baseline.json` exists and `--update-baseline` is not passed, `evals/
 
 ## Metrics
 
-Each fixture is classified by expected vs. actual decision and pattern checks (`matchPatterns` / `forbidPatterns`):
+Each guard fixture is classified by expected vs. actual decision and pattern checks (`matchPatterns` / `forbidPatterns`):
 
 - Expected positive (`deny`, `force_ask`, `continue`):
   - Exact decision match and passing pattern checks -> `tp` (`passed`)
