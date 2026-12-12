@@ -1,0 +1,30 @@
+{
+  "id": "safety-gh-pr-staging-allow",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "safety-pr-base-branch",
+  "description": "Allow opening a feature PR targeting staging with single Closes #N syntax",
+  "hook": "safety-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "run_command",
+      "args": {
+        "CommandLine": "gh pr create --base staging --head feat/add-items --title \"Add items\" --body \"Closes #12\""
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

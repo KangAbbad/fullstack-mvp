@@ -1,0 +1,35 @@
+{
+  "id": "stop-ui-valid-uat-allow",
+  "layer": "L2",
+  "category": "transcript-replay",
+  "rule": "stop-ui-uat-checklist",
+  "description": "Allow stop when UI files changed and assistant provided a valid 3-step User Acceptance Checklist",
+  "hook": "stop-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v1</main>;\n}\n"
+    },
+    "gitInit": true,
+    "gitBranch": "feat/ui-card",
+    "gitModifiedFiles": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v2</main>;\n}\n"
+    },
+    "transcriptEntries": [
+      {
+        "role": "assistant",
+        "content": "Updated the dashboard card.\n\nUser Acceptance Checklist:\n1. Open the home screen and confirm the dashboard card renders.\n2. Click Refresh and verify updated items appear.\n3. Resize to mobile width and confirm no horizontal overflow."
+      }
+    ]
+  },
+  "payload": {
+    "terminationReason": "NO_TOOL_CALL",
+    "continuationActive": false
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

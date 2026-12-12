@@ -1,0 +1,53 @@
+{
+  "id": "swarm-tier2-explicit-model",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "swarm-explicit-model",
+  "description": "Allow spawning an implementation worker with an explicit Tier 2 model on an available pool",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 90,
+          "fiveHourPct": 80,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 100,
+          "fiveHourPct": 100,
+          "fiveHourDisabled": false,
+          "available": true
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "crud-worker",
+        "model": "gemini-4-hydrogen-high",
+        "brief": "Implement items CRUD endpoints and tests"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

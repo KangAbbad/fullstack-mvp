@@ -1,0 +1,31 @@
+{
+  "id": "edit-repo-barrel-index",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "edit-no-repo-barrel",
+  "description": "Deny creating barrel index.ts files under apps/api/src/repositories/",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "write_file",
+      "args": {
+        "Path": "apps/api/src/repositories/index.ts",
+        "Content": "export * from './items.repo.ts';\n"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["barrel `index.ts`", "repositories"],
+    "forbidPatterns": []
+  }
+}

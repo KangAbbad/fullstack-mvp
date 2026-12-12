@@ -1,0 +1,35 @@
+{
+  "id": "stop-ui-missing-uat-continue",
+  "layer": "L2",
+  "category": "transcript-replay",
+  "rule": "stop-ui-uat-checklist",
+  "description": "Continue when UI files under apps/web/src/ changed without a 3-5 step UAT checklist (invoked via symlink)",
+  "hook": "stop-guard",
+  "viaSymlink": true,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v1</main>;\n}\n"
+    },
+    "gitInit": true,
+    "gitBranch": "feat/ui-card",
+    "gitModifiedFiles": {
+      "apps/web/src/App.tsx": "export function App() {\n  return <main>v2</main>;\n}\n"
+    },
+    "transcriptEntries": [
+      {
+        "role": "assistant",
+        "content": "Updated the App component layout."
+      }
+    ]
+  },
+  "payload": {
+    "terminationReason": "NO_TOOL_CALL",
+    "continuationActive": false
+  },
+  "expected": {
+    "decision": "continue",
+    "matchPatterns": ["User Acceptance Checklist", "apps/web/src/"],
+    "forbidPatterns": []
+  }
+}

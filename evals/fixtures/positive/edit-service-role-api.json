@@ -1,0 +1,32 @@
+{
+  "id": "edit-service-role-api",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "edit-no-service-role",
+  "description": "Deny using service_role in apps/api/src/",
+  "hook": "edit-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "edit_file",
+      "args": {
+        "Path": "apps/api/src/lib/supabase.ts",
+        "Target": "const key = env.SUPABASE_PUBLISHABLE_KEY;",
+        "Replacement": "const role = 'service_role';\nconst key = env.SUPABASE_PUBLISHABLE_KEY;"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["service_role", "SUPABASE_PUBLISHABLE_KEY"],
+    "forbidPatterns": []
+  }
+}

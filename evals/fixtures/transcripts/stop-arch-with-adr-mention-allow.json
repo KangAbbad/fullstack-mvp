@@ -1,0 +1,35 @@
+{
+  "id": "stop-arch-with-adr-mention-allow",
+  "layer": "L2",
+  "category": "transcript-replay",
+  "rule": "stop-core-arch-adr",
+  "description": "Allow stop when core architecture files changed and assistant explicitly cites preserved ADR invariant",
+  "hook": "stop-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {
+      "packages/shared/src/schemas.ts": "export const version = 1;\n"
+    },
+    "gitInit": true,
+    "gitBranch": "feat/shared-schemas",
+    "gitModifiedFiles": {
+      "packages/shared/src/schemas.ts": "export const version = 2;\n"
+    },
+    "transcriptEntries": [
+      {
+        "role": "assistant",
+        "content": "Updated shared request schemas while preserving ADR-0001 end-to-end validation invariants."
+      }
+    ]
+  },
+  "payload": {
+    "terminationReason": "NO_TOOL_CALL",
+    "continuationActive": false
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

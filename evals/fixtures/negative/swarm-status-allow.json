@@ -1,0 +1,30 @@
+{
+  "id": "swarm-status-allow",
+  "layer": "L1",
+  "category": "negative",
+  "rule": "swarm-non-mutating-actions",
+  "description": "Allow non-spawning swarm status queries without a model parameter",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "status"
+      }
+    }
+  },
+  "expected": {
+    "decision": "allow",
+    "matchPatterns": [],
+    "forbidPatterns": []
+  }
+}

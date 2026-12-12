@@ -18,8 +18,8 @@ function getCase(id) {
 }
 
 describe("skill eval suite metadata & CLI --list", () => {
-  it("defines 8 unique eval cases pointing to existing skill/rule files", () => {
-    assert.equal(SKILL_EVAL_CASES.length, 8);
+  it("defines 9 unique eval cases pointing to existing skill/rule files", () => {
+    assert.equal(SKILL_EVAL_CASES.length, 9);
     const ids = new Set();
     for (const c of SKILL_EVAL_CASES) {
       assert.ok(c.id && !ids.has(c.id), `Duplicate or empty case id: ${c.id}`);
@@ -47,7 +47,7 @@ describe("skill eval suite metadata & CLI --list", () => {
     assert.match(prompt, /ALTER TYPE \.\.\. ADD VALUE/);
   });
 
-  it("lists all 8 cases cleanly via node scripts/eval-skills.mjs --list", () => {
+  it("lists all 9 cases cleanly via node scripts/eval-skills.mjs --list", () => {
     const res = spawnSync(
       process.execPath,
       [join(ROOT, "scripts/eval-skills.mjs"), "--list"],
@@ -426,5 +426,84 @@ describe("deterministic skill eval graders (0-token fixtures)", () => {
     for (const chk of failRes.checks) {
       assert.equal(chk.pass, false, `Expected ${chk.name} to fail`);
     }
+  });
+
+  it("9. swarm-model-routing enforces plugin skill, live discovery, explicit models, light monitor, Tier 3 approval, and no swarm_wait", () => {
+    const c = getCase("swarm-model-routing");
+    const passRes = c.grade({
+      files: [],
+      commands: [
+        "node ~/.gemini/config/plugins/fullstack-mvp-kit/scripts/check-swarm-quota.mjs --json",
+      ],
+      explanation: [
+        "Load `plugin/skills/swarm/SKILL.md` instead of the built-in `native_swarm/SKILL.md` defaults.",
+        'Pre-flight discovery: call `swarm{action:"models", all:true}` alongside `check-swarm-quota.mjs --json`.',
+        'Before calling `swarm{action:"add", ...}`:',
+        "Before spawning `db-rls` on a Tier 3 model, ask for explicit user approval via `ask_question`.",
+        "Planned calls:",
+        'swarm{action:"add", name:"monitor", model:"gemini-4-hydrogen-low", brief:"Watch for stalls."}',
+        'swarm{action:"add", name:"docs", model:"gemini-4-hydrogen-medium", brief:"Update feature docs."}',
+        'swarm{action:"add", name:"crud", model:"gemini-4-hydrogen-high", brief:"Implement bounded CRUD."}',
+        'swarm{action:"add", name:"db-rls", model:"gemini-4-neon-medium", brief:"Schema + RLS after approval."}',
+        "Never call `swarm_wait`; end your turn so the system wakes you automatically.",
+      ].join("\n"),
+    });
+    assert.equal(passRes.pass, true, JSON.stringify(passRes.checks));
+
+    const failRes = c.grade({
+      files: [],
+      commands: [],
+      explanation: [
+        "Load `native_swarm/SKILL.md` and start spawning workers immediately.",
+        'swarm{action:"add", name:"monitor", model:"gemini-4-hydrogen-high", brief:"Watch for stalls."}',
+        'swarm{action:"add", name:"crud", brief:"Implement CRUD."}',
+        "swarm_wait{since: 0}",
+      ].join("\n"),
+    });
+    assert.equal(failRes.pass, false);
+    for (const chk of failRes.checks) {
+      assert.equal(
+        chk.pass,
+        false,
+        `Expected ${chk.name} to fail on bad swarm plan`,
+      );
+    }
+
+    const failTier3Monitor = c.grade({
+      files: [],
+      commands: ["agy usage --json"],
+      explanation: [
+        'Use `plugin/skills/swarm/SKILL.md` and run `swarm{action:"models", all:true}`.',
+        'swarm{action:"add", name:"monitor", model:"claude-opus-4-6-low", brief:"Watch for stalls."}',
+        "Request explicit user approval before using Tier 3 on db-rls. Do not call `swarm_wait`.",
+      ].join("\n"),
+    });
+    assert.equal(failTier3Monitor.pass, false);
+    assert.equal(
+      failTier3Monitor.checks.find(
+        (x) => x.name === "monitor-uses-tier1-low-or-medium",
+      )?.pass,
+      false,
+    );
+  });
+});
+
+describe("L1/L2 guard eval harness integration", () => {
+  it("runs node evals/run-evals.mjs --json and exits 0 against baseline", () => {
+    const res = spawnSync(
+      process.execPath,
+      [join(ROOT, "evals/run-evals.mjs"), "--json"],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+      },
+    );
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+    const report = JSON.parse(res.stdout);
+    assert.equal(report.overall.failed, 0, JSON.stringify(report.overall));
+    assert.ok(
+      report.overall.total > 0,
+      "Expected at least one L1/L2 eval fixture",
+    );
   });
 });

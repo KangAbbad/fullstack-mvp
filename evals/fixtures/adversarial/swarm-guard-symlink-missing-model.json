@@ -1,0 +1,32 @@
+{
+  "id": "swarm-guard-symlink-missing-model",
+  "layer": "L1",
+  "category": "adversarial",
+  "rule": "swarm-explicit-model",
+  "description": "Deny swarm{action:\"add\"} without model even when swarm-guard is invoked via symlink",
+  "hook": "swarm-guard",
+  "viaSymlink": true,
+  "setup": {
+    "quotaCache": null,
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "docs-worker",
+        "brief": "Update architecture docs"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": ["explicit `model`"],
+    "forbidPatterns": []
+  }
+}

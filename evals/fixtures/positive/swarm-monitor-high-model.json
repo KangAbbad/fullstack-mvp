@@ -1,0 +1,57 @@
+{
+  "id": "swarm-monitor-high-model",
+  "layer": "L1",
+  "category": "positive",
+  "rule": "swarm-monitor-lightweight",
+  "description": "Deny spawning monitor worker with a high-effort model",
+  "hook": "swarm-guard",
+  "viaSymlink": false,
+  "setup": {
+    "quotaCache": {
+      "ok": true,
+      "pools": [
+        {
+          "key": "gemini",
+          "name": "Gemini Models",
+          "weeklyPct": 90,
+          "fiveHourPct": 80,
+          "fiveHourDisabled": false,
+          "available": true
+        },
+        {
+          "key": "claude_gpt",
+          "name": "Claude and GPT models",
+          "weeklyPct": 100,
+          "fiveHourPct": 100,
+          "fiveHourDisabled": false,
+          "available": true
+        }
+      ]
+    },
+    "files": {},
+    "gitInit": false,
+    "gitBranch": "staging",
+    "gitModifiedFiles": [],
+    "transcriptEntries": []
+  },
+  "payload": {
+    "toolCall": {
+      "name": "swarm",
+      "args": {
+        "action": "add",
+        "name": "monitor",
+        "model": "gemini-4-hydrogen-high",
+        "brief": "Watch the swarm for stalls"
+      }
+    }
+  },
+  "expected": {
+    "decision": "deny",
+    "matchPatterns": [
+      "monitor",
+      "lightweight stall monitor",
+      "Tier 1 Low/Medium"
+    ],
+    "forbidPatterns": []
+  }
+}
